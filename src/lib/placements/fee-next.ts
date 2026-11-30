@@ -4,6 +4,8 @@
 export type FeeState = {
   id: string;
   label: string;
+  /** The day the fee can be billed from. */
+  dueDate: string | null;
   /** Pre-GST rupees. */
   amount: number;
   status: string;
@@ -37,12 +39,13 @@ export function nextFeeStep(f: FeeState): FeeStep {
 
 /** The columns a fee needs, and the row turned into a FeeState. */
 export const FEE_COLUMNS =
-  "id, link_id, label, amount_lakhs, status, proforma_sent_at, final_invoiced_at, payment_received_at, cancelled_at, proforma_invoice_number, final_invoice_number, proforma_file_path, final_invoice_file_path, proforma_emailed_at, proforma_emailed_to, final_emailed_at, proforma_reminder_count, proforma_last_reminder_at";
+  "id, link_id, label, amount_lakhs, due_date, status, proforma_sent_at, final_invoiced_at, payment_received_at, cancelled_at, proforma_invoice_number, final_invoice_number, proforma_file_path, final_invoice_file_path, proforma_emailed_at, proforma_emailed_to, final_emailed_at, proforma_reminder_count, proforma_last_reminder_at";
 
 export type FeeDbRow = {
   id: string;
   label: string | null;
   amount_lakhs: number | string | null;
+  due_date: string | null;
   status: string;
   proforma_sent_at: string | null;
   payment_received_at: string | null;
@@ -61,6 +64,7 @@ export function toFeeState(r: FeeDbRow): FeeState {
   return {
     id: r.id,
     label: r.label ?? "Placement",
+    dueDate: r.due_date,
     amount: Number(r.amount_lakhs ?? 0),
     status: r.status,
     proformaNo: r.proforma_invoice_number,

@@ -7,7 +7,8 @@ import InvoicePreviewModal from "@/app/(dashboard)/analytics/billing/invoice-pre
 import InvoiceEmailModal from "@/app/(dashboard)/analytics/billing/invoice-email-modal";
 import FeeRowActions from "@/components/placements/fee-row-actions";
 import { nextFeeStep, type FeeState, type FeeStep } from "@/lib/placements/fee-next";
-import { PAYABLE_DAYS, addDays, feeDates } from "@/lib/placements/fee-timing";
+import { PAYABLE_DAYS, addDays } from "@/lib/placements/fee-timing";
+import { expectedDates } from "@/lib/revenue-dates";
 
 // One fee, one next step: proforma, payment, tax invoice. Nothing is emailed until "Send" is pressed in the email box.
 
@@ -71,12 +72,13 @@ export default function FeeFlow({
     { label: "Tax invoice", done: !!fee.taxNo && (!!fee.taxEmailedAt || !fee.taxFile), skipped: false },
   ];
 
-  const dates = feeDates({ joinedOn, invoicedOn: fee.proformaSentAt?.slice(0, 10) ?? null });
+  const dates = expectedDates({ joinedOn, milestoneOn: fee.dueDate, invoicedOn: fee.proformaSentAt?.slice(0, 10) ?? null });
+  const billLate = !dates.milestone && !!dates.billOn && today() > dates.billOn;
   const payBy = fee.proformaSentAt ? addDays(fee.proformaSentAt, PAYABLE_DAYS) : null;
   const overdueDays = !paid && payBy && today() > payBy ? Math.round((Date.parse(today()) - Date.parse(payBy)) / 86_400_000) : 0;
 
   const note =
-    step === "make_proforma" ? (dates.billBy ? (today() > dates.billBy ? `Should have been billed by ${day(dates.billBy)}` : `Bill by ${day(dates.billBy)}`) : "Not billed yet")
+    step === "make_proforma" ? (!dates.billOn ? "Not billed yet" : dates.milestone ? `Bill on or after ${day(dates.billOn)}` : billLate ? `Should have been billed by ${day(dates.billOn)}` : `Bill by ${day(dates.billOn)}`)
     : step === "send_proforma" ? `${fee.proformaNo} is ready, not sent to the client`
     : step === "await_payment" ? [fee.taxNo ?? fee.proformaNo ?? "Billed", fee.proformaEmailedAt ? `sent ${day(fee.proformaEmailedAt)}` : null, overdueDays ? `payment ${overdueDays} day${overdueDays === 1 ? "" : "s"} late` : payBy ? `due ${day(payBy)}` : null, fee.reminderCount ? `${fee.reminderCount} reminder${fee.reminderCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")
     : step === "make_tax" ? `Paid ${day(fee.paidAt!)}. Tax invoice not made yet`
@@ -98,7 +100,7 @@ export default function FeeFlow({
           </span>
         ))}
       </div>
-      <p className={`text-[12px] ${overdueDays || (step === "make_proforma" && dates.billBy && today() > dates.billBy) ? "font-semibold text-rose-700" : "text-slate-500 dark:text-slate-400"}`}>{note}</p>
+      <p className={`text-[12px] ${overdueDays || (step === "make_proforma" && billLate) ? "font-semibold text-rose-700" : "text-slate-500 dark:text-slate-400"}`}>{note}</p>
 
       {paying ? (
         <div className="flex flex-wrap items-center justify-end gap-1.5">
