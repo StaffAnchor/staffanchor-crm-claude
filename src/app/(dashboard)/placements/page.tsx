@@ -8,6 +8,9 @@ import FeeAnalysisView from "@/components/placements/fee-analysis-view";
 import { loadFeeAnalysis } from "@/lib/placements/fee-analysis";
 import { FEE_COLUMNS, toFeeState, type FeeDbRow } from "@/lib/placements/fee-next";
 import Link from "next/link";
+import TaxInvoicesView from "@/components/placements/tax-invoices-view";
+import { loadTaxInvoices } from "@/lib/tax-invoices";
+import { missingNumbers } from "@/lib/tax-invoice-gaps";
 
 // Source-of-truth placement tracker: every candidate at stage="placed",
 // their joining date, and the recruiter's confirmation of what actually
@@ -44,6 +47,7 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
   const { data: myProfile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   const isAdmin = myProfile?.role === "admin";
   const analysis = isAdmin && sp.view === "analysis";
+  const invoices = isAdmin && sp.view === "invoices";
   const admin = adminDb();
 
   const { data, error } = await supabase
@@ -115,15 +119,20 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
       </p>
       {isAdmin && (
         <div className="mb-5 flex gap-2" role="tablist" aria-label="Placements view">
-          {[{ key: "tracker", label: "Tracker" }, { key: "analysis", label: "Fee analysis" }].map((t) => {
-            const on = (t.key === "analysis") === analysis;
+          {[{ key: "tracker", label: "Tracker" }, { key: "invoices", label: "Tax invoices" }, { key: "analysis", label: "Fee analysis" }].map((t) => {
+            const on = t.key === (analysis ? "analysis" : invoices ? "invoices" : "tracker");
             return (
-              <Link key={t.key} href={t.key === "analysis" ? "/placements?view=analysis" : "/placements"} role="tab" aria-selected={on} className={`rounded-full border px-4 py-1.5 text-[14px] font-medium ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>{t.label}</Link>
+              <Link key={t.key} href={t.key === "tracker" ? "/placements" : "/placements?view=" + t.key} role="tab" aria-selected={on} className={`rounded-full border px-4 py-1.5 text-[14px] font-medium ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>{t.label}</Link>
             );
           })}
         </div>
       )}
-      {analysis && admin ? (
+      {invoices && admin ? (
+        await loadTaxInvoices(admin).then(
+          (list) => <TaxInvoicesView rows={list} missing={missingNumbers(list)} />,
+          (e: Error) => <p className="text-[13px] text-rose-700">Couldn&apos;t load the invoices: {e.message}</p>
+        )
+      ) : analysis && admin ? (
         <FeeAnalysisView a={await loadFeeAnalysis(admin)} />
       ) : (
         <>
