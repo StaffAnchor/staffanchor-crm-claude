@@ -19,7 +19,7 @@ export default async function BillingPage() {
   const { data, error } = await supabase
     .from("placement_fee_tranches")
     .select(
-      "id, label, split_pct, amount_lakhs, due_date, status, proforma_sent_at, payment_received_at, final_invoiced_at, proforma_invoice_number, final_invoice_number, proforma_emailed_at, proforma_emailed_to, final_emailed_at, final_emailed_to, proforma_reminder_count, proforma_last_reminder_at, link_id, proforma_file_path, final_invoice_file_path, mandates(role_title, client_name, client_id), candidate_mandate_links(date_of_joining, candidates(full_name))"
+      "id, label, split_pct, amount_lakhs, due_date, status, proforma_sent_at, payment_received_at, payment_marked_at, final_invoiced_at, proforma_invoice_number, final_invoice_number, proforma_emailed_at, proforma_emailed_to, final_emailed_at, final_emailed_to, proforma_reminder_count, proforma_last_reminder_at, link_id, proforma_file_path, final_invoice_file_path, mandates(role_title, client_name, client_id), candidate_mandate_links(date_of_joining, candidates(full_name))"
     )
     // Cancelled tranches are placements that fell through after the tranche
     // was generated (did_not_join / stage moved off placed, see

@@ -9,6 +9,7 @@ import FeeRowActions from "@/components/placements/fee-row-actions";
 import { nextFeeStep, type FeeState, type FeeStep } from "@/lib/placements/fee-next";
 import { PAYABLE_DAYS, addDays } from "@/lib/placements/fee-timing";
 import { expectedDates } from "@/lib/revenue-dates";
+import { taxInvoiceFrom } from "@/lib/placements/tax-wait";
 
 // One fee, one next step: proforma, payment, tax invoice. Nothing is emailed until "Send" is pressed in the email box.
 
@@ -45,6 +46,7 @@ export default function FeeFlow({
 
   const step: FeeStep = nextFeeStep(fee);
   const paid = !!fee.paidAt;
+  const taxFrom = step === "make_tax" ? taxInvoiceFrom(fee.paidMarkedAt, fee.paidAt) : null;
 
   async function markPaid() {
     setBusy(true);
@@ -81,7 +83,7 @@ export default function FeeFlow({
     step === "make_proforma" ? (!dates.billOn ? "Not billed yet" : dates.milestone ? `Bill on or after ${day(dates.billOn)}` : billLate ? `Should have been billed by ${day(dates.billOn)}` : `Bill by ${day(dates.billOn)}`)
     : step === "send_proforma" ? `${fee.proformaNo} is ready, not sent to the client`
     : step === "await_payment" ? [fee.taxNo ?? fee.proformaNo ?? "Billed", fee.proformaEmailedAt ? `sent ${day(fee.proformaEmailedAt)}` : null, overdueDays ? `payment ${overdueDays} day${overdueDays === 1 ? "" : "s"} late` : payBy ? `due ${day(payBy)}` : null, fee.reminderCount ? `${fee.reminderCount} reminder${fee.reminderCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")
-    : step === "make_tax" ? `Paid ${day(fee.paidAt!)}. Tax invoice not made yet`
+    : step === "make_tax" ? (taxFrom ? `Paid ${day(fee.paidAt!)}. Tax invoice from ${day(taxFrom)}. Wrong entry? Use Fix, Undo received` : `Paid ${day(fee.paidAt!)}. Tax invoice not made yet`)
     : step === "send_tax" ? `${fee.taxNo} is ready, not sent to the client`
     : `Paid ${day(fee.paidAt!)}${fee.taxEmailedAt ? ` · tax invoice sent ${day(fee.taxEmailedAt)}` : ""}`;
 
@@ -113,7 +115,7 @@ export default function FeeFlow({
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {step === "make_proforma" && <button type="button" disabled={needsClient} onClick={() => setPreview("proforma")} className={primary}>Create proforma</button>}
           {step === "send_proforma" && <button type="button" onClick={() => setEmail({ kind: "proforma" })} className={primary}>Send proforma to client</button>}
-          {step === "make_tax" && <button type="button" disabled={needsClient} onClick={() => setPreview("final")} className={primary}>Create tax invoice</button>}
+          {step === "make_tax" && <button type="button" disabled={needsClient || !!taxFrom} title={taxFrom ? `Can be made from ${day(taxFrom)}` : undefined} onClick={() => setPreview("final")} className={primary}>Create tax invoice</button>}
           {step === "send_tax" && <button type="button" onClick={() => setEmail({ kind: "final" })} className={primary}>Send tax invoice to client</button>}
           {!paid && <button type="button" onClick={() => setPaying(true)} className={step === "await_payment" ? primary : secondary}>Mark paid</button>}
           {step === "await_payment" && !fee.taxNo && fee.proformaFile && <button type="button" onClick={() => setEmail({ kind: "proforma", reminder: true })} className={secondary}>Send reminder</button>}

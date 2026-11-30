@@ -18,6 +18,8 @@ export type FeeState = {
   taxFile: boolean;
   taxEmailedAt: string | null;
   paidAt: string | null;
+  /** When the payment was recorded here. */
+  paidMarkedAt: string | null;
   reminderCount: number;
   lastReminderAt: string | null;
 };
@@ -39,7 +41,7 @@ export function nextFeeStep(f: FeeState): FeeStep {
 
 /** The columns a fee needs, and the row turned into a FeeState. */
 export const FEE_COLUMNS =
-  "id, link_id, label, amount_lakhs, due_date, status, proforma_sent_at, final_invoiced_at, payment_received_at, cancelled_at, proforma_invoice_number, final_invoice_number, proforma_file_path, final_invoice_file_path, proforma_emailed_at, proforma_emailed_to, final_emailed_at, proforma_reminder_count, proforma_last_reminder_at";
+  "id, link_id, label, amount_lakhs, due_date, status, proforma_sent_at, final_invoiced_at, payment_received_at, payment_marked_at, cancelled_at, proforma_invoice_number, final_invoice_number, proforma_file_path, final_invoice_file_path, proforma_emailed_at, proforma_emailed_to, final_emailed_at, proforma_reminder_count, proforma_last_reminder_at";
 
 export type FeeDbRow = {
   id: string;
@@ -49,6 +51,7 @@ export type FeeDbRow = {
   status: string;
   proforma_sent_at: string | null;
   payment_received_at: string | null;
+  payment_marked_at: string | null;
   proforma_invoice_number: string | null;
   final_invoice_number: string | null;
   proforma_file_path: string | null;
@@ -76,6 +79,7 @@ export function toFeeState(r: FeeDbRow): FeeState {
     taxFile: !!r.final_invoice_file_path,
     taxEmailedAt: r.final_emailed_at,
     paidAt: r.payment_received_at,
+    paidMarkedAt: r.payment_marked_at,
     reminderCount: r.proforma_reminder_count ?? 0,
     lastReminderAt: r.proforma_last_reminder_at,
   };

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { taxInvoiceFrom } from "@/lib/placements/tax-wait";
 import { renderInvoicePdf, invoicePrefix, fyShort } from "@/lib/invoice-pdf";
 import { resolveTrancheInvoiceData, proformaReference, invoiceFileName, type InvoiceOverrides } from "@/lib/invoice-generation";
 
@@ -59,11 +60,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { data: existing } = await supabase
     .from("placement_fee_tranches")
-    .select("status, payment_received_at, final_invoice_number, proforma_invoice_number")
+    .select("status, payment_received_at, payment_marked_at, final_invoice_number, proforma_invoice_number")
     .eq("id", id)
     .single();
   if (kind === "final" && existing?.final_invoice_number) {
     return NextResponse.json({ ok: false, error: `A Tax Invoice (${existing.final_invoice_number}) already exists for this tranche.` }, { status: 409 });
+  }
+
+  // The payment is recorded first, and the tax invoice is made from the next day, so a wrong entry can be undone.
+  if (kind === "final") {
+    if (!existing?.payment_received_at && existing?.status === "proforma_sent") {
+      return NextResponse.json({ ok: false, error: "Mark the payment as received first. The tax invoice can be made from the next day." }, { status: 409 });
+    }
+    const from = taxInvoiceFrom((existing?.payment_marked_at as string | null) ?? null, (existing?.payment_received_at as string | null) ?? null);
+    if (from) {
+      return NextResponse.json({ ok: false, error: `The payment was recorded today. The tax invoice can be made from ${new Date(from + "T00:00:00Z").toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short" })}.` }, { status: 409 });
+    }
   }
 
   // One number per document per placement, forever: a second request returns
@@ -83,7 +95,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     kind,
     invoiceNumber,
     invoiceDate,
-    paid: kind === "final" && (!!existing?.payment_received_at || existing?.status === "proforma_sent"),
+    paid: kind === "final" && !!existing?.payment_received_at,
     proformaRef,
     client: {
       name: client.name,
@@ -104,13 +116,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: false, error: `Upload failed: ${uploadError.message}` }, { status: 500 });
   }
 
-  // Paid when payment was already logged or we're converting a proforma the client has now paid; a direct tax invoice stays unpaid (Credit) until marked paid.
-  const paymentAlreadyRecorded = !!existing?.payment_received_at;
-  const settlesNow = !paymentAlreadyRecorded && existing?.status === "proforma_sent";
+  // A tax invoice raised before any payment stays unpaid (Credit) until the payment is marked.
   const patch: Record<string, string> =
     kind === "proforma"
       ? { status: "proforma_sent", proforma_sent_at: new Date().toISOString(), proforma_invoice_number: invoiceNumber, proforma_file_path: storagePath }
-      : { status: "final_invoiced", ...(settlesNow ? { payment_received_at: new Date().toISOString() } : {}), final_invoiced_at: new Date().toISOString(), final_invoice_number: invoiceNumber, final_invoice_file_path: storagePath };
+      : { status: "final_invoiced", final_invoiced_at: new Date().toISOString(), final_invoice_number: invoiceNumber, final_invoice_file_path: storagePath };
 
   // Billing-amount corrections made in the preview modal should stick on
   // the tranche itself too, not just this one document -- otherwise the
