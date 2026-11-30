@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import BillingView, { type TrancheRow } from "./billing-view";
 import BillingTabs from "./billing-tabs";
+import { toFeeState, type FeeDbRow } from "@/lib/placements/fee-next";
 
 // Fee-tranche billing ops view -- placement_fee_tranches rows are generated
 // automatically (fn_create_fee_tranches(), see migration) the moment a
@@ -18,7 +19,7 @@ export default async function BillingPage() {
   const { data, error } = await supabase
     .from("placement_fee_tranches")
     .select(
-      "id, label, split_pct, amount_lakhs, due_date, status, proforma_sent_at, payment_received_at, final_invoiced_at, proforma_invoice_number, final_invoice_number, proforma_emailed_at, proforma_emailed_to, final_emailed_at, final_emailed_to, proforma_reminder_count, proforma_last_reminder_at, mandates(role_title, client_name, client_id), candidate_mandate_links(candidates(full_name))"
+      "id, label, split_pct, amount_lakhs, due_date, status, proforma_sent_at, payment_received_at, final_invoiced_at, proforma_invoice_number, final_invoice_number, proforma_emailed_at, proforma_emailed_to, final_emailed_at, final_emailed_to, proforma_reminder_count, proforma_last_reminder_at, link_id, proforma_file_path, final_invoice_file_path, mandates(role_title, client_name, client_id), candidate_mandate_links(date_of_joining, candidates(full_name))"
     )
     // Cancelled tranches are placements that fell through after the tranche
     // was generated (did_not_join / stage moved off placed, see
@@ -29,8 +30,11 @@ export default async function BillingPage() {
 
   const rows: TrancheRow[] = (error ? [] : data ?? []).map((r) => {
     const mandate = r.mandates as unknown as { role_title: string; client_name: string; client_id: string | null } | null;
-    const link = r.candidate_mandate_links as unknown as { candidates: { full_name: string } | null } | null;
+    const link = r.candidate_mandate_links as unknown as { date_of_joining: string | null; candidates: { full_name: string } | null } | null;
     return {
+      fee: toFeeState(r as unknown as FeeDbRow),
+      link_id: r.link_id,
+      joined_on: link?.date_of_joining ?? null,
       id: r.id,
       label: r.label,
       split_pct: r.split_pct,

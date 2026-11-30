@@ -5,7 +5,8 @@ import { adminDb } from "@/lib/pro-sessions/core";
 import { loadDropped } from "@/lib/placements/drops";
 import DroppedSection from "@/components/placements/dropped-section";
 import FeeAnalysisView from "@/components/placements/fee-analysis-view";
-import { feeStageFromRow, loadFeeAnalysis } from "@/lib/placements/fee-analysis";
+import { loadFeeAnalysis } from "@/lib/placements/fee-analysis";
+import { FEE_COLUMNS, toFeeState, type FeeDbRow } from "@/lib/placements/fee-next";
 import Link from "next/link";
 
 // Source-of-truth placement tracker: every candidate at stage="placed",
@@ -88,18 +89,19 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
     };
   });
 
-  // Admins also see each placement's fees and the stage they are in, so a fee can be moved from the tracker.
+  // Admins also see each placement's fees, with the one next step for each.
   if (isAdmin && admin && rows.length) {
     const { data: fees } = await admin
       .from("placement_fee_tranches")
-      .select("id, link_id, label, amount_lakhs, status, proforma_sent_at, final_invoiced_at, payment_received_at, cancelled_at")
-      .in("link_id", rows.map((r) => r.linkId));
+      .select(FEE_COLUMNS)
+      .in("link_id", rows.map((r) => r.linkId))
+      .neq("status", "cancelled")
+      .is("cancelled_at", null)
+      .order("due_date", { ascending: true });
     const by = new Map<string, NonNullable<PlacementRow["fees"]>>();
-    for (const f of (fees ?? []) as { id: string; link_id: string; label: string | null; amount_lakhs: number | string | null; status: string; proforma_sent_at: string | null; final_invoiced_at: string | null; payment_received_at: string | null; cancelled_at: string | null }[]) {
-      const stage = feeStageFromRow(f.status, f.payment_received_at, f.cancelled_at);
-      if (stage === "cancelled") continue;
+    for (const f of (fees ?? []) as unknown as (FeeDbRow & { link_id: string })[]) {
       const list = by.get(f.link_id) ?? [];
-      list.push({ id: f.id, label: f.label ?? "Placement", amount: Number(f.amount_lakhs ?? 0), stage, billedOn: (f.proforma_sent_at ?? f.final_invoiced_at)?.slice(0, 10) ?? null, paidOn: f.payment_received_at?.slice(0, 10) ?? null });
+      list.push(toFeeState(f));
       by.set(f.link_id, list);
     }
     for (const r of rows) r.fees = by.get(r.linkId) ?? [];
@@ -109,9 +111,7 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
     <div className="max-w-[1500px] mx-auto px-5 py-8">
       <h1 className="ros-page-title mb-1">Placements</h1>
       <p className="text-[14px] text-slate-500 dark:text-slate-400 mb-6">
-        Every placed candidate, their joining date, confirmation of what actually happened, and their 30/90/180-day
-        retention check-ins -- the source of truth this updates everywhere else (Candidates, mandate pipelines,
-        Billing).
+        Everyone placed: joining, check-ins{isAdmin ? " and the fee. Each fee shows its one next step: proforma, payment, then tax invoice." : "."}
       </p>
       {isAdmin && (
         <div className="mb-5 flex gap-2" role="tablist" aria-label="Placements view">

@@ -18,7 +18,7 @@ const OPTIONS: Record<string, { mode: Exclude<Mode, null>; label: string }[]> = 
 };
 
 // Change one fee's stage from the Placements page. Everything here writes to the same fee record Billing and Analytics read.
-export default function FeeRowActions({ feeId, cls, linkId, candidate, client, joinedOn, cancelKind }: { feeId: string; cls: string; linkId: string; candidate: string; client: string; joinedOn: string | null; cancelKind?: "left" | "other" | null }) {
+export default function FeeRowActions({ feeId, cls, linkId, candidate, client, joinedOn, cancelKind, compact }: { feeId: string; cls: string; linkId: string; candidate: string; client: string; joinedOn: string | null; cancelKind?: "left" | "other" | null; /** A small "Fix" menu for corrections only: paying and billing have their own buttons there. */ compact?: boolean }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(null);
   const [date, setDate] = useState(today());
@@ -30,7 +30,7 @@ export default function FeeRowActions({ feeId, cls, linkId, candidate, client, j
   const [drop, setDrop] = useState(false);
 
   const stage = cls === "refund_due" || cls === "refunded" ? "cancelled" : cls;
-  const options = OPTIONS[stage] ?? [];
+  const options = (OPTIONS[stage] ?? []).filter((o) => !compact || o.mode !== "received").map((o) => (compact && o.mode === "billed" ? { ...o, label: "Invoice was sent outside the CRM" } : o));
   if (options.length === 0) return null;
   if (stage === "cancelled" && cancelKind === "left") return <span className="text-[11px] text-slate-400">Undo the drop on the placement</span>;
 
@@ -63,8 +63,8 @@ export default function FeeRowActions({ feeId, cls, linkId, candidate, client, j
 
   return (
     <span className="inline-flex flex-col items-end gap-1.5">
-      <select value={mode ?? ""} onChange={(e) => { setMode((e.target.value || null) as Mode); setErr(null); }} aria-label="Change this fee's status" className={`${field} font-medium text-slate-700 dark:text-slate-200`}>
-        <option value="">Change status…</option>
+      <select value={mode ?? ""} onChange={(e) => { setMode((e.target.value || null) as Mode); setErr(null); }} aria-label="Change this fee's status" className={compact ? "h-6 rounded-md border-0 bg-transparent text-[12px] font-medium text-slate-500" : `${field} font-medium text-slate-700 dark:text-slate-200`}>
+        <option value="">{compact ? "Fix…" : "Change status…"}</option>
         {options.map((o) => <option key={o.mode} value={o.mode}>{o.label}</option>)}
       </select>
       {mode && (

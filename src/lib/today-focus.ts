@@ -227,7 +227,7 @@ export async function loadFocus(supabase: SupabaseClient, userId: string, desk: 
       title: `${m?.client_name ?? "A client"} has not paid: invoice sent ${days} days ago`,
       why: `${[person, m?.role_title].filter(Boolean).join(" · ")}. ${n === 0 ? "No reminder sent yet." : `${n} reminder${n === 1 ? "" : "s"} sent.`}`,
       value: null,
-      href: "/analytics/billing",
+      href: "/placements",
       actionLabel: "Review and remind",
       candidate: null,
       mandateId: null,

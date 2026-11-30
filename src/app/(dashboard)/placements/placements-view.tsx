@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import DropDialog from "@/components/placements/drop-dialog";
-import FeeRowActions from "@/components/placements/fee-row-actions";
+import FeeFlow from "@/components/placements/fee-flow";
+import { nextFeeStep, withGst, type FeeState, type FeeStep } from "@/lib/placements/fee-next";
 import { applyStageChange } from "@/lib/mandate-stage";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -40,8 +41,8 @@ export type PlacementRow = {
   // -- folded in here (formerly a separate /retention page) so DOJ,
   // confirmation, and the follow-ups it drives all live in one place.
   checkins: RetentionCheckin[];
-  /** Admin only: this placement's live fees and the stage each is in (potential, billed or received). */
-  fees?: { id: string; label: string; amount: number; stage: "potential" | "billed" | "received" | "cancelled"; billedOn: string | null; paidOn: string | null }[];
+  /** Admin only: this placement's live fees. */
+  fees?: FeeState[];
 };
 
 const JOIN_STATUS_TONE: Record<string, string> = {
@@ -91,6 +92,17 @@ function billingBreakdown(row: PlacementRow): { ctc: number; fee: number; billin
   return { ctc, fee: row.feePercentage, billing, gst, total: billing + gst };
 }
 
+type MoneyKey = "invoice" | "send" | "payment" | "tax" | "paid";
+
+// What is waiting to be done with the money, in the order it happens. A tile filters the table.
+const MONEY: { key: MoneyKey; label: string; steps: FeeStep[] }[] = [
+  { key: "invoice", label: "To invoice", steps: ["make_proforma"] },
+  { key: "send", label: "Made, not sent", steps: ["send_proforma", "send_tax"] },
+  { key: "payment", label: "Waiting for payment", steps: ["await_payment"] },
+  { key: "tax", label: "Paid, tax invoice due", steps: ["make_tax"] },
+  { key: "paid", label: "Complete", steps: ["done"] },
+];
+
 export default function PlacementsView({
   initialRows,
   fetchError,
@@ -105,6 +117,13 @@ export default function PlacementsView({
   const router = useRouter();
   const supabase = createClient();
   const [rows, setRows] = useState(initialRows);
+  // After a save the server sends fresh rows: take them, or the table keeps showing the old status until a reload.
+  const [seen, setSeen] = useState(initialRows);
+  if (seen !== initialRows) {
+    setSeen(initialRows);
+    setRows(initialRows);
+  }
+  const [money, setMoney] = useState<MoneyKey | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [dojDrafts, setDojDrafts] = useState<Record<string, string>>({});
@@ -128,11 +147,21 @@ export default function PlacementsView({
     return { total: rows.length, awaiting, finalBilling, missingBillingInputs, overdueCheckins };
   }, [rows]);
 
+  const moneyTiles = useMemo(
+    () =>
+      MONEY.map((m) => {
+        const fees = rows.flatMap((r) => r.fees ?? []).filter((f) => m.steps.includes(nextFeeStep(f)));
+        return { ...m, count: fees.length, total: fees.reduce((sum, f) => sum + withGst(f.amount), 0) };
+      }),
+    [rows]
+  );
+
   const visibleRows = useMemo(() => {
-    if (statusFilter === "all") return rows;
-    if (statusFilter === "awaiting") return rows.filter((r) => !r.joinStatus);
-    return rows.filter((r) => r.joinStatus === statusFilter);
-  }, [rows, statusFilter]);
+    const steps = MONEY.find((m) => m.key === money)?.steps;
+    return rows
+      .filter((r) => (statusFilter === "all" ? true : statusFilter === "awaiting" ? !r.joinStatus : r.joinStatus === statusFilter))
+      .filter((r) => !steps || (r.fees ?? []).some((f) => steps.includes(nextFeeStep(f))));
+  }, [rows, statusFilter, money]);
 
   async function saveJoiningDate(row: PlacementRow) {
     const next = dojDrafts[row.linkId];
@@ -259,7 +288,24 @@ export default function PlacementsView({
         <div className="mb-4 px-4 py-2 rounded-ros-md text-xs font-medium bg-red-50 text-red-700">Couldn&apos;t load placements: {fetchError}</div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+      {isAdmin ? (
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-3">
+            {moneyTiles.map((t) => (
+              <button key={t.key} type="button" aria-pressed={money === t.key} onClick={() => setMoney(money === t.key ? null : t.key)} className={`rounded-xl border p-4 text-left ${money === t.key ? "border-teal-600 bg-teal-50 dark:bg-teal-950/30" : "border-slate-200 bg-white hover:border-teal-400 dark:border-slate-700 dark:bg-slate-900"}`}>
+                <p className="text-xs text-slate-500 uppercase tracking-wide">{t.label}</p>
+                <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">{inr(t.total)}</p>
+                <p className="text-[12px] text-slate-500">{t.count} fee{t.count === 1 ? "" : "s"}</p>
+              </button>
+            ))}
+          </div>
+          <p className="mb-5 text-[12px] text-slate-500">
+            {totals.total} placed · {totals.awaiting} awaiting joining confirmation · {totals.overdueCheckins} overdue check-in{totals.overdueCheckins === 1 ? "" : "s"}
+            {totals.missingBillingInputs > 0 ? ` · ${totals.missingBillingInputs} missing CTC or fee %` : ""} · amounts include 18% GST
+          </p>
+        </>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
           <p className="text-xs text-slate-400 uppercase tracking-wide">Total placed</p>
           <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">{totals.total}</p>
@@ -281,6 +327,7 @@ export default function PlacementsView({
           <p className="text-lg font-bold text-rose-600 mt-0.5">{totals.overdueCheckins}</p>
         </div>
       </div>
+      )}
 
       <div className="flex items-center gap-1.5 mb-3">
         {(
@@ -316,7 +363,7 @@ export default function PlacementsView({
               <th className="text-left px-3 py-2">Joining date</th>
               <th className="text-left px-3 py-2">Confirmation</th>
               <th className="text-left px-3 py-2">Offered CTC</th>
-              <th className="text-right px-3 py-2">Billing, incl. GST</th>
+              <th className="text-right px-3 py-2">{isAdmin ? "Fee, incl. GST, and next step" : "Billing, incl. GST"}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -330,8 +377,8 @@ export default function PlacementsView({
               const isExpanded = expandedId === row.linkId;
               const overdueForRow = row.checkins.filter((c) => isCheckinOverdue(c.due_date, c.completed_at)).length;
               return (
-                <>
-                <tr key={row.linkId} className="align-top">
+                <Fragment key={row.linkId}>
+                <tr className="align-top">
                   <td className="px-2 py-2.5">
                     <button
                       onClick={() => setExpandedId(isExpanded ? null : row.linkId)}
@@ -427,22 +474,31 @@ export default function PlacementsView({
                     )}
                   </td>
                   <td className="px-3 py-2.5 text-right">
-                    <p className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{breakdown ? inr(breakdown.total) : "—"}</p>
-                    {isAdmin && row.fees && (
-                      <p className="mt-0.5 flex flex-wrap justify-end gap-1">
-                        {row.fees.length === 0 ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">No fee raised</span> : (["potential", "billed", "received"] as const).map((st) => {
-                          const n = row.fees!.filter((f) => f.stage === st).length;
-                          return n ? <span key={st} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${st === "received" ? "bg-emerald-50 text-emerald-700" : st === "billed" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-700"}`}>{st === "potential" ? "Potential" : st === "billed" ? "Billed" : "Received"}{row.fees!.length > 1 ? ` ${n}` : ""}</span> : null;
-                        })}
-                      </p>
+                    {isAdmin && row.fees && row.fees.length > 0 ? (
+                      <div className="space-y-3">
+                        {row.fees.map((f) => (
+                          <div key={f.id}>
+                            <p className="mb-1 font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                              {inr(withGst(f.amount))}
+                              <span className="ml-1.5 text-[12px] font-normal text-slate-500">{row.fees!.length > 1 ? `${f.label} · ` : ""}{inr(f.amount)} + GST</span>
+                            </p>
+                            <FeeFlow fee={f} linkId={row.linkId} candidate={row.candidateName} client={row.clientName} joinedOn={row.dateOfJoining} hasClientLink={row.hasClientLink} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <>
+                        <p className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{breakdown ? inr(breakdown.total) : "—"}</p>
+                        <p className="text-[12px] tabular-nums text-slate-500 dark:text-slate-400">
+                          {row.feePercentage != null ? (
+                            breakdown ? `${row.feePercentage}% = ${inr(breakdown.billing)} + GST ${inr(breakdown.gst)}` : `${row.feePercentage}% fee`
+                          ) : (
+                            <span className="text-rose-500">Fee % not set</span>
+                          )}
+                        </p>
+                        {isAdmin && <p className="text-[12px] text-amber-700">No fee raised yet. Check the Offered CTC and the client&apos;s fee %.</p>}
+                      </>
                     )}
-                    <p className="text-[12px] tabular-nums text-slate-500 dark:text-slate-400">
-                      {row.feePercentage != null ? (
-                        breakdown ? `${row.feePercentage}% = ${inr(breakdown.billing)} + GST ${inr(breakdown.gst)}` : `${row.feePercentage}% fee`
-                      ) : (
-                        <span className="text-rose-500">Fee % not set</span>
-                      )}
-                    </p>
                   </td>
                 </tr>
                 {isExpanded && (
@@ -450,30 +506,16 @@ export default function PlacementsView({
                     <td></td>
                     <td colSpan={6} className="px-3 py-3">
                       <RetentionCheckins row={row} savingId={savingId} onSaveOutcome={saveCheckinOutcome} />
-                      {isAdmin && row.fees && row.fees.length > 0 && (
-                        <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700">
-                          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">Fees on this placement</p>
-                          <ul className="space-y-2">
-                            {row.fees.map((f) => (
-                              <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
-                                <span className="text-slate-700 dark:text-slate-200">{f.label} · {inr(f.amount)} <span className="text-slate-400">· {f.stage === "received" ? `received${f.paidOn ? ` ${f.paidOn}` : ""}` : f.stage === "billed" ? `billed${f.billedOn ? ` ${f.billedOn}` : ""}` : "potential"}</span></span>
-                                <FeeRowActions feeId={f.id} cls={f.stage} linkId={row.linkId} candidate={row.candidateName} client={row.clientName} joinedOn={row.dateOfJoining} />
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
                       {(
                         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3 dark:border-slate-700">
                           <button type="button" onClick={() => setDropRow(row)} className="rounded-lg border border-rose-300 px-3 py-1.5 text-[13px] font-semibold text-rose-700 hover:bg-rose-50">Dropped within 90 days</button>
                           <span className="text-[12px] text-slate-500">Left or never joined inside the guarantee? This cancels the billing, paid or unpaid.</span>
-                          <a href="/placements?view=analysis#every-fee" className="text-[12px] font-medium text-teal-700 hover:underline dark:text-teal-300">Fee status and mark received</a>
                         </div>
                       )}
                     </td>
                   </tr>
                 )}
-                </>
+                </Fragment>
               );
             })}
             {visibleRows.length === 0 && (
