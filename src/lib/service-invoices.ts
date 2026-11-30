@@ -6,7 +6,7 @@ import { sendEmail } from "@/lib/mail";
 import { invoiceEmailHtml } from "@/lib/invoice-email";
 
 // Tax invoices for what jobseekers pay on the website (StaffAnchor Edge sessions and Resume Writing). Prices include
-// 18% GST. An invoice is made automatically when a payment completes and kept; it is emailed only on request.
+// 18% GST. An invoice is made by hand from the CRM (never at payment) and kept; it is emailed only on request.
 // These are invoices to individuals, so there is no customer GSTIN. With no customer address on record the place of
 // supply is the supplier's own state (Uttar Pradesh), which means CGST 9% plus SGST 9%.
 

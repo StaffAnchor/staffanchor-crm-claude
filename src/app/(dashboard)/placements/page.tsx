@@ -12,6 +12,8 @@ import TaxInvoicesView from "@/components/placements/tax-invoices-view";
 import { loadTaxInvoices } from "@/lib/tax-invoices";
 import { missingNumbers } from "@/lib/tax-invoice-gaps";
 import RevenueView from "@/components/placements/revenue-view";
+import UninvoicedList from "@/components/placements/uninvoiced-list";
+import { loadUninvoiced } from "@/lib/uninvoiced";
 import { loadRevenue } from "@/lib/revenue";
 
 // Source-of-truth placement tracker: every candidate at stage="placed",
@@ -137,7 +139,12 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
         )
       ) : invoices && admin ? (
         await loadTaxInvoices(admin).then(
-          (list) => <TaxInvoicesView rows={list} missing={missingNumbers(list)} />,
+          async (list) => (
+            <>
+              <UninvoicedList rows={await loadUninvoiced(admin).catch(() => [])} />
+              <TaxInvoicesView rows={list} missing={missingNumbers(list)} />
+            </>
+          ),
           (e: Error) => <p className="text-[13px] text-rose-700">Couldn&apos;t load the invoices: {e.message}</p>
         )
       ) : analysis && admin ? (

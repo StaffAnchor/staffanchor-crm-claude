@@ -7,7 +7,7 @@ export type InvoiceInfo = { id: string; number: string; url: string | null; sent
 
 const BTN = "rounded-md border border-slate-300 px-2 py-1 text-[13px] text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800";
 
-// The tax invoice for one paid booking or order. It is made automatically at payment; it is emailed only when asked.
+// The tax invoice for one paid booking or order. It is made by hand, and emailed only when asked.
 export default function InvoiceControls({ kind, refId, invoice }: { kind: "edge" | "resume"; refId: string; invoice: InvoiceInfo | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

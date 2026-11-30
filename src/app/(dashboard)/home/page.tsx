@@ -7,6 +7,7 @@ import { loadTodayDesk } from "@/lib/today-desk";
 import { loadClientReplies, type ClientReply } from "@/lib/client-replies";
 import { loadWaiting, type WaitingItem } from "@/lib/waiting-queue";
 import { inr, loadFees, loadPlaced, type PlacedResult } from "@/lib/anchor/data";
+import { loadUninvoiced } from "@/lib/uninvoiced";
 import AnchorBox from "@/components/anchor/anchor-box";
 
 export const dynamic = "force-dynamic";
@@ -56,12 +57,13 @@ export default async function HomePage() {
   const noReplies: { items: ClientReply[]; unseen: number } = { items: [], unseen: 0 };
   const noWaiting: WaitingItem[] = [];
   const noPlaced: PlacedResult = { rows: [], counts: { "30": 0, "60": 0, "90": 0, life: 0 } };
-  const [desk, replies, waiting, placed, fees] = await Promise.all([
+  const [desk, replies, waiting, placed, fees, uninvoiced] = await Promise.all([
     loadTodayDesk(supabase, user.id, name),
     loadClientReplies(supabase).catch(() => noReplies),
     admin ? loadWaiting(admin).catch(() => noWaiting) : Promise.resolve(noWaiting),
     loadPlaced(supabase, 30).catch(() => noPlaced),
     isAdmin && admin ? loadFees(admin, 30).catch(() => null) : Promise.resolve(null),
+    isAdmin && admin ? loadUninvoiced(admin).catch(() => []) : Promise.resolve([]),
   ]);
 
   const decisions = desk.decisions.length + desk.moreDecisions;
@@ -84,6 +86,15 @@ export default async function HomePage() {
           </p>
         </div>
       </header>
+
+      {uninvoiced.length > 0 && (
+        <a href="/placements?view=invoices" className="mb-6 block rounded-ros-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[14px] text-amber-900 hover:border-amber-500 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          <b>
+            {uninvoiced.length} website payment{uninvoiced.length === 1 ? "" : "s"} need{uninvoiced.length === 1 ? "s" : ""} a tax invoice.
+          </b>{" "}
+          Oldest paid {uninvoiced[0].days === 0 ? "today" : uninvoiced[0].days + (uninvoiced[0].days === 1 ? " day ago" : " days ago")}. Make them →
+        </a>
+      )}
 
       <section className="mb-6 rounded-ros-xl border border-teal-100 bg-gradient-to-b from-teal-50/60 to-white p-4 sm:p-5 dark:border-teal-950 dark:from-teal-950/20 dark:to-slate-900">
         <p className="mb-2.5 text-[13px] font-medium uppercase tracking-wide text-teal-700 dark:text-teal-300">Anchor, your assistant</p>

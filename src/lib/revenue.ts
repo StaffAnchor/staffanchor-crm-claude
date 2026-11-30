@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GST_RATE, round2 } from "@/lib/invoice-pdf";
 import { expectedDates } from "@/lib/revenue-dates";
+import { loadUninvoiced } from "@/lib/uninvoiced";
 
 // One list of all revenue: invoices imported from before the CRM, every live placement fee, and website payments.
 // Cancelled fees (including drops) are left out. Amounts are rupees; "net" is before GST.
@@ -68,6 +69,11 @@ export async function loadRevenue(db: SupabaseClient): Promise<RevenueLine[]> {
     });
   }
   const none = { joinedOn: null, billOn: null, payOn: null, milestone: false };
+  for (const u of await loadUninvoiced(db)) {
+    const day = istDay(u.paidAt);
+    const net = round2(u.amount / (1 + GST_RATE));
+    out.push({ key: "u:" + u.refId, source: "Website", client: u.kind === "edge" ? "StaffAnchor Edge" : "Resume Writing", detail: u.name + " (invoice not made yet)", invoiceNo: null, billedOn: day, paidOn: day, net, gst: round2(u.amount - net), status: "collected", ...none });
+  }
   for (const s of services.data ?? []) {
     const day = istDay(s.created_at as string);
     out.push({

@@ -3,7 +3,6 @@ import { PRO_CC, PRO_FROM } from "@/lib/pro-sessions/core";
 import { sendEmail } from "@/lib/mail";
 import { invoiceEmailHtml } from "@/lib/invoice-email";
 import { FIRST_DRAFT_DAYS, TIERS, type TierKey } from "./core";
-import { ensureServiceInvoice } from "@/lib/service-invoices";
 
 export const INTAKE_BASE = "https://jobs.staffanchor.com/resume/intake";
 
@@ -18,15 +17,10 @@ export async function finalizeResumeOrder(db: SupabaseClient, razorpayOrderId: s
   const { data: flipped, error } = await db.from("resume_orders").update({ status: "paid", razorpay_payment_id: paymentId, paid_at: new Date().toISOString() }).eq("id", o.id).eq("status", "pending_payment").select("id");
   if (error) return { ok: false, error: "Couldn't confirm the order." };
   // The browser callback and the webhook can arrive together: only the one that actually changed the status carries on
-  // to the invoice and the confirmation email, so the customer gets one of each.
+  // to the confirmation email, so the customer gets only one.
   if (!flipped || flipped.length === 0) return { ok: true, token: o.intake_token };
 
-  // Tax invoice, made now and kept. It is emailed only when someone asks for it.
-  try {
-    await ensureServiceInvoice(db, "resume", o.id);
-  } catch (e) {
-    console.error("resume order invoice failed", e);
-  }
+  // No tax invoice is made here: invoices are made by hand (the CRM reminds the owner, see lib/uninvoiced.ts).
 
   try {
     const t = TIERS[o.tier];

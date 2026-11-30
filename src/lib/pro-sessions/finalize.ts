@@ -3,7 +3,6 @@ import { PRO_CC, PRO_FROM, formatIst, inr, type ProService } from "./core";
 import { createMeetEvent, getAccessToken } from "./google";
 import { sendEmail } from "@/lib/mail";
 import { invoiceEmailHtml } from "@/lib/invoice-email";
-import { ensureServiceInvoice } from "@/lib/service-invoices";
 import { FIRST_DRAFT_DAYS, SESSION_PRICE, TIERS, asSessionMinutes, isTier, newToken, type TierKey } from "@/lib/resume-orders/core";
 import { INTAKE_BASE } from "@/lib/resume-orders/finalize";
 
@@ -48,7 +47,7 @@ export async function finalizeBooking(db: SupabaseClient, bookingId: string, pay
 
   // The browser callback and the Razorpay webhook can arrive in the same second, and both used to create a calendar
   // event, so the customer got two invites with two Meet links. Only the first to claim the booking does the work
-  // (event, invoice, confirmation); the other waits for it and returns the same result. A claim older than two
+  // (event, confirmation); the other waits for it and returns the same result. A claim older than two
   // minutes counts as abandoned, so a retry after a real failure can still go ahead.
   const staleBefore = new Date(Date.now() - 2 * 60000).toISOString();
   const { data: claim } = await db.from("pro_bookings").update({ finalize_claimed_at: new Date().toISOString() }).eq("id", bookingId).is("calendar_event_id", null).or(`finalize_claimed_at.is.null,finalize_claimed_at.lt.${staleBefore}`).select("id");
@@ -95,12 +94,7 @@ export async function finalizeBooking(db: SupabaseClient, bookingId: string, pay
   // The strategy + resume combo also carries a Resume Writing order, which starts at the intake form.
   const intakeToken = await comboOrderToken(db, booking);
 
-  // Tax invoice, made now and kept. It is emailed only when someone asks for it.
-  try {
-    await ensureServiceInvoice(db, "edge", bookingId);
-  } catch (e) {
-    console.error("session invoice failed", e);
-  }
+  // No tax invoice is made here: invoices are made by hand (the CRM reminds the owner, see lib/uninvoiced.ts).
 
   // Confirmation email: From info@, copy to the owner. Claimed first, so it goes out once however many times this runs.
   const { data: mailClaim } = await db.from("pro_bookings").update({ confirmation_sent_at: new Date().toISOString() }).eq("id", bookingId).is("confirmation_sent_at", null).select("id");
