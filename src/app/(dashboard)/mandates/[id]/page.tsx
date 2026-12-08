@@ -413,7 +413,7 @@ export default async function MandateDetailPage({
         {backLabel}
       </Link>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-ros-xl p-4 md:px-5 md:py-3 mt-2 shadow-sm flex flex-col md:flex-row items-start justify-between gap-3 md:gap-4">
+      <div className="mt-2 flex flex-col items-start justify-between gap-3 md:flex-row md:gap-4">
         <div className="min-w-0 w-full md:w-auto">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-[22px] md:text-[26px] leading-7 md:leading-8 font-semibold tracking-tight text-slate-900 dark:text-slate-100">{mandate.role_title}</h1>
@@ -421,7 +421,7 @@ export default async function MandateDetailPage({
               {mandate.is_archived ? "Archived" : String(mandate.status).replace("_", " ").replace(/^./, (c: string) => c.toUpperCase())}
             </Badge>
           </div>
-          <p className="mt-1 text-[15px] text-slate-600 dark:text-slate-300">
+          <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-300" title={mandate.category ? `${String(mandate.category).replace("_", " ")}${mandate.sub_domain ? ` / ${mandate.sub_domain}` : ""}` : undefined}>
             {mandate.client_id ? (
               <Link href={`/clients/${mandate.client_id}`} className="font-medium text-teal-700 hover:underline dark:text-teal-300">
                 {mandate.client_name}
@@ -431,7 +431,9 @@ export default async function MandateDetailPage({
             )}
             {" · "}
             {mandate.city ?? "—"}
-            {mandate.category ? ` · ${String(mandate.category).replace("_", " ")}${mandate.sub_domain ? ` / ${mandate.sub_domain}` : ""}` : ""}
+            {" · "}
+            {mandate.headcount > 1 ? `${placedCount} of ${mandate.headcount} positions filled` : `${daysOpenNum} day${daysOpenNum === 1 ? "" : "s"} open`}
+            {fillProbability && daysOpenNum >= 7 && pipelineCount >= 3 && <span title={`Main driver: ${fillProbability.driver}`}>{` · ${fillProbability.score}% chance of filling`}</span>}
           </p>
           <div id="staffing" className="mt-2"><MandateStaffingControl mandateId={id} initialAssigned={assignedStaff} allProfiles={allStaffProfiles ?? []} /></div>
         </div>
@@ -498,34 +500,24 @@ export default async function MandateDetailPage({
           </div>
         )}
 
-      {/* One line: the numbers in plain words, the next thing to do, and the role guide folded away. */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl bg-slate-50 px-4 py-2 text-[14px] text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
-        {[
-          { label: "in the pipeline", value: String(pipelineCount), cls: "" },
-          { label: "shared with the client", value: String(submittedCount), cls: "" },
-          { label: mandate.headcount > 1 ? "positions filled" : "days open", value: mandate.headcount > 1 ? `${placedCount}/${mandate.headcount}` : String(daysOpenNum), cls: mandate.headcount <= 1 && daysOpenNum >= 21 ? "text-amber-600" : "" },
-          // A percentage on a role that opened yesterday with two candidates is a guess. It shows once there is a week and a pipeline behind it.
-          ...(fillProbability && daysOpenNum >= 7 && pipelineCount >= 3 ? [{ label: "chance of filling", value: `${fillProbability.score}%`, cls: fillProbability.bucket === "high" ? "text-emerald-600" : fillProbability.bucket === "medium" ? "text-amber-600" : "text-rose-600", title: `Main driver: ${fillProbability.driver}` }] : []),
-        ].map((t) => (
-          <span key={t.label} title={(t as { title?: string }).title} className="whitespace-nowrap">
-            <span className={`mr-1 text-[16px] font-semibold tabular-nums text-slate-900 dark:text-slate-100 ${t.cls}`}>{t.value}</span>
-            {t.label}
-          </span>
-        ))}
-        {nextAction && (
-          <span className="min-w-0 border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200 md:border-l md:pl-4">
-            <span className="mr-1.5 text-xs font-medium uppercase tracking-wide text-teal-700 dark:text-teal-300">Next</span>
-            {nextAction.text}
-            {nextAction.href && <a href={nextAction.href} className="ml-2 font-medium text-teal-700 hover:underline dark:text-teal-300">{nextAction.cta ?? "Open"} →</a>}
-          </span>
-        )}
-        {mandate.status === "open" && !mandate.is_archived && (
-          <details className="ml-auto open:basis-full">
-            <summary className="cursor-pointer text-[13px] font-medium text-teal-700 dark:text-teal-300">Where this role stands</summary>
-            <RolePlaybook mandateId={id} />
-          </details>
-        )}
-      </div>
+      {/* The next thing to do, and the role guide folded away. The counts are on the tabs below. */}
+      {(nextAction || (mandate.status === "open" && !mandate.is_archived)) && (
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[14px] text-slate-700 dark:text-slate-200">
+          {nextAction && (
+            <span className="min-w-0">
+              <span className="mr-1.5 font-semibold text-teal-700 dark:text-teal-300">Next:</span>
+              {nextAction.text}
+              {nextAction.href && <a href={nextAction.href} className="ml-2 font-medium text-teal-700 hover:underline dark:text-teal-300">{nextAction.cta ?? "Open"} →</a>}
+            </span>
+          )}
+          {mandate.status === "open" && !mandate.is_archived && (
+            <details className="ml-auto open:basis-full">
+              <summary className="cursor-pointer text-[13px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Where this role stands</summary>
+              <RolePlaybook mandateId={id} />
+            </details>
+          )}
+        </div>
+      )}
 
       {!nextAction && blockers.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">

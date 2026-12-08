@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ClipboardList, Eye, Mic, Send, ChevronDown, ChevronUp, GraduationCap, Inbox, Mail, MessageCircle, MoreHorizontal, PanelRightClose, PanelRightOpen, Phone, PhoneCall, X } from "lucide-react";
+import { ArrowLeft, Check, Mic, ChevronDown, ChevronUp, GraduationCap, Mail, MessageCircle, MoreHorizontal, PanelRightClose, PanelRightOpen, Phone, PhoneCall, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { passReasonLabel } from "@/lib/pass-reasons";
-import { STAGES, STAGE_COLOR, applyStageChange, rejectionReasonLabel, type Stage, type StageSource } from "@/lib/mandate-stage";
+import { STAGES, applyStageChange, rejectionReasonLabel, type Stage, type StageSource } from "@/lib/mandate-stage";
 import type { MandateCandidateRow } from "./candidate-row";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
@@ -23,7 +23,8 @@ import PipelineWhatsApp from "./pipeline-whatsapp";
 import { SkillsStrip } from "@/components/candidate-facts-strip";
 import ResumePreview from "../../candidates/[id]/resume-preview";
 import { leadSourceOf } from "@/lib/lead-source";
-import { FactTile, NextStep, ScoreRing } from "@/components/pipeline-ui";
+import { FactTile } from "@/components/pipeline-ui";
+import { payLooksWrong, tidyName, tidyNotice, tidyPlace } from "@/lib/display";
 import { readMemory } from "@/lib/call-memory";
 import { allConcerns, mustChecks, profileConcerns, type MustStatus } from "@/lib/role-checks";
 
@@ -264,75 +265,71 @@ export default function MandateCandidatesCards({
   const musts = ((mandateContext.must_haves as string[] | undefined) ?? []).filter(Boolean);
   const checksFor = (l: MandateCandidateRow) => mustChecks(musts, l.candidate, l.share_review, l.cv_checks);
 
-  // The line under the facts: what we remember from a call, else the first plus, else where they came from. Concerns have their own line of labels.
-  function lineThree(l: MandateCandidateRow): { text: string; cls: string } {
-    const m = readMemory(l.candidate.segment_data);
-    if (m && (m.wants.length || m.dealbreakers.length || m.summary)) {
-      const bits = [m.wants[0] ? `wants ${m.wants[0].toLowerCase()}` : "", m.dealbreakers[0] ? `no ${m.dealbreakers[0].toLowerCase()}` : ""].filter(Boolean);
-      return { text: `Spoke ${m.at ? fmtDate(m.at) : "earlier"}: ${bits.length ? bits.join(" · ") : m.summary}`, cls: "text-sky-700 dark:text-sky-300" };
-    }
-    const a = l.match_assessment;
-    if (allConcerns(a, l.candidate).length > 0) return { text: "", cls: "" };
-    if (a?.positives[0]) return { text: a.positives[0], cls: "text-emerald-700 dark:text-emerald-400" };
-    const src = leadSourceOf(l.candidate, l.origin, l.origin_label, l.uploader_name);
-    return { text: `${src.label}${src.detail ? ` · ${src.detail}` : ""}`, cls: "text-slate-400" };
+  // One line that says where this person stands. Colour is used only where it means something.
+  function standing(l: MandateCandidateRow): { text: string; cls: string; title?: string } {
+    const good = "text-emerald-700 dark:text-emerald-400";
+    const warn = "text-amber-700 dark:text-amber-400";
+    const bad = "text-rose-700 dark:text-rose-400";
+    const plain = "text-slate-500";
+    if (l.stage === "rejected") return { text: "Rejected", cls: bad };
+    if (l.stage === "pulled_back") return { text: "Pulled back", cls: plain };
+    if (l.stage === "placed") return { text: "Placed", cls: good };
+    if (l.client_feedback === "not_interested") return { text: "Client passed", cls: bad };
+    if (l.client_feedback) return { text: l.client_feedback === "interview_requested" ? "Client wants an interview" : "Client shortlisted", cls: good };
+    if (l.in_shortlist) return { text: "With client", cls: good };
+    const failed = checksFor(l).filter((x) => x.status === "not_met");
+    if (failed.length) return { text: failed.length === 1 ? "1 must-have not met" : `${failed.length} must-haves not met`, cls: bad, title: failed.map((x) => x.requirement).join("\n") };
+    const rec = l.match_assessment?.recommendation;
+    const fit = rec === "Strong Fit" ? "Strong fit" : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "" : "Needs a call";
+    const concerns = allConcerns(l.match_assessment, l.candidate).map((x) => x.label);
+    if (payLooksWrong(l.candidate.current_fixed_ctc, l.candidate.expected_fixed_ctc)) concerns.unshift("Check the pay figure");
+    const words = [fit, ...concerns.slice(0, 2)].filter(Boolean);
+    if (!words.length) words.push(rec ? "Fit with reservations" : "Needs a call");
+    return {
+      text: words.join(" · ") + (concerns.length > 2 ? ` +${concerns.length - 2}` : ""),
+      cls: rec === "Not a Fit" ? bad : concerns.length ? warn : rec === "Strong Fit" ? good : plain,
+      title: concerns.join("\n") || undefined,
+    };
   }
+
+  const factsOf = (c: MandateCandidateRow["candidate"]) =>
+    [
+      c.total_experience_years != null ? `${c.total_experience_years} yrs` : null,
+      c.current_fixed_ctc != null || c.expected_fixed_ctc != null ? `${c.current_fixed_ctc ?? "—"} → ${c.expected_fixed_ctc ?? "—"} LPA` : null,
+      tidyNotice(c.notice_period),
+      tidyPlace(c.current_location),
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   function renderRow(l: MandateCandidateRow, activeRowId: string | null) {
     const c = l.candidate;
     const done = DONE.includes(l.stage);
-    const rank = rankOf(l);
-    const ds = detailsState(l);
-    const l3 = lineThree(l);
-    const concerns = allConcerns(l.match_assessment, c);
-    const checks = checksFor(l);
-    const metCount = checks.filter((x) => x.status === "met").length;
-    const failCount = checks.filter((x) => x.status === "not_met").length;
+    const where = standing(l);
     const src = leadSourceOf(c, l.origin, l.origin_label, l.uploader_name);
     const isActive = activeRowId === l.id;
-    const facts = [
-      c.total_experience_years != null ? `${c.total_experience_years} yrs` : null,
-      c.current_fixed_ctc != null || c.expected_fixed_ctc != null ? `${c.current_fixed_ctc ?? "—"} → ${c.expected_fixed_ctc ?? "—"} LPA` : null,
-      c.notice_period || null,
-      c.current_location || null,
-    ];
     return (
-      <li key={l.id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${isActive ? "bg-teal-50 shadow-[inset_4px_0_0_0] shadow-teal-600 dark:bg-teal-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"} ${done ? "opacity-70" : ""}`}>
-        <div className="flex items-start gap-2 px-3 py-3">
-          <input type="checkbox" checked={selected.has(l.id)} onChange={() => setSelected((p) => toggle(p, l.id))} aria-label={`Select ${c.full_name}`} className="mt-3 h-3.5 w-3.5 shrink-0 accent-teal-600" />
+      <li key={l.id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"} ${done ? "opacity-70" : ""}`}>
+        <div className="group flex items-start gap-2.5 px-3 py-3">
+          <input type="checkbox" checked={selected.has(l.id)} onChange={() => setSelected((p) => toggle(p, l.id))} aria-label={`Select ${c.full_name}`} className={`mt-1 h-3.5 w-3.5 shrink-0 accent-teal-600 ${selected.size ? "" : "opacity-40 group-hover:opacity-100"}`} />
           <button
             type="button"
             onClick={() => { setActiveId(l.id); setMobileOpen(true); void markViewed(l); }}
             aria-current={isActive}
             title={`${c.full_name}: ${src.label}${src.detail ? ` · ${src.detail}` : ""}`}
-            className="grid min-w-0 flex-1 grid-cols-[38px_minmax(0,1fr)_auto] items-center gap-3 text-left"
+            className="min-w-0 flex-1 text-left"
           >
-            <span title={l.match_assessment?.recommendation ?? "Fit not read yet"}><ScoreRing score={l.match_score != null ? Math.round(l.match_score) : null} rank={rank} /></span>
-            <span className="min-w-0">
-              <span className="flex items-baseline gap-1.5">
-                <span className="max-w-[68%] shrink-0 truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{c.full_name}</span>
-                {!l.viewed_at && ["sourced", "screened"].includes(l.stage) && <span className="shrink-0 rounded-full bg-teal-600 px-1.5 text-[9.5px] font-semibold text-white">New</span>}
-                {voiceByCandidate[c.id] && <span className="shrink-0 text-teal-600" title="Added a voice note with the application"><Mic className="h-3.5 w-3.5" /></span>}
-                <span className="min-w-0 flex-1 truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category || ""}</span>
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{tidyName(c.full_name)}</span>
+                {!l.viewed_at && ["sourced", "screened"].includes(l.stage) && <span className="h-2 w-2 shrink-0 self-center rounded-full bg-teal-600" title="Not opened yet" aria-label="Not opened yet" />}
+                {voiceByCandidate[c.id] && <span className="shrink-0 text-slate-400" title="Added a voice note with the application"><Mic className="h-3.5 w-3.5" /></span>}
               </span>
-              <span className="mt-0.5 block truncate text-[13px] tabular-nums text-slate-500">{facts.filter(Boolean).join(" · ") || "No facts yet"}</span>
-              {l3.text && <span className={`mt-0.5 block truncate text-[13px] ${l3.cls}`} title={l3.text}>{l3.text}</span>}
-              {concerns.length > 0 && (
-                <span className="mt-1 flex flex-wrap items-center gap-1">
-                  {concerns.slice(0, 4).map((x) => (<span key={x.label} title={x.detail} className={`whitespace-nowrap rounded-md px-1.5 py-px text-[12px] font-medium ${x.tone === "warn" ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{x.label}</span>))}
-                  {concerns.length > 4 && <span className="text-[12px] text-slate-400" title={concerns.slice(4).map((x) => x.detail).join("\n")}>+{concerns.length - 4}</span>}
-                </span>
-              )}
+              <span className="shrink-0 text-[12px] text-slate-400">{ago(l.created_at)}</span>
             </span>
-            <span className="flex flex-col items-end gap-1">
-              {canActRow(l) && (
-                <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] ${ds.done ? "bg-emerald-600 text-white" : "border-[1.5px] border-amber-500"}`} title={ds.title}>
-                  {ds.done ? <Check className="h-2.5 w-2.5" /> : null}
-                </span>
-              )}
-              {checks.length > 0 && <span className={`whitespace-nowrap text-[12px] font-semibold tabular-nums ${failCount ? "text-rose-600" : metCount ? "text-emerald-700" : "text-slate-400"}`} title={`Must-haves: ${metCount} of ${checks.length} met${failCount ? `, ${failCount} not met` : ""}`}>{metCount}/{checks.length}</span>}
-              <span className="text-[12px] text-slate-400">{ago(l.created_at)}</span>
-            </span>
+            <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category || ""}</span>
+            <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
+            <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
           </button>
         </div>
       </li>
@@ -364,6 +361,13 @@ export default function MandateCandidatesCards({
     ];
     const curTab = tabs.some((t) => t.key === tab) ? tab : "overview";
     const left = readiness[l.id];
+    const shownName = tidyName(c.full_name);
+    const contacts = ((mandateContext.clientContacts as { full_name: string; email: string | null; is_primary: boolean }[] | undefined) ?? []).filter((x) => x.email);
+    const contact = contacts.find((x) => x.is_primary) ?? contacts[0];
+    // Opens a draft in the recruiter's own mail app. The CRM sends nothing.
+    const followUp = contact
+      ? `mailto:${contact.email}?subject=${encodeURIComponent(`Feedback on ${shownName} for ${mandateContext.role_title as string}`)}&body=${encodeURIComponent(`Hi ${tidyName(contact.full_name).split(" ")[0]},\n\nChecking in on ${shownName}, whom we shared for the ${mandateContext.role_title as string} role. Do you have any feedback, or shall we set up a conversation?\n\nThanks`)}`
+      : null;
     const toConfirm = [...(left ?? []).map((x) => x.replace(/^Recruiter confirmation.*$/, "Call and confirm details")), ...(a?.missing ?? []).map((x) => x.replace(/ \(confirm on call\)/, ""))].filter((x, i, arr) => arr.indexOf(x) === i).slice(0, 4);
     const next: { tone: "go" | "warn" | "stop" | "info"; title: string; detail?: string; actions?: React.ReactNode } | null = !canAct
       ? null
@@ -381,20 +385,19 @@ export default function MandateCandidatesCards({
         <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
         <div className="flex flex-wrap items-start gap-4 border-b border-slate-100 p-5 dark:border-slate-800">
           <button type="button" onClick={() => setMobileOpen(false)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[13px] lg:hidden"><ArrowLeft className="h-3.5 w-3.5" /> List</button>
-          <ScoreRing score={l.match_score != null ? Math.round(l.match_score) : null} rank={rankOf(l)} size={52} />
           <div className="min-w-[180px] flex-1">
-            <Link href={`/candidates/${c.id}`} target="_blank" rel="noopener noreferrer" onClick={() => void markViewed(l)} className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{c.full_name}</Link>
+            <Link href={`/candidates/${c.id}`} target="_blank" rel="noopener noreferrer" onClick={() => void markViewed(l)} className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{shownName}</Link>
             <p className="truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" at ") || c.category || ""}</p>
-            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300" title="Where this person came from">
-              <Inbox className="h-3 w-3" /> {src.label}{src.detail ? ` · ${src.detail}` : ""}
-            </p>
+            <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{factsOf(c)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className={`h-8 min-w-[110px] rounded-full border-0 px-2.5 text-xs font-medium capitalize ${STAGE_COLOR[l.stage] ?? "bg-slate-100 text-slate-700"}`}>
+            <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className="h-8 min-w-[110px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] capitalize text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
               {STAGES.map((s) => (<option key={s} value={s}>{s.replace(/_/g, " ")}</option>))}
             </select>
             {canAct && (l.in_shortlist ? (
-              <span className="inline-flex h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-700">With client</span>
+              followUp && !l.client_feedback ? (
+                <a href={followUp} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title={`Opens a draft to ${contact?.full_name} in your mail app. Nothing is sent until you send it.`}><Mail className="h-3.5 w-3.5" /> Follow up with client</a>
+              ) : null
             ) : rec === "Not a Fit" ? (
               <button type="button" onClick={() => setRejectRow(l)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-300 px-3 text-[13px] font-semibold text-rose-700 hover:bg-rose-50"><X className="h-3.5 w-3.5" /> Reject</button>
             ) : logged ? (
@@ -420,52 +423,54 @@ export default function MandateCandidatesCards({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3 text-[13px] dark:border-slate-800">
-          {logged ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-800 ring-1 ring-emerald-200"><PhoneCall className="h-3.5 w-3.5" /> Called{memory?.at ? ` ${fmtDate(memory.at)}` : ""}</span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 font-semibold text-amber-800 ring-1 ring-amber-200"><Phone className="h-3.5 w-3.5" /> Not called yet</span>
-          )}
-          {c.stability_score != null && (() => { const n = Math.round(Number(c.stability_score)); const r = stabilityRead(n); return <span className={`rounded-full px-3 py-1 font-semibold ${r.cls}`} title="Out of 100, read from how long they stayed in each job">Stability {n}/100 · {r.word}</span>; })()}
-          {(voice || waVoiceByCandidate[c.id]) && <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-3 py-1 font-semibold text-teal-800 ring-1 ring-teal-200"><Mic className="h-3.5 w-3.5" /> {voice ? "Voice note below" : "WhatsApp voice note. Listen on the profile"}</span>}
-          {l.match_score != null && <span className="ml-auto text-slate-400" title="How well their job, selling, city, pay, experience and notice line up with this role, out of 100">Match score {Math.min(100, Math.round(l.match_score))}/100</span>}
-        </div>
-        <div role="tablist" className="flex gap-2 overflow-x-auto border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
-          {tabs.map((t) => {
-            const Icon = t.key === "overview" ? Eye : t.key === "details" ? ClipboardList : t.key === "share" ? Send : MessageCircle;
-            return (
-              <button key={t.key} role="tab" type="button" aria-selected={curTab === t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-[15px] font-semibold ${curTab === t.key ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"}`}>
-                <Icon className="h-4 w-4" />{t.label}{t.dot && <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />}
-              </button>
-            );
-          })}
+        <div role="tablist" className="flex gap-6 overflow-x-auto border-b border-slate-100 px-5 dark:border-slate-800">
+          {tabs.map((t) => (
+            <button key={t.key} role="tab" type="button" aria-selected={curTab === t.key} onClick={() => setTab(t.key)} className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-[14px] font-medium ${curTab === t.key ? "border-teal-600 text-slate-900 dark:text-slate-100" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}>
+              {t.label}{t.dot && <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />}
+            </button>
+          ))}
         </div>
 
         </div>
         <div className="min-h-0 flex-1 space-y-4 p-5">
-          {next && curTab !== "share" && <NextStep tone={next.tone} title={next.title} detail={next.detail}>{next.actions}</NextStep>}
+          {next && curTab !== "share" && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className={`text-[16px] font-semibold ${next.tone === "stop" ? "text-rose-700" : next.tone === "warn" ? "text-amber-800 dark:text-amber-300" : "text-slate-900 dark:text-slate-100"}`}>{next.title}</p>
+                {next.detail && <p className="mt-0.5 text-[13px] text-slate-500">{next.detail}</p>}
+              </div>
+              {next.actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{next.actions}</div>}
+            </div>
+          )}
           <KeyFacts l={l} voice={voice} wa={waVoiceByCandidate[c.id]} />
           {curTab === "overview" && (
             <div className="space-y-4">
-              <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {fact("Experience", c.total_experience_years != null ? `${c.total_experience_years} yrs` : null)}
-                {fact("Location", c.current_location ? `${c.current_location}${c.open_to_relocation ? (c.open_to_relocation === "Yes" ? ", will relocate" : c.open_to_relocation === "No" ? ", will not relocate" : ", may relocate") : ""}` : null)}
-                {fact("Notice", c.notice_period)}
-                {fact("Current", c.current_fixed_ctc != null ? `${c.current_fixed_ctc} LPA` : null)}
-                {fact("Expected", c.expected_fixed_ctc != null ? `${c.expected_fixed_ctc} LPA` : null)}
-                {fact(l.origin === "applied" ? "Applied" : "Added", fmtDate(l.created_at))}
-              </dl>
+              <p className="text-[13px] leading-6 text-slate-500">
+                {[
+                  logged ? `Called${memory?.at ? ` ${fmtDate(memory.at)}` : ""}` : "Not called yet",
+                  c.stability_score != null ? `Stability ${Math.round(Number(c.stability_score))} of 100, ${stabilityRead(Math.round(Number(c.stability_score))).word.toLowerCase()}` : null,
+                  l.match_score != null ? `Match ${Math.min(100, Math.round(l.match_score))} of 100` : null,
+                  c.open_to_relocation === "Yes" ? "Will relocate" : c.open_to_relocation === "No" ? "Will not relocate" : c.open_to_relocation ? "May relocate" : null,
+                  `${l.origin === "applied" ? "Applied" : "Added"} ${fmtDate(l.created_at)}`,
+                  src.label + (src.detail ? ` (${src.detail})` : ""),
+                  voice ? null : waVoiceByCandidate[c.id] ? "WhatsApp voice note on the profile" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {payLooksWrong(c.current_fixed_ctc, c.expected_fixed_ctc) && <p className="text-[14px] font-medium text-amber-700">The pay figure looks wrong (under 1 LPA). Check it on a call.</p>}
 
               {musts.length > 0 && (() => {
                 const checks = checksFor(l);
                 const count = (s: MustStatus) => checks.filter((x) => x.status === s).length;
+                const allMet = checks.length > 0 && count("met") === checks.length;
                 return (
-                  <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
-                    <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500">Must-haves for this role</p>
-                      <p className="text-[13px] text-slate-500">{(["met", "partial", "not_met", "ask"] as const).filter((s) => count(s) > 0).map((s) => `${count(s)} ${MUST_MARK[s].word.toLowerCase()}`).join(" · ")}</p>
-                    </div>
-                    <ul className="space-y-2">
+                  <details key={l.id} open={!allMet} className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                      <span className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{allMet ? `All ${checks.length} must-haves met` : "Must-haves"}</span>
+                      <span className="text-[13px] text-slate-500">{allMet ? "Show" : (["met", "partial", "not_met", "ask"] as const).filter((s) => count(s) > 0).map((s) => `${count(s)} ${MUST_MARK[s].word.toLowerCase()}`).join(" · ")}</span>
+                    </summary>
+                    <ul className="mt-2.5 space-y-2">
                       {checks.map((x) => (
                         <li key={x.requirement} className="flex items-start gap-2.5">
                           <span title={MUST_MARK[x.status].word} aria-label={MUST_MARK[x.status].word} className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${MUST_MARK[x.status].cls}`}>{MUST_MARK[x.status].mark}</span>
@@ -473,12 +478,12 @@ export default function MandateCandidatesCards({
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </details>
                 );
               })()}
 
-              <div className="rounded-2xl bg-slate-50/70 p-4 dark:bg-slate-800/40">
-                <p className="mb-2 text-[12px] font-medium uppercase tracking-wide text-slate-500">Why this fit</p>
+              <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                <p className="mb-2 text-[14px] font-semibold text-slate-900 dark:text-slate-100">Why this fit</p>
                 {a ? (
                   <div className="space-y-3 text-[14px]">
                     {["placed", "offer"].includes(l.stage) || l.client_feedback === "interested" ? (
@@ -507,8 +512,8 @@ export default function MandateCandidatesCards({
                 )}
               </div>
 
-              <div className="rounded-xl bg-slate-50/70 p-3 dark:bg-slate-800/40">
-                <p className="mb-1.5 text-[12px] font-medium uppercase tracking-wide text-slate-400">What we remember from calls</p>
+              <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                <p className="mb-1.5 text-[14px] font-semibold text-slate-900 dark:text-slate-100">What we remember from calls</p>
                 {memory ? (
                   <div className="space-y-1.5 text-[14px]">
                     {memory.summary && <p className="text-slate-700 dark:text-slate-300"><span className="font-medium">Spoke {memory.at ? fmtDate(memory.at) : "earlier"}:</span> {memory.summary}</p>}

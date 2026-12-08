@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
 import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
@@ -142,102 +141,61 @@ export default function MandateCandidatesView({
     } catch {}
   };
 
+  const quiet = "h-8 max-w-[11rem] shrink-0 cursor-pointer rounded-lg border-0 bg-transparent px-1 text-[13px] text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
+  const activeCount = rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage)).length;
+
   const pipelineView = (
     <div>
-      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-        <div className="flex items-center gap-1 flex-wrap">
-          <button
-            onClick={() => setStageFilter("active")}
-            className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors duration-200 ease-ros ${
-              stageFilter === "active"
-                ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-            }`}
-          >
-            Active ({rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage)).length})
-          </button>
-          <button
-            onClick={() => setStageFilter("all")}
-            className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors duration-200 ease-ros ${
-              stageFilter === "all"
-                ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-            }`}
-          >
-            All ({rows.length})
-          </button>
-          {STAGES.filter((s) => stageCounts[s]).map((s) => (
-            <button
-              key={s}
-              onClick={() => setStageFilter(s)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-colors duration-200 ease-ros ${
-                stageFilter === s
-                  ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-              }`}
-            >
-              {s.replace(/_/g, " ")} ({stageCounts[s]})
-            </button>
-          ))}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} aria-label="Which people to show" className={`${quiet} font-medium capitalize`}>
+            <option value="active">Active ({activeCount})</option>
+            <option value="all">All ({rows.length})</option>
+            {STAGES.filter((s) => stageCounts[s] || s === stageFilter).map((s) => (
+              <option key={s} value={s}>
+                {s.replace(/_/g, " ")} ({stageCounts[s] ?? 0})
+              </option>
+            ))}
+          </select>
+          <select value={sort} onChange={(e) => pickSort(e.target.value as PipelineSort)} aria-label="Sort the list" title="Newest and oldest go by the day the person applied or was added to this role" className={quiet}>
+            <option value="fit">Best fit</option>
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+          </select>
           {sourceOptions.length > 0 && (
-            <>
-              <span className="text-slate-300 dark:text-slate-600 text-xs px-0.5">|</span>
-              <select
-                value={sourceFilter}
-                onChange={(e) => {
-                  setSourceFilter(e.target.value);
-                  setRecruiterFilter("all");
-                }}
-                title="Filter by how these candidates entered the system"
-                className="h-8 w-40 shrink-0 rounded-full border border-slate-200 bg-white px-3 text-[13px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-              >
-                <option value="all">All sources</option>
-                {sourceOptions.map(([cb, label]) => (
-                  <option key={cb} value={cb}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              {recruiterOptions.length > 0 && (
-                <select
-                  value={recruiterFilter}
-                  onChange={(e) => setRecruiterFilter(e.target.value)}
-                  title="Drill down to which recruiter added these candidates"
-                  className="h-8 w-40 shrink-0 rounded-full border border-slate-200 bg-white px-3 text-[13px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                >
-                  <option value="all">Added by: anyone</option>
-                  {recruiterOptions.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </>
+            <select
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setRecruiterFilter("all");
+              }}
+              title="Filter by how these candidates entered the system"
+              className={quiet}
+            >
+              <option value="all">All sources</option>
+              {sourceOptions.map(([cb, label]) => (
+                <option key={cb} value={cb}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
+          {recruiterOptions.length > 0 && (
+            <select value={recruiterFilter} onChange={(e) => setRecruiterFilter(e.target.value)} title="Drill down to which recruiter added these candidates" className={quiet}>
+              <option value="all">Added by: anyone</option>
+              {recruiterOptions.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-        <select
-          value={sort}
-          onChange={(e) => pickSort(e.target.value as PipelineSort)}
-          aria-label="Sort the list"
-          title="Newest and oldest go by the day the person applied or was added to this role"
-          className="h-8 shrink-0 rounded-full border border-slate-200 bg-white px-3 text-[13px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-        >
-          <option value="fit">Sort: best fit</option>
-          <option value="new">Sort: newest first</option>
-          <option value="old">Sort: oldest first</option>
-        </select>
         {newCount > 0 && (
-          <Link
-            href={`/mandates/${mandateContext.mandateId}/triage`}
-            className="inline-flex items-center gap-1.5 rounded-full bg-teal-600 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-700"
-            title="Go through the candidates nobody has opened yet, one at a time"
-          >
-            <Sparkles className="h-3 w-3" /> Triage {newCount} new
+          <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="shrink-0 text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
+            Review {newCount} new
           </Link>
         )}
-        </div>
       </div>
 
       <MandateCandidatesCards
