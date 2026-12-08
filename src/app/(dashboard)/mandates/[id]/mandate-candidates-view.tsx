@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
 import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
@@ -141,54 +142,54 @@ export default function MandateCandidatesView({
     } catch {}
   };
 
-  const quiet = "h-8 max-w-[11rem] shrink-0 cursor-pointer rounded-lg border-0 bg-transparent px-1 text-[13px] text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
   const activeCount = rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage)).length;
 
   const pipelineView = (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} aria-label="Which people to show" className={`${quiet} font-medium capitalize`}>
-            <option value="active">Active ({activeCount})</option>
-            <option value="all">All ({rows.length})</option>
-            {STAGES.filter((s) => stageCounts[s] || s === stageFilter).map((s) => (
-              <option key={s} value={s}>
-                {s.replace(/_/g, " ")} ({stageCounts[s] ?? 0})
-              </option>
-            ))}
-          </select>
-          <select value={sort} onChange={(e) => pickSort(e.target.value as PipelineSort)} aria-label="Sort the list" title="Newest and oldest go by the day the person applied or was added to this role" className={quiet}>
-            <option value="fit">Best fit</option>
-            <option value="new">Newest first</option>
-            <option value="old">Oldest first</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <QuietSelect
+            label="Which people to show"
+            value={stageFilter}
+            onChange={setStageFilter}
+            className="font-medium capitalize"
+            options={[
+              { value: "active", label: `Active (${activeCount})` },
+              { value: "all", label: `All (${rows.length})` },
+              ...STAGES.filter((s) => stageCounts[s] || s === stageFilter).map((s) => ({ value: s, label: `${s.replace(/_/g, " ")} (${stageCounts[s] ?? 0})` })),
+            ]}
+          />
+          <QuietSelect
+            label="Sort the list"
+            value={sort}
+            onChange={(v) => pickSort(v as PipelineSort)}
+            title="Newest and oldest go by the day the person applied or was added to this role"
+            options={[
+              { value: "fit", label: "Best fit" },
+              { value: "new", label: "Newest first" },
+              { value: "old", label: "Oldest first" },
+            ]}
+          />
           {sourceOptions.length > 0 && (
-            <select
+            <QuietSelect
+              label="Source"
               value={sourceFilter}
-              onChange={(e) => {
-                setSourceFilter(e.target.value);
+              onChange={(v) => {
+                setSourceFilter(v);
                 setRecruiterFilter("all");
               }}
               title="Filter by how these candidates entered the system"
-              className={quiet}
-            >
-              <option value="all">All sources</option>
-              {sourceOptions.map(([cb, label]) => (
-                <option key={cb} value={cb}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={[{ value: "all", label: "All sources" }, ...sourceOptions.map(([cb, label]) => ({ value: cb, label }))]}
+            />
           )}
           {recruiterOptions.length > 0 && (
-            <select value={recruiterFilter} onChange={(e) => setRecruiterFilter(e.target.value)} title="Drill down to which recruiter added these candidates" className={quiet}>
-              <option value="all">Added by: anyone</option>
-              {recruiterOptions.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <QuietSelect
+              label="Added by"
+              value={recruiterFilter}
+              onChange={setRecruiterFilter}
+              title="Drill down to which recruiter added these candidates"
+              options={[{ value: "all", label: "Added by: anyone" }, ...recruiterOptions.map((o) => ({ value: o.id, label: o.label }))]}
+            />
           )}
         </div>
         {newCount > 0 && (
@@ -212,4 +213,17 @@ export default function MandateCandidatesView({
   );
 
   return pipelineView;
+}
+
+// A filter shown as plain text, only as wide as what is picked. The real select sits invisibly on top, so it behaves as usual.
+function QuietSelect({ label, value, onChange, options, title, className = "" }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; title?: string; className?: string }) {
+  return (
+    <span className={`relative inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-1.5 text-[13px] text-slate-600 focus-within:ring-2 focus-within:ring-teal-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${className}`}>
+      <span className="max-w-[11rem] truncate">{options.find((o) => o.value === value)?.label}</span>
+      <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} title={title} className="absolute inset-0 w-full cursor-pointer opacity-0">
+        {options.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
+      </select>
+    </span>
+  );
 }

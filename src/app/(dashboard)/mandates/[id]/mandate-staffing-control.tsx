@@ -95,13 +95,13 @@ export default function MandateStaffingControl({
   }
 
   return (
-    <div className="mt-1">
+    <div>
       <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
-        <span className="text-slate-400">Recruiter / Vendor:</span>
+        <span className="text-slate-400">Recruiter:</span>
         {assigned.map((p) => (
           <span
             key={p.id}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 text-slate-700 dark:text-slate-300"
+            className="group inline-flex items-center gap-1 text-slate-700 dark:text-slate-300"
           >
             {p.full_name ?? p.email}
             {p.role === "freelancer" && <span className="text-xs uppercase text-slate-400">vendor</span>}
@@ -111,8 +111,9 @@ export default function MandateStaffingControl({
               <button
                 type="button"
                 onClick={() => handleRemove(p.id)}
-                className="text-slate-400 hover:text-red-600"
+                className="text-slate-300 opacity-100 hover:text-red-600 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 title="Remove"
+                aria-label={`Remove ${p.full_name ?? p.email}`}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -158,7 +159,7 @@ export default function MandateStaffingControl({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-teal-400 hover:text-teal-600 px-2 py-0.5 text-xs"
+            className="inline-flex items-center gap-0.5 text-[13px] text-slate-500 hover:text-teal-700 dark:text-slate-400"
           >
             <Plus className="w-3 h-3" /> Add
           </button>

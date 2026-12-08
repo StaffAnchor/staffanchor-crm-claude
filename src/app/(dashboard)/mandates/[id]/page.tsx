@@ -23,6 +23,7 @@ import RolePlaybook from "./role-playbook";
 import { SmartSearchProvider, SmartSearchBar, SmartSearchTab, SmartBadge } from "./smart-search";
 import { type MandateCandidateRow } from "./candidate-row";
 import MandateCandidatesView from "./mandate-candidates-view";
+import { tidyName } from "@/lib/display";
 import SubmittedBoard from "./submitted-board";
 import SubmittedClientView from "./submitted-client-view";
 import DeleteMandateButton from "./delete-mandate-button";
@@ -376,7 +377,7 @@ export default async function MandateDetailPage({
   recordTiming("mandate", renderStart);
 
   // The one thing to do next, in order of what unblocks the mandate most.
-  const staleNames = (staleLinks ?? []).map((l) => (l.candidates as unknown as { full_name: string } | null)?.full_name).filter(Boolean);
+  const staleNames = (staleLinks ?? []).map((l) => (l.candidates as unknown as { full_name: string } | null)?.full_name).filter((n): n is string => !!n).map(tidyName);
   let nextAction: NextActionItem | null = null;
   if (mandate.status === "open" && !mandate.is_archived) {
     if (assignedStaff.length === 0) nextAction = { text: "Nobody is working this mandate yet. Assign a recruiter.", href: "#staffing", cta: "Assign" };
@@ -421,7 +422,8 @@ export default async function MandateDetailPage({
               {mandate.is_archived ? "Archived" : String(mandate.status).replace("_", " ").replace(/^./, (c: string) => c.toUpperCase())}
             </Badge>
           </div>
-          <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-300" title={mandate.category ? `${String(mandate.category).replace("_", " ")}${mandate.sub_domain ? ` / ${mandate.sub_domain}` : ""}` : undefined}>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="text-[14px] text-slate-600 dark:text-slate-300" title={mandate.category ? `${String(mandate.category).replace("_", " ")}${mandate.sub_domain ? ` / ${mandate.sub_domain}` : ""}` : undefined}>
             {mandate.client_id ? (
               <Link href={`/clients/${mandate.client_id}`} className="font-medium text-teal-700 hover:underline dark:text-teal-300">
                 {mandate.client_name}
@@ -435,7 +437,8 @@ export default async function MandateDetailPage({
             {mandate.headcount > 1 ? `${placedCount} of ${mandate.headcount} positions filled` : `${daysOpenNum} day${daysOpenNum === 1 ? "" : "s"} open`}
             {fillProbability && daysOpenNum >= 7 && pipelineCount >= 3 && <span title={`Main driver: ${fillProbability.driver}`}>{` · ${fillProbability.score}% chance of filling`}</span>}
           </p>
-          <div id="staffing" className="mt-2"><MandateStaffingControl mandateId={id} initialAssigned={assignedStaff} allProfiles={allStaffProfiles ?? []} /></div>
+          <div id="staffing"><MandateStaffingControl mandateId={id} initialAssigned={assignedStaff} allProfiles={allStaffProfiles ?? []} /></div>
+          </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <HeaderMenu label="Share" icon={<Share2 className="h-3.5 w-3.5" />} primary>

@@ -9,7 +9,7 @@ import { CvButtons } from "@/components/candidate-card-layout";
 import { SkillsStrip } from "@/components/candidate-facts-strip";
 import CandidateCallPanel from "./candidate-call-panel";
 import { NextLine, PaneTabs } from "@/components/pipeline-ui";
-import { payLooksWrong, tidyName, tidyNotice, tidyPlace } from "@/lib/display";
+import { payWarning, tidyName, tidyNotice, tidyPlace } from "@/lib/display";
 import PipelineTemplateActions from "./pipeline-template-actions";
 import WriteWhatsAppButton from "./write-whatsapp-button";
 import WhatsAppReview from "@/components/whatsapp-review";
@@ -178,7 +178,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
     const said = sent ? REACHED_LABEL[sent.status] ?? "Messaged" : "";
     const called = memory[id] ? `Spoke ${fmtShort(memory[id].at)}` : "";
     const lead = [said, called].filter(Boolean);
-    const gap = payLooksWrong(r.row.current_fixed_ctc, r.row.expected_fixed_ctc) ? "Check the pay figure" : r.gaps[0];
+    const gap = payWarning(r.row.current_fixed_ctc, r.row.expected_fixed_ctc) ? "Check the pay figure" : r.gaps[0];
     const text = [...lead, gap ?? r.matched[0]].filter(Boolean).join(" · ") || "No reasons yet";
     const cls = sent?.status === "interested" ? "text-emerald-700 dark:text-emerald-400" : gap ? "text-amber-700 dark:text-amber-400" : r.matched[0] ? "text-emerald-700 dark:text-emerald-400" : "text-slate-500";
     return { text, cls, title: [...r.gaps, ...r.matched].join("\n") || undefined };
@@ -260,7 +260,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
                 {quietLine}
                 {ex?.voice && <> · <a href={`/candidates/${c.candidate_id}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline"><Mic className="h-3.5 w-3.5" /> Voice note on the profile</a></>}
               </p>
-              {payLooksWrong(c.current_fixed_ctc, c.expected_fixed_ctc) && <p className="text-[14px] font-medium text-amber-700">The pay figure looks wrong (under 1 LPA). Check it on a call.</p>}
+              {payWarning(c.current_fixed_ctc, c.expected_fixed_ctc) && <p className="text-[14px] font-medium text-amber-700">{payWarning(c.current_fixed_ctc, c.expected_fixed_ctc)} Check it on a call.</p>}
               <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                 <p className="mb-2 text-[14px] font-semibold text-slate-900 dark:text-slate-100">Why this match</p>
                 <ul className="space-y-1.5 text-[14px] text-slate-700 dark:text-slate-300">

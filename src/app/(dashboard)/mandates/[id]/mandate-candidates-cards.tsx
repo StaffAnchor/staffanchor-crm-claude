@@ -24,7 +24,7 @@ import { SkillsStrip } from "@/components/candidate-facts-strip";
 import ResumePreview from "../../candidates/[id]/resume-preview";
 import { leadSourceOf } from "@/lib/lead-source";
 import { FactTile } from "@/components/pipeline-ui";
-import { payLooksWrong, tidyName, tidyNotice, tidyPlace } from "@/lib/display";
+import { blockerSummary, blockerWord, payWarning, plainGap, tidyName, tidyNotice, tidyPlace } from "@/lib/display";
 import { readMemory } from "@/lib/call-memory";
 import { allConcerns, mustChecks, profileConcerns, type MustStatus } from "@/lib/role-checks";
 
@@ -125,6 +125,7 @@ export default function MandateCandidatesCards({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [tab, setTab] = useState<"overview" | "details" | "share" | "answers">("overview");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreFacts, setMoreFacts] = useState(false);
   const [wide, setWide] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [readiness, setReadiness] = useState<Record<string, string[]>>({});
@@ -251,7 +252,7 @@ export default function MandateCandidatesCards({
     const left = readiness[l.id];
     if (left === undefined) return { done: false, text: "Call & details", title: "Checking what is still needed" };
     if (left.length === 0) return { done: true, text: "Call & details", title: "Everything the client needs is filled in" };
-    return { done: false, text: `Call & details · ${left.length} to do`, title: `Still needed: ${left.join(", ")}` };
+    return { done: false, text: `Call & details · ${left.length} to do`, title: `Still needed: ${left.map(blockerWord).join(", ")}` };
   }
 
   const ago = (iso: string | null) => {
@@ -275,14 +276,15 @@ export default function MandateCandidatesCards({
     if (l.stage === "pulled_back") return { text: "Pulled back", cls: plain };
     if (l.stage === "placed") return { text: "Placed", cls: good };
     if (l.client_feedback === "not_interested") return { text: "Client passed", cls: bad };
-    if (l.client_feedback) return { text: l.client_feedback === "interview_requested" ? "Client wants an interview" : "Client shortlisted", cls: good };
-    if (l.in_shortlist) return { text: "With client", cls: good };
+    const pay = payWarning(l.candidate.current_fixed_ctc, l.candidate.expected_fixed_ctc);
+    const shared = l.client_feedback ? (l.client_feedback === "interview_requested" ? "Client wants an interview" : "Client shortlisted") : l.in_shortlist ? "With client" : null;
+    if (shared) return pay ? { text: `${shared} · Check the pay figure`, cls: warn, title: pay } : { text: shared, cls: good };
     const failed = checksFor(l).filter((x) => x.status === "not_met");
     if (failed.length) return { text: failed.length === 1 ? "1 must-have not met" : `${failed.length} must-haves not met`, cls: bad, title: failed.map((x) => x.requirement).join("\n") };
     const rec = l.match_assessment?.recommendation;
     const fit = rec === "Strong Fit" ? "Strong fit" : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "" : "Needs a call";
     const concerns = allConcerns(l.match_assessment, l.candidate).map((x) => x.label);
-    if (payLooksWrong(l.candidate.current_fixed_ctc, l.candidate.expected_fixed_ctc)) concerns.unshift("Check the pay figure");
+    if (pay) concerns.unshift("Check the pay figure");
     const words = [fit, ...concerns.slice(0, 2)].filter(Boolean);
     if (!words.length) words.push(rec ? "Fit with reservations" : "Needs a call");
     return {
@@ -368,7 +370,8 @@ export default function MandateCandidatesCards({
     const followUp = contact
       ? `mailto:${contact.email}?subject=${encodeURIComponent(`Feedback on ${shownName} for ${mandateContext.role_title as string}`)}&body=${encodeURIComponent(`Hi ${tidyName(contact.full_name).split(" ")[0]},\n\nChecking in on ${shownName}, whom we shared for the ${mandateContext.role_title as string} role. Do you have any feedback, or shall we set up a conversation?\n\nThanks`)}`
       : null;
-    const toConfirm = [...(left ?? []).map((x) => x.replace(/^Recruiter confirmation.*$/, "Call and confirm details")), ...(a?.missing ?? []).map((x) => x.replace(/ \(confirm on call\)/, ""))].filter((x, i, arr) => arr.indexOf(x) === i).slice(0, 4);
+    const toConfirm = blockerSummary(left ?? []);
+    const payNote = payWarning(c.current_fixed_ctc, c.expected_fixed_ctc);
     const next: { tone: "go" | "warn" | "stop" | "info"; title: string; detail?: string; actions?: React.ReactNode } | null = !canAct
       ? null
       : l.in_shortlist
@@ -376,9 +379,9 @@ export default function MandateCandidatesCards({
         : rec === "Not a Fit" && !memory
           ? { tone: "stop", title: "Probably not a fit", detail: a?.red_flags[0] ?? "The fit read says no. If you think the data is wrong, call and confirm.", actions: (<><button type="button" onClick={() => setRejectRow(l)} className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-rose-700">Reject</button><button type="button" onClick={() => setTab("details")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700">Call anyway</button></>) }
           : !logged
-            ? { tone: "info", title: "Call them first", detail: toConfirm.length ? `Confirm: ${toConfirm.join(" · ")}` : "No call on record yet." }
+            ? { tone: "info", title: "Call them first", detail: toConfirm ? `Confirm ${toConfirm}.` : "No call on record yet." }
             : !ds.done
-              ? { tone: "warn", title: `${left?.length ?? "A few"} thing${left?.length === 1 ? "" : "s"} left before you can share`, detail: toConfirm.join(" · ") || undefined, actions: <button type="button" onClick={() => setTab("details")} className="rounded-lg bg-amber-600 px-3 py-1.5 text-[13px] font-semibold text-white">Finish details</button> }
+              ? { tone: "warn", title: `${left?.length ?? "A few"} thing${left?.length === 1 ? "" : "s"} left before you can share`, detail: toConfirm ? `Still needed: ${toConfirm}.` : undefined, actions: <button type="button" onClick={() => setTab("details")} className="rounded-lg bg-amber-600 px-3 py-1.5 text-[13px] font-semibold text-white">Finish details</button> }
               : { tone: "go", title: "Ready to share with the client", detail: "The call and every detail the client needs are done.", actions: <button type="button" onClick={() => void shortlist(l)} className="rounded-lg bg-teal-600 px-3 py-1.5 text-[13px] font-semibold text-white">Share with client</button> };
     return (
       <div className="flex min-h-0 flex-col">
@@ -449,16 +452,21 @@ export default function MandateCandidatesCards({
                 {[
                   logged ? `Called${memory?.at ? ` ${fmtDate(memory.at)}` : ""}` : "Not called yet",
                   c.stability_score != null ? `Stability ${Math.round(Number(c.stability_score))} of 100, ${stabilityRead(Math.round(Number(c.stability_score))).word.toLowerCase()}` : null,
-                  l.match_score != null ? `Match ${Math.min(100, Math.round(l.match_score))} of 100` : null,
-                  c.open_to_relocation === "Yes" ? "Will relocate" : c.open_to_relocation === "No" ? "Will not relocate" : c.open_to_relocation ? "May relocate" : null,
-                  `${l.origin === "applied" ? "Applied" : "Added"} ${fmtDate(l.created_at)}`,
-                  src.label + (src.detail ? ` (${src.detail})` : ""),
-                  voice ? null : waVoiceByCandidate[c.id] ? "WhatsApp voice note on the profile" : null,
+                  ...(moreFacts
+                    ? [
+                        l.match_score != null ? `Match ${Math.min(100, Math.round(l.match_score))} of 100` : null,
+                        c.open_to_relocation === "Yes" ? "Will relocate" : c.open_to_relocation === "No" ? "Will not relocate" : c.open_to_relocation ? "May relocate" : null,
+                        `${l.origin === "applied" ? "Applied" : "Added"} ${fmtDate(l.created_at)}`,
+                        src.label + (src.detail ? ` (${src.detail})` : ""),
+                        voice ? null : waVoiceByCandidate[c.id] ? "WhatsApp voice note on the profile" : null,
+                      ]
+                    : []),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
+                <button type="button" onClick={() => setMoreFacts((v) => !v)} aria-expanded={moreFacts} className="ml-2 font-medium text-teal-700 hover:underline dark:text-teal-300">{moreFacts ? "Less" : "More"}</button>
               </p>
-              {payLooksWrong(c.current_fixed_ctc, c.expected_fixed_ctc) && <p className="text-[14px] font-medium text-amber-700">The pay figure looks wrong (under 1 LPA). Check it on a call.</p>}
+              {payNote && <p className="text-[14px] font-medium text-amber-700 dark:text-amber-400">{payNote} Check it on a call.</p>}
 
               {musts.length > 0 && (() => {
                 const checks = checksFor(l);
@@ -483,17 +491,19 @@ export default function MandateCandidatesCards({
               })()}
 
               <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
-                <p className="mb-2 text-[14px] font-semibold text-slate-900 dark:text-slate-100">Why this fit</p>
+                {(() => {
+                  const decided = ["placed", "offer"].includes(l.stage) || l.client_feedback === "interested";
+                  const title = !a ? "Why this fit" : decided ? (l.stage === "placed" ? "Placed" : l.stage === "offer" ? "Offer made" : "Client shortlisted") : rec === "Needs a call" ? "Can't tell yet: needs a call" : rec === "Strong Fit" ? "Strong fit" : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "Fit with reservations" : "Why this fit";
+                  const tone = decided || rec === "Strong Fit" ? "text-emerald-700 dark:text-emerald-400" : rec === "Not a Fit" ? "text-rose-700 dark:text-rose-400" : "text-slate-900 dark:text-slate-100";
+                  return (
+                    <p className={`mb-2 text-[14px] font-semibold ${a ? tone : "text-slate-900 dark:text-slate-100"}`}>
+                      {title}
+                      {a && decided && <span className="ml-2 text-[13px] font-normal text-slate-400">Our early read said: {rec}</span>}
+                    </p>
+                  );
+                })()}
                 {a ? (
                   <div className="space-y-3 text-[14px]">
-                    {["placed", "offer"].includes(l.stage) || l.client_feedback === "interested" ? (
-                      <span className="inline-flex flex-wrap items-center gap-2">
-                        <span className="inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[13px] font-semibold text-emerald-700">{l.stage === "placed" ? "Placed" : l.stage === "offer" ? "Offer made" : "Client shortlisted"}</span>
-                        <span className="text-[13px] text-slate-400">Our early read said: {rec}</span>
-                      </span>
-                    ) : (
-                      <span className={`inline-block rounded-md px-2 py-0.5 text-[13px] font-semibold ${rec === "Strong Fit" ? "bg-emerald-50 text-emerald-700" : rec === "Not a Fit" ? "bg-rose-50 text-rose-700" : rec === "Needs a call" ? "bg-slate-100 text-slate-700" : "bg-amber-50 text-amber-800"}`}>{rec === "Needs a call" ? "Can't tell yet: needs a call" : rec}</span>
-                    )}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
                         <p className="text-[12px] font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Going for them</p>
@@ -503,7 +513,7 @@ export default function MandateCandidatesCards({
                       <div className="space-y-1.5">
                         <p className="text-[12px] font-medium uppercase tracking-wide text-amber-700 dark:text-amber-400">To check</p>
                         {a.red_flags.length + a.missing.length + profileConcerns(c).length === 0 && <p className="text-slate-400">Nothing to flag.</p>}
-                        {[...a.red_flags, ...profileConcerns(c).map((x) => x.detail), ...a.missing.map((m) => `Missing: ${m}`)].slice(0, 8).map((x) => (<p key={x} className="flex gap-1.5 text-slate-700 dark:text-slate-300"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" /> {x}</p>))}
+                        {[...a.red_flags.map(plainGap), ...profileConcerns(c).map((x) => x.detail), ...a.missing.map(plainGap)].slice(0, 8).map((x) => (<p key={x} className="flex gap-1.5 text-slate-700 dark:text-slate-300"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" /> {x}</p>))}
                       </div>
                     </div>
                   </div>
@@ -598,7 +608,7 @@ export default function MandateCandidatesCards({
                       <p className="flex items-center gap-2 text-[14px] font-medium text-emerald-700"><Check className="h-4 w-4" /> Everything the client needs is filled in.</p>
                     ) : (
                       <ul className="space-y-1.5 text-[14px]">
-                        {left.map((x) => (<li key={x} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />{x.startsWith("Recruiter confirmation") ? "Call them and confirm the details" : x}</li>))}
+                        {left.map((x) => (<li key={x} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />{blockerWord(x).replace(/^./, (ch) => ch.toUpperCase())}</li>))}
                       </ul>
                     )}
                   </div>
@@ -613,6 +623,7 @@ export default function MandateCandidatesCards({
                       {fact("Notice", c.notice_period)}
                     </dl>
                     <p className="mt-2 text-[13px] text-slate-400">Plus your review of each must-have for this role.</p>
+                    {payNote && <p className="mt-2 text-[13px] font-medium text-amber-700 dark:text-amber-400">{payNote} Check it before the client sees it.</p>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" disabled={!ds.done || !logged} onClick={() => void shortlist(l)} className="inline-flex h-9 items-center rounded-lg bg-teal-600 px-4 text-[14px] font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50">Share with client</button>
@@ -685,23 +696,14 @@ export default function MandateCandidatesCards({
           mandateContext={mandateContext as { mandateId: string; role_title: string; client_name: string; [key: string]: unknown }}
         />
       </div>
-      <div className="mb-2 flex items-center justify-between gap-2 text-[13px] text-slate-500">
-        <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={selected.size === rows.length} onChange={() => setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))} className="h-4 w-4" />
-          Select all {rows.length}
-        </label>
-        <span className="hidden items-center gap-3 lg:inline-flex">
-          <span className="text-slate-400">J / K or arrows to move</span>
-          <button type="button" onClick={toggleWide} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[13px] hover:bg-slate-50 dark:border-slate-700" title="Hide the role details column to get more room">
-            {wide ? <PanelRightOpen className="h-3.5 w-3.5" /> : <PanelRightClose className="h-3.5 w-3.5" />} {wide ? "Show role details" : "More room"}
-          </button>
-        </span>
-      </div>
-
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(350px,430px)_minmax(0,1fr)]">
         <div className={`${mobileOpen ? "hidden lg:block" : ""} overflow-hidden rounded-ros-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:max-h-[calc(100vh-190px)] lg:overflow-y-auto`}>
-          <div className="sticky top-0 z-[2] border-b border-slate-100 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company, city" aria-label="Search this list" className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[14px] outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-800" />
+          <div className="sticky top-0 z-[2] flex items-center gap-2.5 border-b border-slate-100 bg-white py-2 pl-3 pr-2 dark:border-slate-800 dark:bg-slate-900">
+            <input type="checkbox" checked={selected.size === rows.length} onChange={() => setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))} aria-label={`Select all ${rows.length}`} title={`Select all ${rows.length}`} className="h-3.5 w-3.5 shrink-0 accent-teal-600" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company, city" aria-label="Search this list" title="J / K or the arrow keys move through the list" className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-[14px] outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-800" />
+            <button type="button" onClick={toggleWide} aria-label={wide ? "Show role details" : "More room"} title={wide ? "Show role details" : "Hide the role details column to get more room"} className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:inline-flex">
+              {wide ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
+            </button>
           </div>
           {grouped.length === 0 && <p className="p-6 text-center text-[14px] text-slate-400">No one matches that search.</p>}
           {grouped.map((g) => {
