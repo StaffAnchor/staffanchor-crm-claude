@@ -26,4 +26,4 @@ export function tidyNotice(notice: string | null | undefined): string | null {
 }
 
 /** Yearly pay under 1 lakh is almost always typed in the wrong unit. */
-export const payLooksWrong = (...pay: (number | null | undefined)[]) => pay.some((p) => p != null && p > 0 && p < 1);
+export const payLooksWrong = (...pay: (number | string | null | undefined)[]) => pay.some((p) => p != null && Number(p) > 0 && Number(p) < 1);
