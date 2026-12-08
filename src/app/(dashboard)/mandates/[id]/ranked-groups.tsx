@@ -246,7 +246,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={busy} onClick={() => void addList([r])} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50" title="Adds them to the pipeline without telling the client"><UserPlus className="h-3.5 w-3.5" /> Add to pipeline</button>
             <button type="button" disabled={busy} onClick={() => void shareNow(r)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200" title="Adds them to the pipeline and shows them to the client"><Send className="h-3.5 w-3.5" /> Share with client</button>
-            <WriteWhatsAppButton candidateId={c.candidate_id} name={c.full_name ?? "there"} role={roleTitle} />
+            <div className="[&>button]:h-8 [&>button]:whitespace-nowrap"><WriteWhatsAppButton candidateId={c.candidate_id} name={c.full_name ?? "there"} role={roleTitle} /></div>
             <QuickNotAFit onPick={(reason) => dismiss(c.candidate_id, reason)} />
           </div>
         </div>
