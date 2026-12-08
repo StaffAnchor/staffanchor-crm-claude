@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronUp, HelpCircle, Minus, Phone, PhoneCall, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronUp, HelpCircle, Minus, Phone, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { CvButtons } from "@/components/candidate-card-layout";
 import { SkillsStrip } from "@/components/candidate-facts-strip";
-import { FactTile, NextStep, ScoreRing } from "@/components/pipeline-ui";
+import { NextLine, PaneTabs } from "@/components/pipeline-ui";
+import { payLooksWrong, tidyName, tidyNotice, tidyPlace } from "@/lib/display";
 import AskMissingDetails from "../../candidates/[id]/ask-missing-details";
 import CandidateCallPanel from "./candidate-call-panel";
 import type { Match } from "../../candidates/search/result-card";
@@ -19,7 +20,8 @@ const STATUS: Record<CheckRow["status"], { cls: string; icon: React.ReactNode; w
   unknown: { cls: "bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300", icon: <HelpCircle className="h-3 w-3" />, word: "Check on a call" },
   not_met: { cls: "bg-rose-50 text-rose-800 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300", icon: <X className="h-3 w-3" />, word: "Doesn't meet" },
 };
-const lakh = (v: number | null) => (v === null || v === undefined ? null : `${v} LPA`);
+const factsOf = (m: Match) =>
+  [m.total_experience_years !== null ? `${m.total_experience_years} yrs` : null, m.current_fixed_ctc != null || m.expected_fixed_ctc != null ? `${m.current_fixed_ctc ?? "—"} → ${m.expected_fixed_ctc ?? "—"} LPA` : null, tidyNotice(m.notice_period), tidyPlace(m.current_location)].filter(Boolean).join(" · ");
 
 // The Smart tab's results in the same split view as the Pipeline and Matches: one line per person on the left, the full card on the right.
 export default function SmartSplit({ groups, roleId, roleTitle, roleCluster = null }: { groups: Group[]; roleId: string; roleTitle: string; roleCluster?: string | null }) {
@@ -48,6 +50,7 @@ export default function SmartSplit({ groups, roleId, roleTitle, roleCluster = nu
   }
 
   const lineThree = (m: Match) => {
+    if (payLooksWrong(m.current_fixed_ctc, m.expected_fixed_ctc)) return { text: "Check the pay figure", cls: "text-amber-700 dark:text-amber-400" };
     const bad = m.checks.find((c) => c.status === "not_met");
     if (bad) return { text: `Doesn't meet: ${bad.label}`, cls: "text-rose-700 dark:text-rose-400" };
     const unk = m.checks.filter((c) => c.status === "unknown" || c.status === "near");
@@ -72,41 +75,31 @@ export default function SmartSplit({ groups, roleId, roleTitle, roleCluster = nu
         <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
           <div className="flex flex-wrap items-start gap-4 border-b border-slate-100 p-5 dark:border-slate-800">
             <button type="button" onClick={() => setMobileOpen(false)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[13px] lg:hidden"><ArrowLeft className="h-3.5 w-3.5" /> List</button>
-            <ScoreRing score={m.score} size={52} />
             <div className="min-w-[180px] flex-1">
-              <a href={`/candidates/${m.candidate_id}`} target="_blank" rel="noopener noreferrer" className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{m.full_name}</a>
+              <a href={`/candidates/${m.candidate_id}`} target="_blank" rel="noopener noreferrer" className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{tidyName(m.full_name ?? "Unnamed")}</a>
               <p className="truncate text-[13px] text-slate-500">{[m.current_job_title, m.current_employer].filter(Boolean).join(" at ") || "Role not on file"}</p>
+              <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{factsOf(m)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {st === "added" || st === "exists" ? (
-                <span className="inline-flex h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-[13px] font-semibold text-emerald-700">{st === "added" ? "Added" : "In the pipeline"}</span>
+                <span className="text-[13px] font-semibold text-emerald-700">{st === "added" ? "Added" : "In the pipeline"}</span>
               ) : (
-                <button type="button" disabled={st === "adding"} onClick={() => void add(m)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50"><Plus className="h-3.5 w-3.5" /> {st === "adding" ? "Adding…" : `Add to ${roleTitle}`}</button>
+                <button type="button" disabled={st === "adding"} onClick={() => void add(m)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50"><Plus className="h-3.5 w-3.5" /> {st === "adding" ? "Adding…" : "Add to pipeline"}</button>
               )}
-              <button type="button" onClick={() => setTab("call")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200"><PhoneCall className="h-3.5 w-3.5" /> Call now</button>
+              <button type="button" onClick={() => setTab("call")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200"><Phone className="h-3.5 w-3.5" /> Call now</button>
               {st === "error" && <span className="text-[13px] text-rose-600">Couldn&apos;t add. Try again.</span>}
             </div>
           </div>
-          <div role="tablist" className="flex gap-0.5 border-b border-slate-100 px-4 dark:border-slate-800">
-            {([["overview", "Overview"], ["call", "Call & details"]] as const).map(([k, label]) => (
-              <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-[14px] ${tab === k ? "border-teal-600 font-semibold text-slate-900 dark:text-slate-100" : "border-transparent text-slate-500 hover:text-slate-700"}`}>{label}</button>
-            ))}
-          </div>
+          <PaneTabs tabs={[{ key: "overview", label: "Overview" }, { key: "call", label: "Call & details" }]} value={tab} onChange={setTab} />
         </div>
         <div className="min-h-0 flex-1 space-y-4 p-5">
-          <NextStep tone={next.tone} title={next.title} detail={next.detail} />
+          <NextLine tone={next.tone} title={next.title} detail={next.detail} />
           {tab === "overview" ? (
             <div className="space-y-4">
-              <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                <FactTile label="Experience" value={m.total_experience_years !== null ? `${m.total_experience_years} yrs` : null} />
-                <FactTile label="Location" value={m.current_location} />
-                <FactTile label="Notice" value={m.notice_period} />
-                <FactTile label="Current" value={lakh(m.current_fixed_ctc)} />
-                <FactTile label="Expected" value={lakh(m.expected_fixed_ctc)} />
-                <FactTile label="Practice" value={m.sub_domain} />
-              </dl>
-              <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
-                <p className="mb-2 text-[12px] font-medium uppercase tracking-wide text-slate-500">Why they came up</p>
+              <p className="text-[13px] text-slate-500">{[`Match ${Math.min(100, Math.round(m.score))} of 100`, m.sub_domain].filter(Boolean).join(" · ")}</p>
+              {payLooksWrong(m.current_fixed_ctc, m.expected_fixed_ctc) && <p className="text-[14px] font-medium text-amber-700">The pay figure looks wrong (under 1 LPA). Check it on a call.</p>}
+              <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                <p className="mb-2 text-[14px] font-semibold text-slate-900 dark:text-slate-100">Why they came up</p>
                 {m.reason && <p className="text-[14px] leading-relaxed text-slate-700 dark:text-slate-300">{m.reason}</p>}
                 {m.checks.length > 0 && (
                   <div className="mt-3">
@@ -161,17 +154,16 @@ export default function SmartSplit({ groups, roleId, roleTitle, roleCluster = nu
                   {rows.map((m) => {
                     const isActive = active?.candidate_id === m.candidate_id;
                     const l3 = lineThree(m);
-                    const facts = [m.total_experience_years !== null ? `${m.total_experience_years} yrs` : null, m.current_fixed_ctc != null || m.expected_fixed_ctc != null ? `${m.current_fixed_ctc ?? "—"} → ${m.expected_fixed_ctc ?? "—"} LPA` : null, m.notice_period, m.current_location].filter(Boolean);
                     return (
-                      <li key={m.candidate_id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${isActive ? "bg-teal-50 shadow-[inset_4px_0_0_0] shadow-teal-600 dark:bg-teal-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}>
-                        <button type="button" aria-current={isActive} onClick={() => { setActiveId(m.candidate_id); setTab("overview"); setMobileOpen(true); }} className="grid w-full grid-cols-[38px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-left">
-                          <ScoreRing score={m.score} />
-                          <span className="min-w-0">
-                            <span className="flex items-baseline gap-1.5"><span className="max-w-[68%] shrink-0 truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{m.full_name}</span><span className="min-w-0 flex-1 truncate text-[13px] text-slate-500">{[m.current_job_title, m.current_employer].filter(Boolean).join(" · ")}</span></span>
-                            <span className="mt-0.5 block truncate text-[13px] tabular-nums text-slate-500">{facts.join(" · ") || "No facts yet"}</span>
-                            <span className={`mt-0.5 block truncate text-[13px] ${l3.cls}`} title={l3.text}>{l3.text}</span>
+                      <li key={m.candidate_id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}>
+                        <button type="button" aria-current={isActive} onClick={() => { setActiveId(m.candidate_id); setTab("overview"); setMobileOpen(true); }} className="block w-full px-3 py-3 text-left">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{tidyName(m.full_name ?? "Unnamed")}</span>
+                            {(added[m.candidate_id] === "added" || added[m.candidate_id] === "exists") && <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-label="In the pipeline" />}
                           </span>
-                          {(added[m.candidate_id] === "added" || added[m.candidate_id] === "exists") && <Check className="h-4 w-4 text-emerald-600" />}
+                          <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[m.current_job_title, m.current_employer].filter(Boolean).join(" · ")}</span>
+                          <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(m) || "No facts yet"}</span>
+                          <span className={`mt-0.5 block truncate text-[13px] ${l3.cls}`} title={l3.text}>{l3.text}</span>
                         </button>
                       </li>
                     );

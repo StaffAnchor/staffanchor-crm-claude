@@ -542,7 +542,7 @@ export default async function MandateDetailPage({
             blurb: "The people working on this role. Call them, fill in their details, then share the good ones with the client.",
             group: "main",
             icon: <Users className="h-3.5 w-3.5" />,
-            badge: <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[12px] tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-200">{pipelineCount}</span>,
+            badge: <span className="text-[13px] tabular-nums text-slate-400">{pipelineCount}</span>,
             content: (
         <MandateCandidatesView
           initialStage={initialStage}
@@ -640,7 +640,7 @@ export default async function MandateDetailPage({
             blurb: "Everyone the client can see, in piles by where they stand: waiting, shortlisted, interview, offer, placed or passed (with the reason).",
             group: "main",
             icon: <Send className="h-3.5 w-3.5" />,
-            badge: <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[12px] tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-200">{(links ?? []).filter((l) => l.in_shortlist).length}</span>,
+            badge: <span className="text-[13px] tabular-nums text-slate-400">{(links ?? []).filter((l) => l.in_shortlist).length}</span>,
             content: (
               <div className="space-y-5">
                 <SubmittedBoard
@@ -684,11 +684,10 @@ export default async function MandateDetailPage({
             icon: <Sparkles className="h-3.5 w-3.5" />,
             content: (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-[14px] text-slate-600 dark:text-slate-300">The best people in your whole database for this role, ranked with the reasons. Add the right ones to the pipeline.</p>
+                <div className="flex flex-wrap items-center justify-end gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <ScorePipelineButton mandateId={id} disabled={pipelineCount === 0} />
-                    <Link href={`/mandates/${id}/matches`} className="rounded-ros-md border border-teal-300 px-3 py-1.5 text-[14px] font-medium text-teal-700 hover:bg-teal-50 dark:border-teal-800 dark:text-teal-300 dark:hover:bg-teal-950/30">
+                    <Link href={`/mandates/${id}/matches`} className="text-[13px] font-medium text-teal-700 hover:underline dark:text-teal-300">
                       Custom search with extra criteria →
                     </Link>
                   </div>

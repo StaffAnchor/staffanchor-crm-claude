@@ -50,3 +50,29 @@ export function NextStep({ tone, title, detail, children }: { tone: keyof typeof
     </div>
   );
 }
+
+/** The next thing to do, as a sentence with its button, without a coloured box. */
+export function NextLine({ tone, title, detail, children }: { tone: keyof typeof NEXT_TONE; title: string; detail?: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 flex-1">
+        <p className={`text-[16px] font-semibold ${tone === "stop" ? "text-rose-700" : tone === "warn" ? "text-amber-800 dark:text-amber-300" : "text-slate-900 dark:text-slate-100"}`}>{title}</p>
+        {detail && <p className="mt-0.5 text-[13px] text-slate-500">{detail}</p>}
+      </div>
+      {children && <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+/** Underlined words for the tabs inside a side panel. */
+export function PaneTabs<K extends string>({ tabs, value, onChange }: { tabs: { key: K; label: string; dot?: boolean }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <div role="tablist" className="flex gap-6 overflow-x-auto border-b border-slate-100 px-5 dark:border-slate-800">
+      {tabs.map((t) => (
+        <button key={t.key} role="tab" type="button" aria-selected={value === t.key} onClick={() => onChange(t.key)} className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-[14px] font-medium ${value === t.key ? "border-teal-600 text-slate-900 dark:text-slate-100" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}>
+          {t.label}{t.dot && <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />}
+        </button>
+      ))}
+    </div>
+  );
+}

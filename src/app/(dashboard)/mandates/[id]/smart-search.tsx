@@ -102,7 +102,7 @@ export function SmartBadge() {
   const { current, running } = useSmart();
   if (running) return <Loader2 className="ml-1 h-3 w-3 animate-spin text-teal-600" />;
   if (!current) return null;
-  return <span className="ml-1 rounded-full bg-teal-600 px-1.5 text-[12px] tabular-nums text-white">{current.matches.length}</span>;
+  return <span className="text-[13px] tabular-nums text-slate-400">{current.matches.length}</span>;
 }
 
 export function SmartSearchBar() {
