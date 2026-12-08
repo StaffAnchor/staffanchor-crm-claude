@@ -90,8 +90,11 @@ function KeyFacts({ l, voice, wa }: { l: MandateCandidateRow; voice?: { url: str
   );
 }
 
+export type PipelineSort = "fit" | "new" | "old";
+
 export default function MandateCandidatesCards({
   rows: initialRows,
+  sort = "fit",
   mandateContext,
   applicationAnswersByCandidate = {},
   resumeSignedUrlByCandidate = {},
@@ -99,6 +102,7 @@ export default function MandateCandidatesCards({
   waVoiceByCandidate = {},
 }: {
   rows: MandateCandidateRow[];
+  sort?: PipelineSort;
   mandateContext: MandateScreeningContext & { [key: string]: unknown };
   applicationAnswersByCandidate?: Record<string, ApplicationAnswer[]>;
   resumeSignedUrlByCandidate?: Record<string, string>;
@@ -220,7 +224,14 @@ export default function MandateCandidatesCards({
   const rankOf = (l: MandateCandidateRow) => (DONE.includes(l.stage) ? 3 : recOf(l) === "Strong Fit" ? 0 : recOf(l) === "Fit with Reservations" ? 1 : recOf(l) === "Not a Fit" ? 3 : 2);
   const needle = q.trim().toLowerCase();
   const searched = needle ? rows.filter((l) => [l.candidate.full_name, l.candidate.current_employer, l.candidate.current_job_title, l.candidate.current_location].filter(Boolean).join(" ").toLowerCase().includes(needle)) : rows;
-  const grouped = GROUPS.map((g) => ({ ...g, rows: searched.filter((l) => rankOf(l) === g.rank).sort((a, b) => (b.match_score ?? -1) - (a.match_score ?? -1)) })).filter((g) => g.rows.length > 0);
+  // Best fit groups people by the fit read. Newest and oldest are one list by the day they came onto this role.
+  const addedAt = (l: MandateCandidateRow) => (l.created_at ? Date.parse(l.created_at) : 0);
+  const grouped =
+    sort === "fit"
+      ? GROUPS.map((g) => ({ ...g, rows: searched.filter((l) => rankOf(l) === g.rank).sort((a, b) => (b.match_score ?? -1) - (a.match_score ?? -1)) })).filter((g) => g.rows.length > 0)
+      : searched.length
+        ? [{ rank: -1, key: "all", label: "Everyone", rows: [...searched].sort((a, b) => (sort === "new" ? addedAt(b) - addedAt(a) : addedAt(a) - addedAt(b))) }]
+        : [];
   const showHeaders = grouped.length > 1;
   const isCollapsed = (key: string) => (collapsedGroups.has(key) ? !collapsedGroups.has(`open:${key}`) || false : key === "notfit" && showHeaders && !collapsedGroups.has(`open:${key}`));
   const flipGroup = (key: string) =>

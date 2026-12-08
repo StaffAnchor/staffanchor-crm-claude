@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
-import MandateCandidatesCards from "./mandate-candidates-cards";
+import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import { STAGES } from "@/lib/mandate-stage";
@@ -125,6 +125,23 @@ export default function MandateCandidatesView({
     [sourceFilteredRows, recruiterFilter]
   );
 
+  // The order of the list. Remembered in this browser, so someone who works newest first does not pick it every time.
+  const [sort, setSort] = useState<PipelineSort>("fit");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("pipeline-sort");
+      // Read after mount: the server has no access to this browser's choice.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved === "new" || saved === "old") setSort(saved);
+    } catch {}
+  }, []);
+  const pickSort = (next: PipelineSort) => {
+    setSort(next);
+    try {
+      window.localStorage.setItem("pipeline-sort", next);
+    } catch {}
+  };
+
   const pipelineView = (
     <div>
       <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
@@ -200,6 +217,17 @@ export default function MandateCandidatesView({
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
+        <select
+          value={sort}
+          onChange={(e) => pickSort(e.target.value as PipelineSort)}
+          aria-label="Sort the list"
+          title="Newest and oldest go by the day the person applied or was added to this role"
+          className="h-8 shrink-0 rounded-full border border-slate-200 bg-white px-3 text-[13px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+        >
+          <option value="fit">Sort: best fit</option>
+          <option value="new">Sort: newest first</option>
+          <option value="old">Sort: oldest first</option>
+        </select>
         {newCount > 0 && (
           <Link
             href={`/mandates/${mandateContext.mandateId}/triage`}
@@ -215,6 +243,7 @@ export default function MandateCandidatesView({
       <MandateCandidatesCards
         key={`${stageFilter}-${sourceFilter}-${recruiterFilter}`}
         rows={filteredRows}
+        sort={sort}
         mandateContext={mandateContext}
         applicationAnswersByCandidate={applicationAnswersByCandidate}
         resumeSignedUrlByCandidate={resumeSignedUrlByCandidate}
