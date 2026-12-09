@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Building2, MapPin, Briefcase, Users, Trophy, AlertTriangle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import CreateClientForm from "./create-client-form";
 import ClientLeaderboard, { type ClientLeaderRow } from "./client-leaderboard";
@@ -61,6 +62,28 @@ export default async function ClientsPage({
     supabase.from("candidate_mandate_links").select("mandate_id, stage").limit(20000),
     supabase.from("profiles").select("id, full_name, email"),
   ]);
+
+  // Unanswered website queries: new employer enquiries plus chat contacts nobody has handled.
+  let websiteOpen = 0;
+  if (!isPartnerView) {
+    const { count: newEnquiries } = await supabase
+      .from("employer_inquiries")
+      .select("id", { count: "exact", head: true })
+      .eq("kind", "employer")
+      .eq("status", "new");
+    websiteOpen += newEnquiries ?? 0;
+    const svcKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const svcUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (svcKey && svcUrl) {
+      const svc = createServiceClient(svcUrl, svcKey, { auth: { persistSession: false } });
+      const { count: chatContacts } = await svc
+        .from("public_assist_events")
+        .select("id", { count: "exact", head: true })
+        .eq("kind", "contact")
+        .is("handled_at", null);
+      websiteOpen += chatContacts ?? 0;
+    }
+  }
 
   const ownerNames: Record<string, string> = {};
   (profiles ?? []).forEach((p) => {
@@ -152,6 +175,12 @@ export default async function ClientsPage({
             </p>
           </div>
           <div className="flex items-center gap-2">
+          {!isPartnerView && (
+            <Link href="/client-acquisition/employer-inquiries" className="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+              Website queries
+              {websiteOpen > 0 && <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[12px] font-semibold">{websiteOpen} waiting</span>}
+            </Link>
+          )}
           <Link href="/clients/activity" className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
             Client activity
           </Link>

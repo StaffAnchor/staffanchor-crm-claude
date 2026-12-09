@@ -284,6 +284,23 @@ export default function EmployerInquiriesView({
     return Array.from(map.entries());
   }, [filtered]);
 
+  // The same person submitting twice (same email or mobile) shows as one lead with a note on the later entry.
+  const repeatOf = useMemo(() => {
+    const key = (r: EmployerInquiryRow) => [r.work_email?.trim().toLowerCase(), (r.mobile_number ?? "").replace(/\D/g, "").slice(-10)].filter((v) => v && v.length >= 5);
+    const sorted = [...rows].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    const seen = new Map<string, string>();
+    const out = new Map<string, number>();
+    for (const r of sorted) {
+      if (r.kind === "spam") continue;
+      let first: string | undefined;
+      for (const k of key(r)) { first = seen.get(k) ?? first; }
+      if (first) out.set(r.id, (out.get(first) ?? 1) + 1);
+      for (const k of key(r)) if (!seen.has(k)) seen.set(k, first ?? r.id);
+      if (first) out.set(first, Math.max(out.get(first) ?? 1, (out.get(r.id) ?? 2)));
+    }
+    return out;
+  }, [rows]);
+
   // New inquiries nobody has touched for a week: these are leads going cold.
   const stale = useMemo(() => rows.filter((r) => r.kind === "employer" && r.status === "new" && waitingDays(r.created_at, now) >= 7), [rows, now]);
 
@@ -886,6 +903,9 @@ export default function EmployerInquiriesView({
                       <Clock className="w-3 h-3" /> Received {receivedAt(row.created_at)}
                       <span className="font-normal text-slate-400" suppressHydrationWarning> · {ageText(row.created_at, now)}</span>
                     </span>
+                    {(repeatOf.get(row.id) ?? 0) > 1 && (
+                      <Badge tone="neutral" size="sm" className="normal-case tracking-normal">Sent {repeatOf.get(row.id)} times, same person</Badge>
+                    )}
                     {row.status === "new" && waitingDays(row.created_at, now) >= 2 && (
                       <span suppressHydrationWarning>
                         <Badge tone={waitingDays(row.created_at, now) >= 7 ? "danger" : "warning"} size="sm" className="normal-case tracking-normal">

@@ -111,6 +111,12 @@ export default function MessagesView({ rows }: { rows: WebsiteMessage[] }) {
   const withContact = rows.filter((r) => r.kind === "contact");
   const open = withContact.filter((r) => !r.handled_at).length;
   const taps = rows.filter((r) => r.kind === "confirmed");
+  const tapCounts = new Map<string, number>();
+  for (const r of taps) {
+    const t = (r.message ?? "").trim() || "(no text)";
+    tapCounts.set(t, (tapCounts.get(t) ?? 0) + 1);
+  }
+  const tapSummary = Array.from(tapCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
   return (
     <div className="max-w-[1500px] mx-auto px-5 py-6 space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -149,16 +155,17 @@ export default function MessagesView({ rows }: { rows: WebsiteMessage[] }) {
       </Card>
 
       {taps.length > 0 && (
-        <Card padded={false} className="overflow-x-auto">
-          <p className="px-4 pt-3 pb-1 text-[14px] font-medium text-slate-800 dark:text-slate-200">Tapped the main next step, no details left</p>
-          <p className="px-4 pb-2 text-[13px] text-slate-500">They went on to the form or WhatsApp. Useful for seeing what people ask for, not for follow-up.</p>
-          <table className="w-full text-[14px]">
-            <tbody>
-              {taps.map((r) => (
-                <Row key={r.id} r={r} />
-              ))}
-            </tbody>
-          </table>
+        <Card>
+          <p className="text-[14px] font-medium text-slate-800 dark:text-slate-200">Tapped a button, nothing typed or left</p>
+          <p className="text-[13px] text-slate-500 mt-0.5 mb-2">These are button taps, not messages, so there is nobody to follow up. Shown only as a count of what people look for.</p>
+          <ul className="text-[14px] text-slate-700 dark:text-slate-300 space-y-1">
+            {tapSummary.map(([text, n]) => (
+              <li key={text} className="flex justify-between gap-4">
+                <span>{text}</span>
+                <span className="text-slate-500">{n}</span>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
     </div>
