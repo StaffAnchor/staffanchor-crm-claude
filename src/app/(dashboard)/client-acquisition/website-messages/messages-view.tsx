@@ -14,7 +14,7 @@ export type WebsiteMessage = {
   kind: "contact" | "confirmed";
   message: string | null;
   intent: string | null;
-  entities: { role?: string; city?: string; headcount?: number; experienceYears?: number; urgent?: boolean } | null;
+  entities: { role?: string; city?: string; headcount?: number; experienceYears?: number; urgent?: boolean; name?: string; whatsappConsent?: boolean } | null;
   contact: string | null;
   handled_at: string | null;
 };
@@ -48,7 +48,9 @@ function Row({ r }: { r: WebsiteMessage }) {
         {new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
       </td>
       <td className="px-4 py-3">
+        {e.name && <p className="font-medium text-slate-900 dark:text-slate-100">{e.name}</p>}
         <Badge tone={r.intent === "employer" ? "accent" : r.intent === "privacy" ? "warning" : "neutral"}>{INTENT_LABEL[r.intent ?? "other"] ?? r.intent}</Badge>
+        {e.whatsappConsent && <p className="mt-1 text-[12px] text-emerald-700">Agreed to WhatsApp messages</p>}
         {bits.length > 0 && <p className="mt-1 text-[13px] text-slate-500">{bits.join(", ")}</p>}
       </td>
       <td className="px-4 py-3 max-w-md">

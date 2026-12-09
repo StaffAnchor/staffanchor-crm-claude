@@ -71,6 +71,8 @@ export default function ChatBot({ site, job }: { site: "main" | "jobs"; job?: st
   const [first, setFirst] = useState("");
   const [contact, setContact] = useState("");
   const [contactDone, setContactDone] = useState(false);
+  const [leadName, setLeadName] = useState("");
+  const [leadOk, setLeadOk] = useState(false);
   const [limited, setLimited] = useState(false);
   const [unsure, setUnsure] = useState(false);
   const [waOnly, setWaOnly] = useState<string | null>(null); // a plain-answer reply that ends with just a WhatsApp chip
@@ -233,10 +235,10 @@ export default function ChatBot({ site, job }: { site: "main" | "jobs"; job?: st
 
   async function leaveContact() {
     if (!intent || !contact.trim()) return;
-    const { ok, data } = await call({ action: "contact", message: first || "chat", site, intent, entities: ent, contact });
+    const { ok, data } = await call({ action: "contact", message: first || "chat", site, intent, entities: ent, contact, name: leadName, consent: leadOk });
     if (ok) {
       setContactDone(true);
-      say("Thank you. A recruiter will reach out to you soon.");
+      say(intent === "jobseeker" ? "Thank you. We will message you on WhatsApp with matching roles. Reply STOP any time to stop." : "Thank you. A recruiter will reach out to you soon.");
     } else say(data.error ?? "Please check the number or email and try again.");
   }
 
@@ -249,6 +251,8 @@ export default function ChatBot({ site, job }: { site: "main" | "jobs"; job?: st
     setFirst("");
     setContact("");
     setContactDone(false);
+    setLeadName("");
+    setLeadOk(false);
     setLimited(false);
     setUnsure(false);
     setWaOnly(null);
@@ -356,6 +360,26 @@ export default function ChatBot({ site, job }: { site: "main" | "jobs"; job?: st
               <a href={CHANNEL_URL} onClick={channelClicked} target="_blank" rel="noopener noreferrer" className={LINK_WA}>
                 <WaIcon /> Want new sales roles daily? Join our WhatsApp channel
               </a>
+            )}
+            {intent === "jobseeker" && !contactDone && (
+              <form
+                className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void leaveContact();
+                }}
+              >
+                <p className="text-[13px] font-medium text-slate-800">Want matching roles on WhatsApp?</p>
+                <input value={leadName} onChange={(e) => setLeadName(e.target.value.slice(0, 60))} placeholder="Your name" autoComplete="name" className="rounded-full border border-slate-300 px-3.5 py-1.5 text-[14px] focus:border-slate-900 focus:outline-none" />
+                <input value={contact} onChange={(e) => setContact(e.target.value.slice(0, 80))} placeholder="Your mobile number" inputMode="tel" autoComplete="tel" className="rounded-full border border-slate-300 px-3.5 py-1.5 text-[14px] focus:border-slate-900 focus:outline-none" />
+                <label className="flex items-start gap-2 text-[12px] text-slate-600">
+                  <input type="checkbox" checked={leadOk} onChange={(e) => setLeadOk(e.target.checked)} className="mt-0.5" />
+                  <span>Yes, message me matching sales roles and interview reminders on WhatsApp. I can reply STOP any time.</span>
+                </label>
+                <button type="submit" disabled={leadName.trim().length < 2 || contact.replace(/\D/g, "").length < 10 || !leadOk} className="self-start rounded-full border border-slate-900 px-3.5 py-1.5 text-[13px] font-semibold disabled:opacity-40">
+                  Message me
+                </button>
+              </form>
             )}
             {intent === "employer" && !contactDone && (
               <form

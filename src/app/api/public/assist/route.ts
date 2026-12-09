@@ -54,6 +54,8 @@ export async function POST(req: NextRequest) {
     intent?: unknown;
     contact?: unknown;
     entities?: unknown;
+    name?: unknown;
+    consent?: unknown;
   };
   const action = typeof body.action === "string" ? body.action : "classify";
   const message = typeof body.message === "string" ? body.message.replace(/\s+/g, " ").trim().slice(0, MAX_LEN) : "";
@@ -117,6 +119,20 @@ export async function POST(req: NextRequest) {
     const contact = action === "contact" && typeof body.contact === "string" ? body.contact.trim().slice(0, 80) : null;
     if (action === "contact" && (!contact || !validContact(contact))) return NextResponse.json({ error: "Please enter a valid email or mobile number." }, { status: 400 });
 
+    // A job seeker leaving details needs a real mobile number, a name and a tick for WhatsApp, so the
+    // follow-up has a clear reason and we never message someone who did not ask.
+    let leadName: string | null = null;
+    if (action === "contact" && intent === "jobseeker") {
+      leadName = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim().slice(0, 60) : "";
+      const phoneDigits = (contact ?? "").replace(/\D/g, "");
+      if (leadName.length < 2) return NextResponse.json({ error: "Please add your name." }, { status: 400 });
+      if (phoneDigits.length < 10 || phoneDigits.length > 13) return NextResponse.json({ error: "Please enter a valid mobile number." }, { status: 400 });
+      if (body.consent !== true) return NextResponse.json({ error: "Please tick the box so we can message you on WhatsApp." }, { status: 400 });
+      const dayAgoLead = new Date(new Date().getTime() - 86_400_000).toISOString();
+      const { count: dup } = await db.from("public_assist_events").select("id", { count: "exact", head: true }).eq("kind", "contact").eq("contact", contact).gte("created_at", dayAgoLead);
+      if ((dup ?? 0) > 0) return NextResponse.json({ ok: true });
+    }
+
     // Staff are told about hiring enquiries the moment the visitor acts on them, with a daily cap so a
     // flood can never fill the inbox.
     let alerted = false;
@@ -141,7 +157,7 @@ export async function POST(req: NextRequest) {
         }
       }
     }
-    await log({ kind: action === "contact" ? "contact" : "confirmed", intent, confidence: 1, via: "visitor", entities, contact, alerted });
+    await log({ kind: action === "contact" ? "contact" : "confirmed", intent, confidence: 1, via: "visitor", entities: leadName ? { ...entities, name: leadName, whatsappConsent: true } : entities, contact, alerted });
     return NextResponse.json({ ok: true });
   }
 
