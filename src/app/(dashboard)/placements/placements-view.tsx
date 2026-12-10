@@ -292,8 +292,8 @@ export default function PlacementsView({
         <>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-3">
             {moneyTiles.map((t) => (
-              <button key={t.key} type="button" aria-pressed={money === t.key} onClick={() => setMoney(money === t.key ? null : t.key)} className={`rounded-xl border p-4 text-left ${money === t.key ? "border-teal-600 bg-teal-50 dark:bg-teal-950/30" : "border-slate-200 bg-white hover:border-teal-400 dark:border-slate-700 dark:bg-slate-900"}`}>
-                <p className="text-xs text-slate-500 uppercase tracking-wide">{t.label}</p>
+              <button key={t.key} type="button" aria-pressed={money === t.key} onClick={() => setMoney(money === t.key ? null : t.key)} className={`rounded-2xl p-4 text-left transition-colors ${money === t.key ? "bg-teal-50 ring-1 ring-teal-300 dark:bg-teal-950/30" : "bg-slate-100/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800"}`}>
+                <p className="text-[14px] text-slate-500">{t.label}</p>
                 <p className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">{inr(t.total)}</p>
                 <p className="text-[12px] text-slate-500">{t.count} fee{t.count === 1 ? "" : "s"}</p>
               </button>
@@ -306,24 +306,24 @@ export default function PlacementsView({
         </>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-400 uppercase tracking-wide">Total placed</p>
+        <div className="bg-slate-100/80 dark:bg-slate-800/60 rounded-2xl p-4">
+          <p className="text-[14px] text-slate-500">Total placed</p>
           <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">{totals.total}</p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-400 uppercase tracking-wide">Awaiting confirmation</p>
+        <div className="bg-slate-100/80 dark:bg-slate-800/60 rounded-2xl p-4">
+          <p className="text-[14px] text-slate-500">Awaiting confirmation</p>
           <p className="text-lg font-bold text-amber-600 mt-0.5">{totals.awaiting}</p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-400 uppercase tracking-wide">Final billing value (incl. 18% GST)</p>
+        <div className="bg-slate-100/80 dark:bg-slate-800/60 rounded-2xl p-4">
+          <p className="text-[14px] text-slate-500">Final billing value (incl. 18% GST)</p>
           <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">{inr(totals.finalBilling)}</p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-400 uppercase tracking-wide">Missing CTC / billing % </p>
+        <div className="bg-slate-100/80 dark:bg-slate-800/60 rounded-2xl p-4">
+          <p className="text-[14px] text-slate-500">Missing CTC / billing % </p>
           <p className="text-lg font-bold text-rose-600 mt-0.5">{totals.missingBillingInputs}</p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-400 uppercase tracking-wide">Overdue check-ins</p>
+        <div className="bg-slate-100/80 dark:bg-slate-800/60 rounded-2xl p-4">
+          <p className="text-[14px] text-slate-500">Overdue check-ins</p>
           <p className="text-lg font-bold text-rose-600 mt-0.5">{totals.overdueCheckins}</p>
         </div>
       </div>
@@ -342,9 +342,9 @@ export default function PlacementsView({
           <button
             key={f.key}
             onClick={() => setStatusFilter(f.key)}
-            className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+            className={`px-3 py-1 rounded-full text-[14px] font-medium border transition-colors ${
               statusFilter === f.key
-                ? "bg-teal-600 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900"
+                ? "border-teal-200 bg-teal-50 font-semibold text-teal-800 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
                 : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
             }`}
           >
@@ -353,9 +353,9 @@ export default function PlacementsView({
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+      <div className="overflow-x-auto border-y border-slate-200/80 dark:border-slate-800">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wide">
+          <thead className="border-b border-slate-200/80 text-[13px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
             <tr>
               <th className="w-8 px-2 py-2"></th>
               <th className="text-left px-3 py-2">Candidate</th>

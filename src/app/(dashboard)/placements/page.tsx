@@ -117,21 +117,27 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
   }
 
   return (
-    <div className="max-w-[1500px] mx-auto px-5 py-8">
-      <h1 className="ros-page-title mb-1">Placements</h1>
-      <p className="text-[14px] text-slate-500 dark:text-slate-400 mb-6">
-        Everyone placed: joining, check-ins{isAdmin ? " and the fee. Each fee shows its one next step: proforma, payment, then tax invoice." : "."}
-      </p>
-      {isAdmin && (
-        <div className="mb-5 flex gap-2" role="tablist" aria-label="Placements view">
-          {[{ key: "tracker", label: "Tracker" }, { key: "revenue", label: "Revenue" }, { key: "invoices", label: "Tax invoices" }, { key: "analysis", label: "Fee analysis" }].map((t) => {
+    <div className="mx-auto min-h-screen max-w-[1180px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+      <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
+        <div className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Placements view">
+          {(isAdmin
+            ? [{ key: "tracker", label: "Tracker" }, { key: "revenue", label: "Revenue" }, { key: "invoices", label: "Tax invoices" }, { key: "analysis", label: "Fee analysis" }]
+            : [{ key: "tracker", label: "Placements" }]
+          ).map((t) => {
             const on = t.key === (analysis ? "analysis" : invoices ? "invoices" : revenue ? "revenue" : "tracker");
             return (
-              <Link key={t.key} href={t.key === "tracker" ? "/placements" : "/placements?view=" + t.key} role="tab" aria-selected={on} className={`rounded-full border px-4 py-1.5 text-[14px] font-medium ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>{t.label}</Link>
+              <Link key={t.key} href={t.key === "tracker" ? "/placements" : "/placements?view=" + t.key} role="tab" aria-selected={on} className={`relative shrink-0 whitespace-nowrap px-4 py-3.5 text-[15px] transition-colors ${on ? "font-bold text-slate-900 dark:text-white" : "font-medium text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/60"}`}>
+                {t.label}
+                {on && <span className="absolute inset-x-3 bottom-0 h-1 rounded-full bg-teal-600" />}
+              </Link>
             );
           })}
         </div>
-      )}
+      </div>
+      <p className="border-b border-slate-200/80 px-4 py-3 text-[15px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        Everyone placed: joining, check-ins{isAdmin ? " and the fee. Each fee shows its one next step: proforma, payment, then tax invoice." : "."}
+      </p>
+      <div className="px-4 py-4">
       {revenue && admin ? (
         await loadRevenue(admin).then(
           (list) => <RevenueView lines={list} today={new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10)} />,
@@ -155,6 +161,7 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
           <DroppedSection rows={await loadDropped(supabase, admin, isAdmin).catch(() => [])} isAdmin={isAdmin} />
         </>
       )}
+      </div>
     </div>
   );
 }
