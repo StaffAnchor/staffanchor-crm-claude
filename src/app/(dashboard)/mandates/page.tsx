@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { Briefcase, CheckCircle2, PauseCircle, AlertTriangle, FileEdit, Archive } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import CreateMandateForm from "./create-mandate-form";
 import { type MandateSummary, type HealthSignal } from "./mandates-grid";
-import MandatesTable from "./mandates-table";
-import { StatTile } from "@/components/ui/stat-tile";
+import RolesFeed from "./roles-feed";
 import { Card } from "@/components/ui/card";
 import MandateRequestLinkPanel from "@/components/mandate-request-link-panel";
 
@@ -259,14 +257,7 @@ export default async function MandatesPage({
     };
   });
 
-  const statTiles = [
-    { label: "Drafts, needs review", value: statusCounts["draft"] ?? 0, icon: FileEdit, href: "/mandates?status=draft" },
-    { label: "Open", value: statusCounts["open"] ?? 0, icon: CheckCircle2, accent: true, href: "/mandates?status=open" },
-    { label: "On hold", value: statusCounts["on_hold"] ?? 0, icon: PauseCircle, href: "/mandates?status=on_hold" },
-    { label: "Closed", value: statusCounts["closed"] ?? 0, icon: Briefcase, href: "/mandates?status=closed" },
-    { label: "Archived", value: archivedCount, icon: Archive, href: "/mandates?archived=1" },
-    { label: "Aging, no submissions", value: agingCount, icon: AlertTriangle },
-  ];
+  const draftCount = statusCounts["draft"] ?? 0;
 
   const activeFilters: Record<string, string | undefined> = {
     status,
@@ -296,122 +287,60 @@ export default async function MandatesPage({
   const { count: needsTypeRaw } = await supabase.from("mandates").select("id", { count: "exact", head: true }).eq("status", "open").eq("is_archived", false).or("role_cluster.is.null,seniority_band.is.null");
   const needsTypeCount = needsTypeRaw ?? 0;
 
-  return (
-    <div className="max-w-[1500px] mx-auto px-5 py-8 flex gap-6">
-      {/* Left filter rail -- mirrors Zoho's "FILTER JOB OPENINGS BY" panel:
-          every distinct value across all mandates for a handful of core
-          fields, click to narrow, click again to clear that one facet. */}
-      <aside className="w-[188px] shrink-0 hidden lg:block">
-        <div className="sticky top-20 space-y-5">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-slate-400 uppercase tracking-wide">Filter by</p>
-            {hasAnyFilter && (
-              <Link href="/mandates" className="text-xs text-teal-600 hover:underline">
-                Clear all
-              </Link>
-            )}
-          </div>
-          {filterGroups.map((group) => (
-            <div key={group.key}>
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">{group.label}</p>
-              {group.values.length === 0 ? (
-                <p className="text-xs text-slate-300">No data yet</p>
-              ) : (
-                <div className="space-y-1 max-h-44 overflow-y-auto pr-1">
-                  {group.values.map((v) => {
-                    const isActive = activeFilters[group.key] === v.value;
-                    return (
-                      <Link
-                        key={v.value}
-                        href={filterHref(group.key as "category" | "city" | "client" | "recruiter", v.value)}
-                        className={`block truncate text-[13px] rounded-md px-2 py-1 transition-colors duration-150 ease-ros ${
-                          isActive
-                            ? "bg-teal-50 text-teal-700 font-medium"
-                            : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800"
-                        }`}
-                        title={v.label}
-                      >
-                        {v.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </aside>
+  const tabHref = (st: string | null, archivedTab = false) => {
+    const qs = new URLSearchParams();
+    if (st) qs.set("status", st);
+    if (archivedTab) qs.set("archived", "1");
+    (["category", "city", "client", "recruiter"] as const).forEach((k) => {
+      if (activeFilters[k]) qs.set(k, activeFilters[k] as string);
+    });
+    const t = qs.toString();
+    return t ? `/mandates?${t}` : "/mandates";
+  };
+  const activeTotal = Object.values(statusCounts).reduce((a, b) => a + b, 0);
+  const tabs: { label: string; count: number; href: string; on: boolean }[] = [
+    { label: "All", count: activeTotal, href: tabHref(null), on: !status && !showArchived },
+    { label: "Open", count: statusCounts["open"] ?? 0, href: tabHref("open"), on: status === "open" && !showArchived },
+    { label: "Drafts", count: statusCounts["draft"] ?? 0, href: tabHref("draft"), on: status === "draft" && !showArchived },
+    { label: "On hold", count: statusCounts["on_hold"] ?? 0, href: tabHref("on_hold"), on: status === "on_hold" && !showArchived },
+    { label: "Closed", count: statusCounts["closed"] ?? 0, href: tabHref("closed"), on: status === "closed" && !showArchived },
+    ...((statusCounts["filled"] ?? 0) > 0 || status === "filled" ? [{ label: "Filled", count: statusCounts["filled"] ?? 0, href: tabHref("filled"), on: status === "filled" && !showArchived }] : []),
+    { label: "Archived", count: archivedCount, href: tabHref(null, true), on: showArchived },
+  ];
 
-      <div className="flex-1 min-w-0">
+  return (
+    <div className="mx-auto flex w-full max-w-[1100px] justify-center gap-6 px-0 py-0 md:px-3 md:py-2 xl:gap-8">
+      <div className="min-w-0 w-full max-w-[640px] border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 md:border-x">
+        <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
+          <div className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {tabs.map((t) => (
+              <Link key={t.label} href={t.href} className={`relative shrink-0 px-4 py-3.5 text-[15px] transition-colors ${t.on ? "font-bold text-slate-900 dark:text-white" : "font-medium text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/60"}`}>
+                {t.label}
+                <span className="ml-1.5 text-[13px] font-normal text-slate-400 tabular-nums">{t.count}</span>
+                {t.on && <span className="absolute inset-x-3 bottom-0 h-1 rounded-full bg-teal-600" />}
+              </Link>
+            ))}
+          </div>
+        </div>
+
         {needsTypeCount > 0 && (
-          <Link href="/mandates/role-types" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[14px] text-amber-900 hover:bg-amber-100/70 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
-            <span className="font-semibold">{needsTypeCount} open {needsTypeCount === 1 ? "role has" : "roles have"} no role type yet,</span>
-            <span>so the system can&apos;t find people for {needsTypeCount === 1 ? "it" : "them"}. Set them all in one go →</span>
+          <Link href="/mandates/role-types" className="block border-b border-slate-200/80 bg-amber-50/60 px-4 py-3 text-[15px] text-amber-900 hover:bg-amber-50 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-200">
+            <span className="font-semibold">{needsTypeCount} open {needsTypeCount === 1 ? "role has" : "roles have"} no role type yet,</span> so the system can&apos;t find people for {needsTypeCount === 1 ? "it" : "them"}. Set them all in one go →
           </Link>
         )}
-        <div className="flex items-baseline justify-between mb-5">
-          <div>
-            <h1 className="ros-page-title">Mandates</h1>
-            <p className="text-[14px] text-slate-500 dark:text-slate-400 mt-1">
-              {(mandates ?? []).length} client role{(mandates ?? []).length === 1 ? "" : "s"}
-              {hasAnyFilter ? " matching current filters" : ""}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {/* One-click "just mine" quick filter, mirroring the "My
-                Candidates" pill on the Candidates page -- Mandates only had
-                the full Recruiter list in the filter rail before, no
-                one-click shortcut for the recruiter's own book of open roles. */}
-            {currentUser && (
-              <Link
-                href={recruiter === currentUser.id ? "/mandates" : filterHref("recruiter", currentUser.id)}
-                className={`flex items-center gap-1.5 text-[13px] font-semibold rounded-lg px-2.5 py-1.5 transition-colors ${
-                  recruiter === currentUser.id
-                    ? "bg-teal-600 text-white"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                {recruiter === currentUser.id ? "★ My Mandates" : "My Mandates"}
-              </Link>
-            )}
-            <Link
-              href="/mandates/trash"
-              className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors"
-            >
-              Recently deleted
-            </Link>
-            <a
-              href={`/api/export/mandates${exportQS ? `?${exportQS}` : ""}`}
-              className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg px-2.5 py-1.5 transition-colors border border-slate-200 dark:border-slate-700"
-              title="Export the current filtered list as CSV"
-            >
-              Export CSV
-            </a>
-          </div>
+
+        <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3.5 dark:border-slate-800">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[20px] font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-200">+</span>
+          <Link href="#new-mandate" className="flex-1 text-[18px] text-slate-500 hover:text-slate-700 dark:text-slate-400">What role are we hiring for?</Link>
+          <Link href="#new-mandate" className="rounded-full bg-teal-600 px-5 py-2 text-[15px] font-bold text-white transition-colors hover:bg-teal-500">New role</Link>
         </div>
 
-        <div className="bg-slate-50/60 dark:bg-slate-800/50 rounded-ros-lg p-2 mb-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {statTiles.map((t) => {
-              const Icon = t.icon;
-              const tile = (
-                <StatTile label={t.label} value={t.value} icon={<Icon className="w-4 h-4" strokeWidth={2} />} accent={t.accent} className={t.href ? "cursor-pointer" : undefined} />
-              );
-              return t.href ? <Link key={t.label} href={t.href}>{tile}</Link> : <div key={t.label}>{tile}</div>;
-            })}
-          </div>
-        </div>
+        <RolesFeed mandates={mandateSummaries} />
 
-        {/* Full-width dense table now that the create-mandate form has moved
-            below -- this is the primary real estate on the page, same as
-            Zoho's job-openings grid, rather than sharing the row with a
-            persistent right rail. */}
-        <MandatesTable mandates={mandateSummaries} totalCount={mandateSummaries.length} />
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+        <div className="space-y-6 border-t border-slate-200/80 px-4 py-6 dark:border-slate-800">
           <MandateRequestLinkPanel />
           <Card id="new-mandate">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">New mandate</h2>
+            <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-100 mb-3">New role</h2>
             <CreateMandateForm
               existingClients={existingClients}
               recruiters={recruiterProfiles ?? []}
@@ -422,6 +351,57 @@ export default async function MandatesPage({
           </Card>
         </div>
       </div>
+
+      <aside className="sticky top-[4.5rem] hidden h-fit w-[300px] shrink-0 space-y-4 lg:block">
+        <div className="rounded-2xl bg-slate-100/80 p-4 dark:bg-slate-800/60">
+          <h2 className="text-[18px] font-bold text-slate-900 dark:text-slate-100">Narrow it down</h2>
+          {hasAnyFilter && <Link href="/mandates" className="text-[14px] text-teal-700 hover:underline dark:text-teal-300">Clear all</Link>}
+          {currentUser && (
+            <Link href={recruiter === currentUser.id ? "/mandates" : filterHref("recruiter", currentUser.id)} className={`mt-3 inline-block rounded-full px-4 py-1.5 text-[14px] font-semibold ${recruiter === currentUser.id ? "bg-teal-600 text-white" : "bg-white text-slate-700 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200"}`}>
+              {recruiter === currentUser.id ? "My roles only" : "Show my roles"}
+            </Link>
+          )}
+          <div className="mt-3 divide-y divide-slate-200/70 dark:divide-slate-700">
+            {filterGroups.map((group) => {
+              const current = group.values.find((v) => v.value === activeFilters[group.key]);
+              return (
+                <details key={group.key} className="group/f py-2" open={Boolean(current)}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between text-[15px] font-medium text-slate-800 dark:text-slate-200">
+                    {group.label}
+                    {current && <span className="ml-2 max-w-[120px] truncate text-[14px] font-semibold text-teal-700 dark:text-teal-300">{current.label}</span>}
+                  </summary>
+                  <div className="mt-1.5 max-h-44 space-y-0.5 overflow-y-auto">
+                    {group.values.length === 0 ? (
+                      <p className="text-[14px] text-slate-400">Nothing yet</p>
+                    ) : (
+                      group.values.map((v) => (
+                        <Link key={v.value} href={filterHref(group.key as "category" | "city" | "client" | "recruiter", v.value)} title={v.label} className={`block truncate rounded-lg px-2 py-1 text-[14px] ${activeFilters[group.key] === v.value ? "bg-teal-50 font-semibold text-teal-800 dark:bg-teal-950/40 dark:text-teal-200" : "text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-900"}`}>
+                          {v.label}
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </div>
+
+        {(agingCount > 0 || draftCount > 0) && (
+          <div className="rounded-2xl bg-slate-100/80 p-4 dark:bg-slate-800/60">
+            <h2 className="text-[18px] font-bold text-slate-900 dark:text-slate-100">Needs a look</h2>
+            <div className="mt-2 space-y-2 text-[15px] text-slate-700 dark:text-slate-300">
+              {draftCount > 0 && <p><Link href="/mandates?status=draft" className="font-semibold hover:underline">{draftCount} draft{draftCount === 1 ? "" : "s"}</Link> waiting to be reviewed</p>}
+              {agingCount > 0 && <p><span className="font-semibold">{agingCount}</span> open role{agingCount === 1 ? "" : "s"} three weeks old with nobody sent to the client</p>}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 text-[14px] text-slate-500">
+          <a href={`/api/export/mandates${exportQS ? `?${exportQS}` : ""}`} className="hover:text-slate-800 hover:underline dark:hover:text-slate-200">Export CSV</a>
+          <Link href="/mandates/trash" className="hover:text-slate-800 hover:underline dark:hover:text-slate-200">Recently deleted</Link>
+        </div>
+      </aside>
     </div>
   );
 }
