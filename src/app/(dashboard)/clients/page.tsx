@@ -175,8 +175,8 @@ export default async function ClientsPage({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] justify-center gap-6 md:px-3 md:py-2 xl:gap-8">
-      <div className="min-w-0 w-full max-w-[640px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+    <div className="mx-auto flex w-full max-w-[1600px] justify-center gap-6 md:px-3 md:py-2 xl:gap-8">
+      <div className="min-w-0 w-full max-w-[1200px] flex-1 bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
         <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
           <div className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
@@ -228,11 +228,13 @@ export default async function ClientsPage({
             return (
               <li key={c.id} className="group relative flex gap-3 border-b border-slate-200/80 px-4 py-4 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{(c.name || "?").trim().charAt(0).toUpperCase()}</span>
-                <div className="min-w-0 flex-1">
-                  <Link href={`/clients/${c.id}`} className="block truncate text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{c.name}</Link>
-                  {meta && <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">{meta}</p>}
-                  <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300">{counts}</p>
-                  {attn !== null && <p className="mt-1 text-[14px] text-amber-700 dark:text-amber-300">Nobody sent to them in {attn} days</p>}
+                <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.9fr)] lg:items-center lg:gap-8">
+                  <div className="min-w-0">
+                    <Link href={`/clients/${c.id}`} className="block truncate text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{c.name}</Link>
+                    {meta && <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">{meta}</p>}
+                  </div>
+                  <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300 lg:mt-0">{counts}</p>
+                  <div>{attn !== null && <p className="mt-1 text-[14px] text-amber-700 dark:text-amber-300 lg:mt-0">Nobody sent to them in {attn} days</p>}</div>
                 </div>
               </li>
             );

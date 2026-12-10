@@ -309,8 +309,8 @@ export default async function MandatesPage({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] justify-center gap-6 px-0 py-0 md:px-3 md:py-2 xl:gap-8">
-      <div className="min-w-0 w-full max-w-[640px] border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 md:border-x">
+    <div className="mx-auto flex w-full max-w-[1600px] justify-center gap-6 px-0 py-0 md:px-3 md:py-2 xl:gap-8">
+      <div className="min-w-0 w-full max-w-[1200px] flex-1 border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 md:border-x">
         <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
           <div className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (

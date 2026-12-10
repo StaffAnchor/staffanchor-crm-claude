@@ -123,30 +123,37 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{initial}</span>
                 <input type="checkbox" checked={isSel} onChange={() => toggle(m.id)} aria-label={`Select ${m.role_title}`} className={`h-4 w-4 rounded accent-teal-600 ${isSel ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-8">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <Link href={`/mandates/${m.id}`} className="block truncate text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{m.role_title}</Link>
                     <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">{meta}</p>
                   </div>
-                  <div className={`relative z-10 shrink-0 ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
+                  <div className={`relative z-10 shrink-0 lg:hidden ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
                     <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
                   </div>
                 </div>
-                <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300">
+                <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300 lg:mt-0">
                   {counts}
                   {m.status !== "open" && <span className={`ml-2 ${m.status === "on_hold" ? "text-amber-700 dark:text-amber-300" : "text-slate-500"}`}>{STATUS_WORD[m.status] ?? m.status}{m.is_archived ? ", archived" : ""}</span>}
                 </p>
-                {(m.signals.length > 0 || m.staffNames.length === 0 || m.topMatch) && (
-                  <p className="mt-1 text-[14px] text-slate-500 dark:text-slate-400">
-                    {m.signals.map((s) => (
-                      <span key={s.label} className={`mr-3 ${s.tone === "danger" ? "text-rose-700 dark:text-rose-300" : "text-amber-700 dark:text-amber-300"}`}>{s.label}</span>
-                    ))}
-                    {m.staffNames.length === 0 && <span className="mr-3 text-amber-700 dark:text-amber-300">No recruiter yet</span>}
-                    {m.topMatch && <span>Best match so far: {m.topMatch.name}</span>}
-                  </p>
-                )}
-                {m.staffNames.length > 0 && <p className="mt-1 text-[13px] text-slate-400">{m.staffNames.join(", ")}</p>}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    {(m.signals.length > 0 || m.staffNames.length === 0 || m.topMatch) && (
+                      <p className="mt-1 text-[14px] text-slate-500 dark:text-slate-400 lg:mt-0">
+                        {m.signals.map((s) => (
+                          <span key={s.label} className={`mr-3 ${s.tone === "danger" ? "text-rose-700 dark:text-rose-300" : "text-amber-700 dark:text-amber-300"}`}>{s.label}</span>
+                        ))}
+                        {m.staffNames.length === 0 && <span className="mr-3 text-amber-700 dark:text-amber-300">No recruiter yet</span>}
+                        {m.topMatch && <span>Best match so far: {m.topMatch.name}</span>}
+                      </p>
+                    )}
+                    {m.staffNames.length > 0 && <p className="mt-1 text-[13px] text-slate-400">{m.staffNames.join(", ")}</p>}
+                  </div>
+                  <div className={`relative z-10 hidden shrink-0 lg:block ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
+                    <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
+                  </div>
+                </div>
               </div>
             </li>
           );

@@ -74,7 +74,7 @@ export default async function HomePage() {
   const firstName = desk.firstName || "there";
 
   return (
-    <div className="mx-auto min-h-screen max-w-[680px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+    <div className="mx-auto min-h-screen max-w-[1500px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 px-4 py-5 dark:border-slate-800">
         <div>
           <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100">{desk.greeting}, {firstName}</h1>
@@ -93,6 +93,8 @@ export default async function HomePage() {
         </a>
       )}
 
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="lg:border-r lg:border-slate-200/80 lg:dark:border-slate-800">
       <section className="border-b border-slate-200/80 px-4 py-4 dark:border-slate-800">
         <p className="mb-2.5 text-[15px] font-bold text-slate-900 dark:text-slate-100">Ask Anchor</p>
         <AnchorBox firstName={firstName} isAdmin={isAdmin} variant="hero" />
@@ -158,6 +160,8 @@ export default async function HomePage() {
         )}
       </div>
 
+        </div>
+        <div>
       {desk.decisions.length > 0 && (
         <section>
           <header className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-5">
@@ -181,6 +185,8 @@ export default async function HomePage() {
           </ul>
         </section>
       )}
+        </div>
+      </div>
       <p className="px-4 py-5 text-[14px] text-slate-400">The old all-in-one list is still at <a href="/home/everything" target="_blank" rel="noopener noreferrer" className="font-medium text-teal-700 dark:text-teal-300">Everything</a>.</p>
     </div>
   );
