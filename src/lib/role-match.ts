@@ -57,14 +57,14 @@ export type Ranked = {
 // How close one kind of job is to another (0 to 1). Only listed pairs count.
 const NEAR: Record<string, Record<string, number>> = {
   account_exec: { bd_exec: 0.7, inside_sales: 0.5, field_sales: 0.5, account_mgmt: 0.4 },
-  bd_exec: { account_exec: 0.7, inside_sales: 0.5, sdr_bdr: 0.4, field_sales: 0.5, channel_partner: 0.4 },
+  bd_exec: { account_exec: 0.7, inside_sales: 0.5, sdr_bdr: 0.4, field_sales: 0.5, channel_partner: 0.4, account_mgmt: 0.5 },
   sdr_bdr: { inside_sales: 0.5, bd_exec: 0.5 },
   inside_sales: { sdr_bdr: 0.5, account_exec: 0.5, bd_exec: 0.5 },
   field_sales: { account_exec: 0.5, bd_exec: 0.5 },
   solution_eng: { account_exec: 0.2 },
   customer_success: { account_mgmt: 0.7, cust_support: 0.5 },
   cust_support: { customer_success: 0.5, account_mgmt: 0.3 },
-  account_mgmt: { customer_success: 0.6, account_exec: 0.5 },
+  account_mgmt: { customer_success: 0.6, account_exec: 0.5, bd_exec: 0.5 },
   channel_partner: { bd_exec: 0.4 },
   sales_leadership: { sales_manager: 0.6 },
   sales_manager: { sales_leadership: 0.6, account_exec: 0.4 },
@@ -130,7 +130,11 @@ export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<stri
   const out: Ranked[] = [];
 
   for (const row of rows) {
-    const tags = row.tags.length > 0 ? row.tags : tagsFromTitle(row.current_job_title);
+    // A catch-all "other role" tag says nothing about the job (one placed person was ruled out by it while his title read
+    // Business Development). When that is all there is, the job title is read instead.
+    const onlyCatchAll = row.tags.length > 0 && row.tags.every((t) => !t.current || t.slug === "other_role") && row.tags.some((t) => t.slug === "other_role");
+    const titleTags = row.tags.length === 0 || onlyCatchAll ? tagsFromTitle(row.current_job_title) : [];
+    const tags = titleTags.length > 0 ? titleTags : row.tags;
     const knockouts: string[] = [];
     const unknown: string[] = [];
     const matched: string[] = [];
@@ -273,11 +277,18 @@ export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<stri
       if (metro && card.cities.includes(metro)) {
         score += 12;
         matched.push(`Based in ${metro}`);
+      } else if (metro === "Abroad" && row.open_to_relocation === "Yes") {
+        // Based abroad but happy to move: a client liked exactly this person. Worth a call, not a knockout.
+        score += 2;
+        nears++;
+        gaps.push("Based abroad, open to relocate");
       } else if (metro === "Abroad") {
         score -= 20;
         misses++;
         gaps.push("Based abroad");
-        knockouts.push("Based abroad");
+        // Only a clear "no" to moving rules someone out. Not asked yet is something to find out.
+        if (row.open_to_relocation === "No") knockouts.push("Based abroad, and will not relocate");
+        else unknown.push("Not asked if they would relocate");
       } else if (near) {
         score += 7;
         nears++;
