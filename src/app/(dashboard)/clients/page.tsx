@@ -1,22 +1,18 @@
 import Link from "next/link";
-import { Building2, MapPin, Briefcase, Users, Trophy, AlertTriangle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import CreateClientForm from "./create-client-form";
 import ClientLeaderboard, { type ClientLeaderRow } from "./client-leaderboard";
 import { computeFunnel, pct } from "./funnel-utils";
-import { StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
 
 export default async function ClientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; view?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, view: viewParam } = await searchParams;
   const supabase = await createClient();
 
   // Partners bring clients in themselves, so a client not tied to any
@@ -156,145 +152,127 @@ export default async function ClientsPage({
   const totalOpenMandates = Object.values(statsByClient).reduce((sum, s) => sum + s.open, 0);
   const totalPlaced = Object.values(funnelByClient).reduce((sum, f) => sum + f.placed, 0);
 
-  const statTiles = [
-    { label: "Clients", value: (clients ?? []).length, icon: Building2, accent: true },
-    { label: "Open mandates", value: totalOpenMandates, icon: Briefcase },
-    { label: "Total placed", value: totalPlaced, icon: Trophy },
-    { label: "Needs attention", value: clientsNeedingAttention, icon: AlertTriangle },
+  const view = viewParam === "open" || viewParam === "attention" ? viewParam : "all";
+  const attentionOf = (c: { id: string }) => {
+    const oldestOpen = oldestOpenMandateByClient[c.id];
+    if (!oldestOpen || funnelByClient[c.id].submittedPlus !== 0) return null;
+    const d = Math.floor((Date.now() - new Date(oldestOpen).getTime()) / (1000 * 60 * 60 * 24));
+    return d >= STALE_DAYS ? d : null;
+  };
+  const openClients = (clients ?? []).filter((c) => (statsByClient[c.id]?.open ?? 0) > 0).length;
+  const visible = (clients ?? []).filter((c) => (view === "open" ? (statsByClient[c.id]?.open ?? 0) > 0 : view === "attention" ? attentionOf(c) !== null : true));
+  const tabHref = (v: string) => {
+    const qs = new URLSearchParams();
+    if (v !== "all") qs.set("view", v);
+    if (q) qs.set("q", q);
+    const t = qs.toString();
+    return t ? `/clients?${t}` : "/clients";
+  };
+  const tabs = [
+    { key: "all", label: "All", count: (clients ?? []).length },
+    { key: "open", label: "With open roles", count: openClients },
+    { key: "attention", label: "Needs attention", count: clientsNeedingAttention },
   ];
 
   return (
-    <div className="max-w-[1500px] mx-auto px-5 py-8">
-      <div>
-        <div className="flex items-baseline justify-between mb-5">
-          <div>
-            <h1 className="ros-page-title">Clients</h1>
-            <p className="text-[14px] text-slate-500 dark:text-slate-400 mt-1">
-              {(clients ?? []).length} client{(clients ?? []).length === 1 ? "" : "s"}
-              {isPartnerView ? " you brought in" : " in your database"}
-            </p>
+    <div className="mx-auto flex w-full max-w-[1100px] justify-center gap-6 md:px-3 md:py-2 xl:gap-8">
+      <div className="min-w-0 w-full max-w-[640px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+        <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
+          <div className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {tabs.map((t) => (
+              <Link key={t.key} href={tabHref(t.key)} className={`relative shrink-0 whitespace-nowrap px-4 py-3.5 text-[15px] transition-colors ${view === t.key ? "font-bold text-slate-900 dark:text-white" : "font-medium text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/60"}`}>
+                {t.label}
+                <span className="ml-1.5 text-[13px] font-normal tabular-nums text-slate-400">{t.count}</span>
+                {view === t.key && <span className="absolute inset-x-3 bottom-0 h-1 rounded-full bg-teal-600" />}
+              </Link>
+            ))}
           </div>
-          <div className="flex items-center gap-2">
-          {!isPartnerView && (
-            <Link href="/client-acquisition/employer-inquiries" className="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-              Website queries
-              {websiteOpen > 0 && <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[12px] font-semibold">{websiteOpen} waiting</span>}
-            </Link>
-          )}
-          <Link href="/clients/activity" className="rounded-full border border-slate-200 dark:border-slate-700 px-4 py-2 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-            Client activity
-          </Link>
-          <details className="group relative">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full bg-teal-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-teal-700 [&::-webkit-details-marker]:hidden">
-              <span aria-hidden>+</span> New client
-            </summary>
-            <div className="absolute right-0 z-30 mt-2 w-[360px] max-w-[90vw]">
+        </div>
+
+        <div className="relative flex items-center gap-3 border-b border-slate-200/80 px-4 py-3.5 dark:border-slate-800">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[20px] font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-200">+</span>
+          <span className="min-w-0 flex-1 truncate text-[18px] text-slate-500 dark:text-slate-400">Who is the new client?</span>
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center rounded-full bg-teal-600 px-5 py-2 text-[15px] font-bold text-white transition-colors hover:bg-teal-500 [&::-webkit-details-marker]:hidden">New client</summary>
+            <div className="absolute right-4 top-full z-30 mt-1 w-[360px] max-w-[90vw]">
               <Card>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">New client</h2>
+                <h2 className="mb-3 text-[16px] font-semibold text-slate-900 dark:text-slate-100">New client</h2>
                 <CreateClientForm />
               </Card>
             </div>
           </details>
-          </div>
         </div>
 
-        <div className="bg-slate-50/60 dark:bg-slate-800/50 rounded-ros-lg p-2 mb-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {statTiles.map((t) => {
-              const Icon = t.icon;
-              return (
-                <div key={t.label}>
-                  <StatTile label={t.label} value={t.value} icon={<Icon className="w-4 h-4" strokeWidth={2} />} accent={t.accent} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <ClientLeaderboard rows={leaderRows} />
-
-        <form className="mb-4">
+        <form className="border-b border-slate-200/80 px-4 py-2.5 dark:border-slate-800">
+          {view !== "all" && <input type="hidden" name="view" value={view} />}
           <input
             name="q"
             defaultValue={q}
-            placeholder="Search clients by name…"
-            className="w-full rounded-ros-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-[14px] outline-none transition-colors duration-200 ease-ros focus:ring-2 focus:ring-teal-500/30 focus:border-teal-300 shadow-ros-sm"
+            placeholder="Search clients by name"
+            className="w-full rounded-full border border-transparent bg-slate-100 px-4 py-2 text-[15px] outline-none placeholder:text-slate-500 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:focus:bg-slate-900"
           />
         </form>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {(clients ?? []).map((c) => {
+        <ul>
+          {visible.map((c) => {
             const stats = statsByClient[c.id] ?? { open: 0, total: 0, shortlisted: 0 };
             const funnel = funnelByClient[c.id];
-            const oldestOpen = oldestOpenMandateByClient[c.id];
-            const daysSinceOldestOpen = oldestOpen
-              ? Math.floor((Date.now() - new Date(oldestOpen).getTime()) / (1000 * 60 * 60 * 24))
-              : null;
-            const needsAttention =
-              daysSinceOldestOpen !== null && daysSinceOldestOpen >= STALE_DAYS && funnel.submittedPlus === 0;
-
+            const attn = attentionOf(c);
+            const meta = [c.industry, c.hq_city, c.owner_id && ownerNames[c.owner_id] ? `Owner ${ownerNames[c.owner_id]}` : null].filter(Boolean).join(" · ");
+            const counts = [
+              `${stats.open} open of ${stats.total} role${stats.total === 1 ? "" : "s"}`,
+              stats.shortlisted > 0 ? `${stats.shortlisted} shortlisted` : null,
+              funnel.placed > 0 ? `${funnel.placed} placed` : null,
+              funnel.submittedPlus > 0 ? `${pct(funnel.subToInterviewRate)} of those sent reach interview` : null,
+            ].filter(Boolean).join(" · ");
             return (
-              <Card key={c.id} interactive padded={false} className="p-0">
-                <Link href={`/clients/${c.id}`} className="block p-5">
-                  <div className="flex items-start justify-between mb-2 gap-2">
-                    <p className="text-[16px] font-semibold text-slate-900 dark:text-slate-100 truncate">{c.name}</p>
-                    {c.industry && (
-                      <Badge tone="neutral" size="sm" className="normal-case tracking-normal shrink-0">
-                        {c.industry}
-                      </Badge>
-                    )}
-                  </div>
-                  {c.owner_id && ownerNames[c.owner_id] && (
-                    <p className="text-xs text-slate-400 mb-2 -mt-1">Owner: {ownerNames[c.owner_id]}</p>
-                  )}
-                  <div className="flex items-center gap-4 text-[13px] text-slate-500 dark:text-slate-400 mb-3">
-                    {c.hq_city && (
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3" /> {c.hq_city}
-                      </span>
-                    )}
-                    <span className="flex items-center gap-1">
-                      <Briefcase className="w-3 h-3" /> {stats.open} open / {stats.total} total
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Users className="w-3 h-3" /> {stats.shortlisted} shortlisted
-                    </span>
-                  </div>
-
-                  {funnel.submittedPlus > 0 && (
-                    <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
-                      <span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{pct(funnel.subToInterviewRate)}</span>{" "}
-                        sub → interview
-                      </span>
-                      <span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{funnel.placed}</span> placed
-                      </span>
-                    </div>
-                  )}
-
-                  {needsAttention && (
-                    <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800">
-                      <Badge tone="warning" size="sm" icon={<AlertTriangle className="w-2.5 h-2.5" />} className="normal-case tracking-normal">
-                        No submissions in {daysSinceOldestOpen}d
-                      </Badge>
-                    </div>
-                  )}
-                </Link>
-              </Card>
+              <li key={c.id} className="group relative flex gap-3 border-b border-slate-200/80 px-4 py-4 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{(c.name || "?").trim().charAt(0).toUpperCase()}</span>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/clients/${c.id}`} className="block truncate text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{c.name}</Link>
+                  {meta && <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">{meta}</p>}
+                  <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300">{counts}</p>
+                  {attn !== null && <p className="mt-1 text-[14px] text-amber-700 dark:text-amber-300">Nobody sent to them in {attn} days</p>}
+                </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
 
-        {(clients ?? []).length === 0 && (
-          <EmptyState
-            icon={<Building2 className="w-6 h-6 text-slate-400" />}
-            title={q ? "No clients match your search" : "No clients yet"}
-            description={q ? undefined : "Add your first client with the New client button above."}
-          />
+        {visible.length === 0 && (
+          <p className="px-4 py-12 text-center text-[15px] text-slate-500">
+            {q ? "No client matches that search." : view === "attention" ? "Nothing needs attention right now." : view === "open" ? "No client has an open role." : "No clients yet. Add the first with New client."}
+          </p>
         )}
+
+        <details className="border-t border-slate-200/80 px-4 py-4 dark:border-slate-800">
+          <summary className="cursor-pointer text-[15px] font-medium text-slate-700 dark:text-slate-200">Which clients convert best</summary>
+          <div className="mt-3"><ClientLeaderboard rows={leaderRows} /></div>
+        </details>
       </div>
 
+      <aside className="sticky top-[4.5rem] hidden h-fit w-[300px] shrink-0 space-y-4 lg:block">
+        {!isPartnerView && (
+          <Link href="/client-acquisition/employer-inquiries" className="block rounded-2xl bg-slate-100/80 p-4 transition-colors hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800">
+            <h2 className="text-[18px] font-bold text-slate-900 dark:text-slate-100">Website queries</h2>
+            <p className="mt-1 text-[15px] text-slate-700 dark:text-slate-300">
+              {websiteOpen > 0 ? <><span className="font-semibold text-amber-700 dark:text-amber-300">{websiteOpen} waiting</span> for an answer</> : "Nothing waiting"}
+            </p>
+          </Link>
+        )}
+        <div className="rounded-2xl bg-slate-100/80 p-4 dark:bg-slate-800/60">
+          <h2 className="text-[18px] font-bold text-slate-900 dark:text-slate-100">Right now</h2>
+          <dl className="mt-2 space-y-1.5 text-[15px] text-slate-700 dark:text-slate-300">
+            <div className="flex justify-between"><dt>Clients</dt><dd className="font-semibold tabular-nums">{(clients ?? []).length}</dd></div>
+            <div className="flex justify-between"><dt>Open roles</dt><dd className="font-semibold tabular-nums">{totalOpenMandates}</dd></div>
+            <div className="flex justify-between"><dt>People placed</dt><dd className="font-semibold tabular-nums">{totalPlaced}</dd></div>
+            <div className="flex justify-between"><dt>Need attention</dt><dd className={`font-semibold tabular-nums ${clientsNeedingAttention > 0 ? "text-amber-700 dark:text-amber-300" : ""}`}>{clientsNeedingAttention}</dd></div>
+          </dl>
+        </div>
+        <div className="px-2 text-[14px] text-slate-500">
+          <Link href="/clients/activity" className="hover:text-slate-800 hover:underline dark:hover:text-slate-200">Client activity</Link>
+        </div>
+      </aside>
     </div>
   );
 }
