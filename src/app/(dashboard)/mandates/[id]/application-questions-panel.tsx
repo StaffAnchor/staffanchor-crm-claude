@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Plus, Trash2, ArrowUp, ArrowDown, ListOrdered, Hash, ToggleLeft, MessageSquareText, Sparkles } from "lucide-react";
+import { Check, Plus, Trash2, ArrowUp, ArrowDown, ListOrdered, Hash, ToggleLeft, MessageSquareText, Sparkles } from "lucide-react";
 import { APPLY_TYPE_LABEL, normQuestion, type GeneratedQuestion } from "@/lib/application-questions";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +72,12 @@ export default function ApplicationQuestionsPanel({
   const [type, setType] = useState<ApplicationQuestion["answer_type"]>("short_answer");
   const [required, setRequired] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Every change saves the moment it is made; this says so for a few seconds.
+  const [saveNote, setSaveNote] = useState<{ ok: boolean; text: string } | null>(null);
+  function noted(ok: boolean, text = "Saved") {
+    setSaveNote({ ok, text });
+    window.setTimeout(() => setSaveNote(null), ok ? 3000 : 8000);
+  }
   const [generating, setGenerating] = useState(false);
   const [genMessage, setGenMessage] = useState<{ ok: boolean; text: string } | null>(null);
   // Questions used on other roles, most used first, so a good one is one click away next time.
@@ -135,6 +141,7 @@ export default function ApplicationQuestionsPanel({
         ok: true,
         text: `Added ${front.length} basic ${front.length === 1 ? "question" : "questions"} (shown first, required) and ${back.length} from the job description (optional). Types: ${count("yes_no")} Yes / No, ${count("numeric")} Number, ${count("short_answer")} Short answer.${data.note ? ` ${data.note}` : ""}`,
       });
+      noted(true);
       router.refresh();
     } catch (e) {
       setGenMessage({ ok: false, text: e instanceof Error ? e.message : "That did not work. Try again." });
@@ -168,6 +175,7 @@ export default function ApplicationQuestionsPanel({
     setText("");
     setType("short_answer");
     setRequired(true);
+    noted(true);
     router.refresh();
   }
 
@@ -179,6 +187,7 @@ export default function ApplicationQuestionsPanel({
       return;
     }
     setQuestions((prev) => prev.filter((q) => q.id !== id));
+    noted(true);
     router.refresh();
   }
 
@@ -192,15 +201,18 @@ export default function ApplicationQuestionsPanel({
     // repeated reorders.
     const withOrders = reordered.map((q, i) => ({ ...q, display_order: i }));
     setQuestions(withOrders);
-    await Promise.all(
+    const results = await Promise.all(
       withOrders.map((q) => supabase.from("mandate_screening_questions").update({ display_order: q.display_order }).eq("id", q.id))
     );
+    const failed = results.find((r) => r.error);
+    noted(!failed, failed ? "Not saved. Refresh and try again." : "Saved");
     router.refresh();
   }
 
   async function toggleRequired(id: string, next: boolean) {
     setQuestions((prev) => prev.map((q) => (q.id === id ? { ...q, is_required: next } : q)));
-    await supabase.from("mandate_screening_questions").update({ is_required: next }).eq("id", id);
+    const { error } = await supabase.from("mandate_screening_questions").update({ is_required: next }).eq("id", id);
+    noted(!error, error ? "Not saved. Refresh and try again." : "Saved");
     router.refresh();
   }
 
@@ -210,6 +222,10 @@ export default function ApplicationQuestionsPanel({
         <div className="flex items-center gap-2">
           <ListOrdered className="w-4 h-4 text-teal-600" />
           <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Questions candidates answer when they apply</p>
+          <span aria-live="polite" className={`inline-flex min-h-5 items-center gap-1 text-[13px] font-medium ${saveNote?.ok ? "text-emerald-700" : "text-rose-600"}`}>
+            {saveNote && (saveNote.ok ? <Check className="h-3.5 w-3.5" /> : null)}
+            {saveNote?.text}
+          </span>
         </div>
         {context && (
           <button type="button" onClick={() => void generate()} disabled={generating} className="inline-flex items-center gap-1 rounded-lg border border-teal-600 px-3 py-1 text-[13px] font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50">
