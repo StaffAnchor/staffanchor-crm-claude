@@ -37,8 +37,8 @@ export default function CandidatesSubNav() {
         <Link
           key={t.href}
           href={t.href}
-          className={`px-3 py-1.5 rounded-full whitespace-nowrap text-[13px] font-medium transition-colors ${
-            tabActive(t) ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className={`px-3.5 py-1.5 rounded-full whitespace-nowrap text-[14px] transition-colors ${
+            tabActive(t) ? "bg-slate-100 font-bold text-slate-900 dark:bg-slate-800 dark:text-white" : "font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           }`}
         >
           {t.label}

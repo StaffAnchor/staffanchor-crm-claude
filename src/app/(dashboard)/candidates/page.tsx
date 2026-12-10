@@ -1102,13 +1102,15 @@ export default async function CandidatesPage({
   const callRes = { count: tiers.call_n };
 
   return (
-    <div className="max-w-[1500px] mx-auto px-5 py-4">
-      <CandidatesSubNav />
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h1 className="ros-page-title">Candidates</h1>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="mx-auto min-h-screen max-w-[1180px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+      <div className="px-4 pt-3 pb-1"><CandidatesSubNav /></div>
+      <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
+        <QueueTabs supabase={supabase} userId={currentUser?.id} active={queue} total={totalCount} />
+      </div>
+      <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3.5 dark:border-slate-800">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[20px] font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-200">+</span>
+        <Link href="/candidates/new" className="min-w-0 flex-1 truncate text-[18px] text-slate-500 hover:text-slate-700 dark:text-slate-400">Who are we adding?</Link>
+        <div className="flex shrink-0 items-center gap-2">
           <TourTooltip
             tourKey="candidate_groups_v1"
             title="New: saved candidate groups"
@@ -1116,22 +1118,22 @@ export default async function CandidatesPage({
           >
             <Link
               href="/candidates/groups"
-              className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-200 ease-ros hover:-translate-y-px active:translate-y-0 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-[14px] font-medium px-3.5 py-2 shadow-sm flex items-center gap-1.5"
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[14px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <FolderKanban className="w-3.5 h-3.5" /> Groups
             </Link>
           </TourTooltip>
           <Link
             href="/candidates/bulk-upload"
-            className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-200 ease-ros hover:-translate-y-px active:translate-y-0 active:scale-[0.98] text-slate-700 dark:text-slate-200 text-[14px] font-medium px-3.5 py-2 shadow-sm flex items-center gap-1.5"
+            className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-[14px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 sm:flex"
           >
-            <Upload className="w-3.5 h-3.5" /> Bulk upload CVs
+            <Upload className="w-3.5 h-3.5" /> Bulk upload
           </Link>
           <Link
             href="/candidates/new"
-            className="rounded-lg bg-teal-600 hover:bg-teal-500 transition-all duration-200 ease-ros hover:-translate-y-px active:translate-y-0 active:scale-[0.98] text-white text-[14px] font-medium px-3.5 py-2 shadow-sm"
+            className="rounded-full bg-teal-600 px-5 py-2 text-[15px] font-bold text-white transition-colors hover:bg-teal-500"
           >
-            + Create candidate
+            Add person
           </Link>
         </div>
       </div>
@@ -1144,13 +1146,12 @@ export default async function CandidatesPage({
           is everyone in the client pipeline right now. Fixed column spans
           (not flex-wrap) so the boxes line up into a real grid instead of
           drifting to whatever width their content happens to need. */}
-      <div className="mb-3 space-y-2">
-        <QueueTabs supabase={supabase} userId={currentUser?.id} active={queue} total={totalCount} />
+      <div className="border-b border-slate-200/80 px-4 py-2.5 dark:border-slate-800">
         <SavedViews />
       </div>
 
-      <details className="mb-3" open={Boolean(params.top || params.group || params.ready || params.missing)}>
-        <summary className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-[14px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+      <details className="border-b border-slate-200/80 px-4 py-2.5 dark:border-slate-800" open={Boolean(params.top || params.group || params.ready || params.missing)}>
+        <summary className="cursor-pointer text-[15px] text-slate-600 dark:text-slate-300">
           <span className="font-medium text-slate-900 dark:text-slate-100">Numbers and tiles</span> · {totalCount.toLocaleString("en-IN")} people · {topRes.count ?? 0} top tier
         </summary>
         <div className="mt-3">
@@ -1233,13 +1234,13 @@ export default async function CandidatesPage({
         </div>
       </details>
 
-      <form className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-ros-lg p-3 mb-3 shadow-ros-sm">
+      <form className="border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
         <div className="flex flex-wrap items-center gap-2 mb-1">
           <input
             name="q"
             defaultValue={params.q}
             placeholder="Search by name, email, employer, or candidate # ..."
-            className="flex-1 min-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-1.5 text-[14px] focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-300"
+            className="flex-1 min-w-[220px] rounded-full border border-transparent bg-slate-100 dark:bg-slate-800 px-4 py-2 text-[15px] focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500"
           />
           {params.category && <input type="hidden" name="category" value={params.category} />}
           {params.status && <input type="hidden" name="status" value={params.status} />}
@@ -1261,7 +1262,7 @@ export default async function CandidatesPage({
           {params.owner && <input type="hidden" name="owner" value={params.owner} />}
           <button
             type="submit"
-            className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[14px] font-medium px-3.5 py-1.5"
+            className="rounded-full bg-teal-600 hover:bg-teal-500 text-white text-[14px] font-bold px-4 py-2"
           >
             Search
           </button>
@@ -1269,7 +1270,7 @@ export default async function CandidatesPage({
             type="submit"
             formAction="/candidates/search"
             title="Describe who you need in your own words, for example: B2B SaaS in Delhi, under 30 lakh, can join in 30 days"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-1.5 text-[14px] font-medium text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-300"
+            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[14px] font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950/30"
           >
             <Sparkles className="h-3.5 w-3.5" /> Describe it
           </button>
@@ -1669,7 +1670,7 @@ export default async function CandidatesPage({
       </form>
 
       {error && (
-        <p className="text-sm text-red-600 mb-4">Error loading candidates: {error.message}</p>
+        <p className="px-4 text-sm text-red-600 mb-4">Error loading candidates: {error.message}</p>
       )}
 
       <CandidatesTable
@@ -1690,7 +1691,7 @@ export default async function CandidatesPage({
         isAdmin={isAdmin}
       />
 
-      <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500 dark:text-slate-400">
+      <p className="flex flex-wrap items-center gap-1.5 px-4 py-4 text-[14px] text-slate-500 dark:text-slate-400">
         Rows per page
         {PAGE_SIZES.map((n) => (
           <Link key={n} href={qs({ size: n === DEFAULT_PAGE_SIZE ? undefined : String(n) })} className={`rounded-full px-2.5 py-0.5 font-medium ${n === PAGE_SIZE ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" : "border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"}`}>
@@ -1701,8 +1702,8 @@ export default async function CandidatesPage({
       </p>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-3">
-          <p className="text-[13px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between px-4 pb-6">
+          <p className="text-[14px] text-slate-500 dark:text-slate-400">
             Page {pageNum} of {totalPages}
           </p>
           <div className="flex items-center gap-1.5">

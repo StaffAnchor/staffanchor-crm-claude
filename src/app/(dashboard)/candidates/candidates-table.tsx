@@ -1687,9 +1687,9 @@ export default function CandidatesTable({
   }
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-ros-lg overflow-visible shadow-ros-sm">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 relative">
-        <p className="text-xs font-medium text-slate-400 uppercase tracking-wide">
+    <div className="overflow-visible">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200/80 dark:border-slate-800 relative">
+        <p className="text-[14px] text-slate-500 dark:text-slate-400">
           {typeof totalCount === "number" && typeof rangeStart === "number" && typeof rangeEnd === "number"
             ? `Showing ${totalCount === 0 ? 0 : rangeStart}–${rangeEnd} of ${totalCount} candidate${totalCount === 1 ? "" : "s"}`
             : `${candidates.length} candidate${candidates.length === 1 ? "" : "s"}`}

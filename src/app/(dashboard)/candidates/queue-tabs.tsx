@@ -19,9 +19,10 @@ function Row({ active, counts }: { active: Queue | null; counts: Partial<Record<
         const on = active === t.key;
         const n = counts[t.key ?? "all"];
         return (
-          <Link key={t.label} href={t.key ? `/candidates?queue=${t.key}` : "/candidates"} title={t.title} aria-current={on ? "page" : undefined} className={`rounded-lg border px-3 py-1.5 text-[14px] font-medium ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}>
+          <Link key={t.label} href={t.key ? `/candidates?queue=${t.key}` : "/candidates"} title={t.title} aria-current={on ? "page" : undefined} className={`relative shrink-0 whitespace-nowrap px-4 py-3.5 text-[15px] transition-colors ${on ? "font-bold text-slate-900 dark:text-white" : "font-medium text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/60"}`}>
             {t.label}
-            {n !== undefined && <span className={`ml-1.5 tabular-nums ${on ? "text-teal-100" : "text-slate-400"}`}>{n.toLocaleString("en-IN")}</span>}
+            {n !== undefined && <span className="ml-1.5 text-[13px] font-normal tabular-nums text-slate-400">{n.toLocaleString("en-IN")}</span>}
+            {on && <span className="absolute inset-x-3 bottom-0 h-1 rounded-full bg-teal-600" />}
           </Link>
         );
       })}
@@ -43,7 +44,7 @@ async function Counted({ supabase, userId, active, total }: { supabase: Supabase
 
 export default function QueueTabs(props: { supabase: SupabaseClient; userId: string | undefined; active: Queue | null; total: number }) {
   return (
-    <nav className="flex flex-wrap items-center gap-2" aria-label="Work queues">
+    <nav className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Work queues">
       <Suspense fallback={<Row active={props.active} counts={{ all: props.total }} />}>
         <Counted {...props} />
       </Suspense>
