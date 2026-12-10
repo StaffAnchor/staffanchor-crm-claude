@@ -102,7 +102,7 @@ export default async function DashboardLayout({
         initials={initials}
       />
       <CopilotPalette role={profile?.role ?? "recruiter"} />
-      <main id="main-content">{children}</main>
+      <main id="main-content" className="md:pl-20 xl:pl-64">{children}</main>
       <WarmUp />
       <CallSheet />
     </div>

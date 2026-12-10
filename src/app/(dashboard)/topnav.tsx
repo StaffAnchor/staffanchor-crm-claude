@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Plus, ChevronDown } from "lucide-react";
+import { Plus, ChevronDown, Home, Briefcase, Building2, Users, BadgeCheck, MessageCircle } from "lucide-react";
 import SignOutButton from "./sign-out-button";
 import ThemeToggle from "@/components/theme-toggle";
 import NotificationBell from "./notification-bell";
@@ -25,6 +25,128 @@ const NAV_GROUPS: { id: string; label: string; items: string[]; also?: string[] 
   { id: "placements", label: "Placements", items: ["/placements"] },
   { id: "inbox", label: "Inbox", items: ["/whatsapp"] },
 ];
+
+const GROUP_ICON: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  home: Home,
+  roles: Briefcase,
+  clients: Building2,
+  people: Users,
+  placements: BadgeCheck,
+  inbox: MessageCircle,
+};
+
+// The left rail: the same six places, one per line with an icon, a big New button and the account at the bottom.
+// Below the xl width it shrinks to icons only. Phones keep the top bar.
+function SideRail({
+  groups,
+  activeId,
+  fullName,
+  email,
+  role,
+  initials,
+  adminLinks,
+}: {
+  groups: { id: string; label: string; href: string }[];
+  activeId: string | null;
+  fullName: string | null;
+  email: string;
+  role: string;
+  initials: string;
+  adminLinks: { href: string; label: string }[];
+}) {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const createRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function down(e: MouseEvent) {
+      if (createRef.current && !createRef.current.contains(e.target as Node)) setCreateOpen(false);
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", down);
+    return () => document.removeEventListener("mousedown", down);
+  }, []);
+  const item = "flex w-fit items-center gap-4 rounded-full px-3.5 py-3 xl:pr-6 text-[19px] tracking-tight transition-colors";
+  return (
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-20 flex-col border-r border-slate-200/70 bg-[#f6f7f4] px-2 py-3 dark:border-slate-800 dark:bg-slate-950 md:flex xl:w-64 xl:px-4">
+      <Link href="/home" aria-label="StaffAnchor home" className="mb-2 flex items-center rounded-full px-2.5 py-2">
+        <Image src="/staffanchor-mark.png" alt="" width={36} height={36} priority className="h-9 w-9 rounded-lg object-contain xl:hidden" />
+        <Image src="/Staffanchor_Logo.svg" alt="StaffAnchor" width={150} height={52} priority className="hidden h-9 w-auto object-contain xl:block" />
+      </Link>
+      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {groups.map((g) => {
+          const on = g.id === activeId;
+          const Icon = GROUP_ICON[g.id] ?? Home;
+          return (
+            <Link
+              key={g.id}
+              href={g.href}
+              title={g.label}
+              aria-current={on ? "page" : undefined}
+              className={`${item} ${on ? "font-bold text-slate-900 dark:text-white" : "font-medium text-slate-700 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70"}`}
+            >
+              <span className="relative">
+                <Icon className={`h-[26px] w-[26px] ${on ? "text-teal-700 dark:text-teal-300" : ""}`} strokeWidth={on ? 2.4 : 1.8} />
+                {g.id === "inbox" && !on ? <span className="absolute -right-2 -top-2 xl:hidden"><WhatsAppNavBadge /></span> : null}
+              </span>
+              <span className="hidden xl:inline">
+                {g.label}
+                {g.id === "inbox" && !on ? <WhatsAppNavBadge /> : null}
+              </span>
+            </Link>
+          );
+        })}
+        <div className="relative mt-4" ref={createRef}>
+          <button
+            onClick={() => setCreateOpen((v) => !v)}
+            aria-label="Create new"
+            aria-haspopup="menu"
+            aria-expanded={createOpen}
+            className="ros-focusable flex h-12 w-12 items-center justify-center rounded-full bg-teal-600 text-[17px] font-bold text-white transition-colors hover:bg-teal-500 xl:w-full"
+          >
+            <Plus className="h-6 w-6 xl:hidden" strokeWidth={2.6} />
+            <span className="hidden xl:inline">New</span>
+          </button>
+          {createOpen && (
+            <div role="menu" className="ros-glass absolute left-0 top-full z-50 mt-2 w-48 animate-fade-in rounded-ros-lg border py-1 shadow-ros-xl">
+              <Link href="/candidates/new" onClick={() => setCreateOpen(false)} className="block px-3 py-2 text-[15px] text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/50">New candidate</Link>
+              <Link href="/mandates#new-mandate" onClick={() => setCreateOpen(false)} className="block px-3 py-2 text-[15px] text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/50">New mandate</Link>
+            </div>
+          )}
+        </div>
+      </nav>
+      <div className="relative mt-2" ref={menuRef}>
+        <button
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-label="Account menu"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className="ros-focusable flex w-full items-center gap-3 rounded-full p-2 text-left transition-colors hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-teal-600 text-[14px] font-semibold text-white">{initials}</span>
+          <span className="hidden min-w-0 xl:block">
+            <span className="block truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{fullName ?? email}</span>
+            <span className="block text-[13px] capitalize text-slate-500 dark:text-slate-400">{role}</span>
+          </span>
+        </button>
+        {menuOpen && (
+          <div role="menu" className="ros-glass absolute bottom-full left-0 z-50 mb-2 w-60 animate-fade-in rounded-ros-lg border py-1.5 shadow-ros-xl">
+            {adminLinks.length > 0 && (
+              <div className="border-b border-slate-100 py-1 dark:border-slate-800">
+                <p className="px-3 pb-1 pt-1.5 text-[13px] font-medium uppercase tracking-wide text-slate-400">Admin</p>
+                {adminLinks.map((a) => (
+                  <Link key={a.href} href={a.href} onClick={() => setMenuOpen(false)} className="block px-3 py-1.5 text-[15px] text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/50">{a.label}</Link>
+                ))}
+              </div>
+            )}
+            <Link href="/settings" onClick={() => setMenuOpen(false)} className="block border-b border-slate-100 px-3 py-2 text-[15px] text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/50">Outreach persona settings</Link>
+            <div className="px-3 py-2"><SignOutButton /></div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
 
 // Redesigned per direct feedback (Aug 2026): the old header was dark navy
 // with a search box, a live clock, and a date -- all of which ate up
@@ -79,10 +201,28 @@ export default function TopNav({
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, []);
 
+  const subTabs =
+    activeGroup && activeGroup.items.length > 1
+      ? activeGroup.items.map((i) => {
+          const on = pathname.startsWith(i.href);
+          return (
+            <Link
+              key={i.href}
+              href={i.href}
+              className={`px-3 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors ${on ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"}`}
+            >
+              {i.label}
+            </Link>
+          );
+        })
+      : null;
+
   return (
-    <header className="ros-glass border-b sticky top-0 z-30">
-      <div className="max-w-[1500px] mx-auto px-3 sm:px-5 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-1.5 md:gap-4">
-        <Link href="/home" className="flex items-center shrink-0">
+    <>
+    <SideRail groups={groups} activeId={activeGroup?.id ?? null} fullName={fullName} email={email} role={role} initials={initials} adminLinks={adminLinks} />
+    <header className="ros-glass border-b sticky top-0 z-30 md:pl-20 xl:pl-64">
+      <div className="max-w-[1500px] mx-auto px-3 sm:px-5 py-2 md:py-0 md:h-14 flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-1.5 md:gap-4">
+        <Link href="/home" className="flex items-center shrink-0 md:hidden">
           <Image
             src="/Staffanchor_Logo.svg"
             alt="StaffAnchor"
@@ -93,7 +233,7 @@ export default function TopNav({
           />
         </Link>
 
-        <nav className="order-3 basis-full md:order-none md:basis-auto flex items-center gap-1 text-[14px] min-w-0 shrink overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1">
+        <nav className="order-3 basis-full md:hidden flex items-center gap-1 text-[14px] min-w-0 shrink overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1">
           {groups.map((g) => {
             const active = g.id === activeGroup?.id;
             return (
@@ -113,12 +253,13 @@ export default function TopNav({
           })}
         </nav>
 
+        {subTabs && <div className="hidden md:flex min-w-0 items-center gap-1 overflow-x-auto text-[15px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{subTabs}</div>}
         <div className="flex-1 min-w-2 order-1 md:order-none" />
 
         <div className="order-2 md:order-none flex items-center gap-1.5 md:gap-2 shrink-0">
           {["admin", "recruiter", "partner"].includes(role) && <AnchorLauncher firstName={(fullName ?? email).split(" ")[0] || "You"} isAdmin={role === "admin"} />}
           {["admin", "recruiter", "partner", "freelancer"].includes(role) && <CallerLookup />}
-          <div className="relative" ref={createRef}>
+          <div className="relative md:hidden" ref={createRef}>
             <button
               onClick={() => setCreateOpen((v) => !v)}
               className="ros-focusable flex items-center gap-1 bg-teal-600 hover:bg-teal-500 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] text-white text-[14px] font-medium rounded-lg pl-2.5 pr-2 py-1.5"
@@ -158,7 +299,7 @@ export default function TopNav({
 
           <NotificationBell />
 
-          <div className="relative" ref={menuRef}>
+          <div className="relative md:hidden" ref={menuRef}>
             <button
               onClick={() => setMenuOpen((v) => !v)}
               className="ros-focusable flex items-center gap-2"
@@ -215,22 +356,12 @@ export default function TopNav({
           </div>
         </div>
       </div>
-      {activeGroup && activeGroup.items.length > 1 && (
-        <div className="max-w-[1500px] mx-auto px-3 sm:px-5 pb-2 md:-mt-1 flex items-center gap-1 text-[14px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {activeGroup.items.map((i) => {
-            const on = pathname.startsWith(i.href);
-            return (
-              <Link
-                key={i.href}
-                href={i.href}
-                className={`px-3 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors ${on ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"}`}
-              >
-                {i.label}
-              </Link>
-            );
-          })}
+      {subTabs && (
+        <div className="md:hidden max-w-[1500px] mx-auto px-3 sm:px-5 pb-2 flex items-center gap-1 text-[14px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {subTabs}
         </div>
       )}
     </header>
+    </>
   );
 }
