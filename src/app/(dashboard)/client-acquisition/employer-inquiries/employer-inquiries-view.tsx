@@ -441,6 +441,15 @@ export default function EmployerInquiriesView({
     }
   }
 
+  // Contact-form enquiries carry no company name, so they had no convert button. Ask for the company
+  // right on the card (prefilled when the message names it), then convert as usual.
+  const [companyAskFor, setCompanyAskFor] = useState<string | null>(null);
+  const [companyDraft, setCompanyDraft] = useState("");
+  function guessCompany(msg: string | null) {
+    const m = (msg ?? "").match(/(?:Company:|from|at)\s+([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})/);
+    return m ? m[1].trim() : "";
+  }
+
   async function convertToClient(row: EmployerInquiryRow) {
     if (row.converted_client_id) {
       router.push(`/clients/${row.converted_client_id}`);
@@ -1064,6 +1073,46 @@ export default function EmployerInquiriesView({
                       </button>
                     )
                   ))}
+
+                  {row.kind === "employer" && !isMandate && !row.company_name && !row.converted_client_id && !row.converted_mandate_id && !row.converted_lead_id && (
+                    companyAskFor === row.id ? (
+                      <div className="flex w-full flex-wrap items-center gap-1.5">
+                        <input
+                          autoFocus
+                          value={companyDraft}
+                          onChange={(e) => setCompanyDraft(e.target.value.slice(0, 80))}
+                          placeholder="Company name"
+                          className="w-44 rounded-ros-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[13px]"
+                        />
+                        <button
+                          disabled={busyId === row.id || companyDraft.trim().length < 2}
+                          onClick={() => convertToClient({ ...row, company_name: companyDraft.trim() })}
+                          className="flex items-center gap-1 text-[13px] font-medium px-2.5 py-1.5 rounded-ros-md bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white"
+                        >
+                          <Building2 className="w-3 h-3" /> {busyId === row.id ? "Converting…" : "Create client"}
+                        </button>
+                        <button
+                          disabled={busyId === row.id || companyDraft.trim().length < 2}
+                          onClick={() => convertToSalesLead({ ...row, company_name: companyDraft.trim() })}
+                          className="flex items-center gap-1 text-[13px] font-medium px-2.5 py-1.5 rounded-ros-md bg-white dark:bg-slate-900 disabled:opacity-50 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700"
+                        >
+                          <Users2 className="w-3 h-3" /> Sales lead
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setCompanyAskFor(row.id);
+                          setCompanyDraft(guessCompany(row.message));
+                        }}
+                        className="flex items-center gap-1 text-[13px] font-medium px-2.5 py-1.5 rounded-ros-md bg-teal-600 hover:bg-teal-500 text-white transition-colors duration-200 ease-ros"
+                      >
+                        <Building2 className="w-3 h-3" />
+                        Convert to Client
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )
+                  )}
 
                   {/* Not ready to be a mandate/client, or just want to keep
                       it warm without committing -- send it to the Sales
