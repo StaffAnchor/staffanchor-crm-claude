@@ -304,6 +304,15 @@ export default function MandateCandidatesCards({
       .filter(Boolean)
       .join(" · ");
 
+  // How this person got into this role, in plain words: who added them and from where, or that they applied.
+  function sourceLine(l: MandateCandidateRow, src: { label: string; detail: string | null }) {
+    if (l.origin === "team" || l.origin === "vendor" || l.origin === "ai") {
+      const profile = src.label.startsWith("Uploaded by") || src.label === "Naukri export" || src.label === "Saved from LinkedIn" ? ` · profile: ${src.label.toLowerCase().replace(/^uploaded/, "uploaded")}` : "";
+      return `${l.origin_label}${profile}`;
+    }
+    return src.label + (src.detail ? ` (${src.detail})` : "");
+  }
+
   function renderRow(l: MandateCandidateRow, activeRowId: string | null) {
     const c = l.candidate;
     const done = DONE.includes(l.stage);
@@ -332,6 +341,7 @@ export default function MandateCandidatesCards({
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category || ""}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
+            <span className="block truncate text-[12px] text-slate-400" title={sourceLine(l, src)}>{sourceLine(l, src)}</span>
           </button>
         </div>
       </li>
@@ -451,13 +461,13 @@ export default function MandateCandidatesCards({
               <p className="text-[13px] leading-6 text-slate-500">
                 {[
                   logged ? `Called${memory?.at ? ` ${fmtDate(memory.at)}` : ""}` : "Not called yet",
+                  sourceLine(l, src),
                   c.stability_score != null ? `Stability ${Math.round(Number(c.stability_score))} of 100, ${stabilityRead(Math.round(Number(c.stability_score))).word.toLowerCase()}` : null,
                   ...(moreFacts
                     ? [
                         l.match_score != null ? `Match ${Math.min(100, Math.round(l.match_score))} of 100` : null,
                         c.open_to_relocation === "Yes" ? "Will relocate" : c.open_to_relocation === "No" ? "Will not relocate" : c.open_to_relocation ? "May relocate" : null,
                         `${l.origin === "applied" ? "Applied" : "Added"} ${fmtDate(l.created_at)}`,
-                        src.label + (src.detail ? ` (${src.detail})` : ""),
                         voice ? null : waVoiceByCandidate[c.id] ? "WhatsApp voice note on the profile" : null,
                       ]
                     : []),
