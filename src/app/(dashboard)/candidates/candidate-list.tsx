@@ -153,7 +153,7 @@ export default function CandidateList({
                 setCursor(i);
                 setOpen({ id: c.id, focus: "overview" });
               }}
-              className={`group flex cursor-pointer gap-3 px-4 py-4 ${isSel ? "bg-teal-50/70 dark:bg-teal-950/30" : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50"} ${cursor === i ? "ring-2 ring-inset ring-teal-500/50" : ""}`}
+              className={`group relative flex cursor-pointer gap-3 px-4 py-4 ${isSel ? "bg-teal-50/70 dark:bg-teal-950/30" : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50"} ${cursor === i ? "ring-2 ring-inset ring-teal-500/50" : ""}`}
             >
               <div className="flex w-10 shrink-0 flex-col items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{initial}</span>
@@ -213,7 +213,7 @@ export default function CandidateList({
                     <span className="truncate text-slate-500">{[job?.mandate_id === verdict.mandate_id ? null : verdict.role_title, verdict.fit_reason].filter(Boolean).join(" · ")}</span>
                   </p>
                 )}
-                <div className="mt-2 flex items-center gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                <div className="absolute bottom-3 right-4 flex items-center gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
                   {c.resume_file_url && <LazyCvPreview candidateId={c.id} name={c.full_name} variant="row" />}
                   {wa && (
                     <a href={wa} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 p-1.5 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300" title="Opens WhatsApp. You type and send it yourself." aria-label={`WhatsApp ${c.full_name}`}>
