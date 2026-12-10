@@ -354,7 +354,7 @@ export default function PlacementsView({
       </div>
 
       <div className="overflow-x-auto border-y border-slate-200/80 dark:border-slate-800">
-        <table className="w-full text-sm">
+        <table className="w-full text-[14px]">
           <thead className="border-b border-slate-200/80 text-[13px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
             <tr>
               <th className="w-8 px-2 py-2"></th>
@@ -378,7 +378,7 @@ export default function PlacementsView({
               const overdueForRow = row.checkins.filter((c) => isCheckinOverdue(c.due_date, c.completed_at)).length;
               return (
                 <Fragment key={row.linkId}>
-                <tr className="align-top">
+                <tr className="align-top transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                   <td className="px-2 py-2.5">
                     <button
                       onClick={() => setExpandedId(isExpanded ? null : row.linkId)}
@@ -388,9 +388,9 @@ export default function PlacementsView({
                       {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                     </button>
                   </td>
-                  <td className="px-3 py-2.5">
-                    <Link target="_blank" rel="noopener noreferrer" href={`/candidates/${row.candidateId}`} className="font-medium text-teal-600 dark:text-teal-400 hover:underline">
-                      {row.candidateName}
+                  <td className="px-3 py-4">
+                    <Link target="_blank" rel="noopener noreferrer" href={`/candidates/${row.candidateId}`} className="text-[16px] font-bold capitalize text-slate-900 hover:text-teal-700 hover:underline dark:text-slate-100">
+                      {row.candidateName.toLowerCase()}
                     </Link>
                     {overdueForRow > 0 && (
                       <span className="ml-1.5 inline-block">
@@ -401,8 +401,8 @@ export default function PlacementsView({
                     )}
                   </td>
                   <td className="px-3 py-2.5">
-                    <p className="text-slate-800 dark:text-slate-200">{row.clientName}</p>
-                    <Link href={`/mandates/${row.mandateId}`} className="text-[13px] text-slate-500 dark:text-slate-400 hover:text-teal-600 hover:underline">
+                    <p className="text-[15px] font-medium text-slate-800 dark:text-slate-200">{row.clientName}</p>
+                    <Link href={`/mandates/${row.mandateId}`} className="text-[14px] text-slate-500 dark:text-slate-400 hover:text-teal-600 hover:underline">
                       {row.roleTitle}
                     </Link>
                     {!row.hasClientLink && (

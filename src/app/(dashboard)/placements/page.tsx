@@ -117,7 +117,7 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-[1180px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+    <div className="mx-auto min-h-screen max-w-[1600px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
       <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
         <div className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Placements view">
           {(isAdmin
