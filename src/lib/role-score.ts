@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleCard } from "@/lib/role-card";
-import { rankCandidates, type MatchRow } from "@/lib/role-match";
+import { familyMap, rankCandidates, type MatchRow } from "@/lib/role-match";
 
 // Scores people already on a mandate's pipeline (applicants, vendor submissions, anyone added) with the same ranking
 // that finds new people, so everyone is judged one way: Perfect, Close or Stretch, with the reasons. The score and
@@ -18,7 +18,7 @@ export async function scoreLinksByRoleCard(admin: SupabaseClient, mandateId: str
   const card = cardRow.card as RoleCard;
 
   const [{ data: worldRows }, { data: edgeRows }, { data: rows }] = await Promise.all([
-    admin.from("selling_worlds").select("slug, name"),
+    admin.from("selling_worlds").select("slug, name, family"),
     admin.from("selling_world_edges").select("a, b, weight"),
     admin.rpc("role_match_rows", { p_ids: candidateIds }),
   ]);
@@ -28,7 +28,7 @@ export async function scoreLinksByRoleCard(admin: SupabaseClient, mandateId: str
     (edges.get(e.b) ?? edges.set(e.b, new Map()).get(e.b)!).set(e.a, Number(e.weight));
   }
   const nameOf = new Map(((worldRows ?? []) as { slug: string; name: string }[]).map((w) => [w.slug, w.name]));
-  const ranked = rankCandidates(card, (rows ?? []) as MatchRow[], edges, (x) => nameOf.get(x) ?? x, { keepAll: true, also: (mandate.also_clusters as string[] | null) ?? [] });
+  const ranked = rankCandidates(card, (rows ?? []) as MatchRow[], edges, (x) => nameOf.get(x) ?? x, { keepAll: true, also: (mandate.also_clusters as string[] | null) ?? [], families: familyMap((worldRows ?? []) as { slug: string; family: string | null }[]) });
 
   // Anyone with a call on record has had the unknowns put to them, so a gap in the CV alone no longer means "needs a call".
   const { data: callRows } = await admin.from("call_log").select("candidate_id").in("candidate_id", candidateIds).eq("outcome", "reached");

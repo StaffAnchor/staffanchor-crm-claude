@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleCard } from "@/lib/role-card";
-import { rankCandidates, type MatchRow } from "@/lib/role-match";
+import { familyMap, rankCandidates, type MatchRow } from "@/lib/role-match";
 
 export type RoleFit = { mandateId: string; roleTitle: string; clientName: string | null; bucket: "perfect" | "close" | "stretch"; score: number; why: string };
 
@@ -12,7 +12,7 @@ export async function bestRoleFits(admin: SupabaseClient, candidateId: string, l
     admin.from("mandates").select("id, role_title, client_name, also_clusters").eq("status", "open").not("role_cluster", "is", null).not("seniority_band", "is", null),
     admin.from("candidate_mandate_links").select("mandate_id").eq("candidate_id", candidateId),
     admin.from("mandate_role_cards").select("mandate_id, card"),
-    admin.from("selling_worlds").select("slug, name"),
+    admin.from("selling_worlds").select("slug, name, family"),
     admin.from("selling_world_edges").select("a, b, weight"),
     admin.rpc("role_match_rows", { p_ids: [candidateId] }),
     admin.from("candidate_role_interest").select("mandate_id, interest, reason").eq("candidate_id", candidateId),
@@ -34,7 +34,7 @@ export async function bestRoleFits(admin: SupabaseClient, candidateId: string, l
     const card = cardOf.get(m.id);
     // A role they said no to on a call is not offered again.
     if (!card || inPipeline.has(m.id) || said.get(m.id)?.interest === "not_interested") continue;
-    const r = rankCandidates(card, [row], edges, (s) => nameOf.get(s) ?? s, { keepAll: true, also: m.also_clusters ?? [] })[0];
+    const r = rankCandidates(card, [row], edges, (s) => nameOf.get(s) ?? s, { keepAll: true, also: m.also_clusters ?? [], families: familyMap((worldRows ?? []) as { slug: string; family: string | null }[]) })[0];
     if (!r) continue;
     const yes = said.get(m.id)?.interest === "interested";
     out.push({ mandateId: m.id, roleTitle: m.role_title, clientName: m.client_name, bucket: r.bucket, score: Math.round(r.score) + (yes ? 15 : 0), why: yes ? `said yes on a call${said.get(m.id)?.reason ? `: ${said.get(m.id)?.reason}` : ""}` : r.matched[0] ?? r.gaps[0] ?? "" });

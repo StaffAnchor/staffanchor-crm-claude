@@ -93,6 +93,7 @@ export default function RoleCardEditor({
             Also fine: {name(a.slug)}
           </span>
         ))}
+        {c.remote && <span className={`${chip} bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200`}>Remote, any location</span>}
         {c.cities.map((x) => (
           <span key={x} className={`${chip} bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200`}>
             {x}
@@ -192,10 +193,13 @@ export default function RoleCardEditor({
           <div>
             <p className="mb-1 font-semibold text-slate-600 dark:text-slate-300">Cities</p>
             <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => setC({ ...c, remote: !c.remote, cities: [] })} className={`${chip} border ${c.remote ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 text-slate-600"}`}>
+                {c.remote && <Check className="h-3 w-3" />} Remote (any location)
+              </button>
               {CITY_CHOICES.map((x) => {
                 const on = c.cities.includes(x);
                 return (
-                  <button key={x} type="button" onClick={() => setC({ ...c, cities: on ? c.cities.filter((y) => y !== x) : [...c.cities, x] })} className={`${chip} border ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 text-slate-600"}`}>
+                  <button key={x} type="button" onClick={() => setC({ ...c, remote: false, cities: on ? c.cities.filter((y) => y !== x) : [...c.cities, x] })} className={`${chip} border ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 text-slate-600"}`}>
                     {on && <Check className="h-3 w-3" />} {x}
                   </button>
                 );

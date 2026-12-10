@@ -70,6 +70,13 @@ const NEAR: Record<string, Record<string, number>> = {
   sales_manager: { sales_leadership: 0.6, account_exec: 0.4 },
 };
 
+// Worlds in the same family (for example SaaS, HR tech and CRM software) count as the same space: if the role sells
+// software and the person sells software, that is a match. IT services and "other" are never grouped this way.
+const NO_FAMILY = new Set(["it_services", "other_world"]);
+export function familyMap(rows: { slug: string; family?: string | null }[]): Map<string, string> {
+  return new Map(rows.filter((r) => r.family && !NO_FAMILY.has(r.slug)).map((r) => [r.slug, r.family as string]));
+}
+
 // Cities close enough that someone in one can reasonably take a job in the other.
 const NEARBY: Record<string, string[]> = { "Mumbai (MMR)": ["Pune"], Pune: ["Mumbai (MMR)"] };
 
@@ -112,8 +119,11 @@ function tagsFromTitle(title: string | null): MatchRow["tags"] {
   return hit ? [{ slug: hit[1], seniority: "unclear", metro: null, current: true }] : [];
 }
 
-export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<string, Map<string, number>>, name: (slug: string) => string, opts: { keepAll?: boolean; also?: string[] } = {}): Ranked[] {
+export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<string, Map<string, number>>, name: (slug: string) => string, opts: { keepAll?: boolean; also?: string[]; families?: Map<string, string> } = {}): Ranked[] {
   const exact = new Set(card.exact_worlds);
+  const fam = opts.families;
+  const exactFamilies = new Set(card.exact_worlds.map((w) => fam?.get(w)).filter((f): f is string => !!f));
+  const isExactLike = (slug: string) => exact.has(slug) || (!!fam && exactFamilies.has(fam.get(slug) ?? "\u0000"));
   // The main role type, plus any the mandate also accepts as a full fit.
   const wanted = new Set([card.cluster, ...(opts.also ?? [])]);
   const adjacent = new Map(card.adjacent_worlds.map((a) => [a.slug, 0.6]));
@@ -210,8 +220,8 @@ export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<stri
       let bestSlug = "";
       let kind: "exact" | "adjacent" = "adjacent";
       for (const w of row.worlds) {
-        if (exact.has(w.slug)) {
-          const v = w.slug === primary ? 30 : 20;
+        if (isExactLike(w.slug)) {
+          const v = exact.has(w.slug) ? (w.slug === primary ? 30 : 20) : w.slug === primary ? 26 : 18;
           if (v > best || kind !== "exact") {
             best = v;
             bestSlug = w.slug;
@@ -256,7 +266,9 @@ export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<stri
     // The stored metro can be missing or "Unknown"; the location text says Delhi, New Delhi, Gurgaon and so on.
     const tagMetro = cur[0]?.metro ?? tags[0]?.metro ?? null;
     const metro = tagMetro && tagMetro !== "Unknown" && tagMetro !== "Other India" ? tagMetro : (metroOfLocation(row.current_location) ?? tagMetro);
-    if (card.cities.length > 0) {
+    if (card.remote) {
+      matched.push("Remote role, location does not matter");
+    } else if (card.cities.length > 0) {
       const near = metro ? card.cities.find((c) => NEARBY[metro]?.includes(c)) : undefined;
       if (metro && card.cities.includes(metro)) {
         score += 12;

@@ -58,7 +58,7 @@ const REACHED_LABEL: Record<string, string> = { sent: "Messaged", interested: "S
 type Where = "all" | "here" | "reloc" | "unknown";
 const RELOC_OK = new Set(["Yes", "Maybe", "Depends upon Option"]);
 
-export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {} }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }> }) {
+export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {}, history = {} }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }>; history?: Record<string, string[]> }) {
   const router = useRouter();
   const flags = useWhatsAppTemplates();
   const [reviewing, setReviewing] = useState(false);
@@ -229,6 +229,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
       `Match ${Math.min(100, Math.round(r.score))} of 100`,
       c.open_to_relocation ? `Open to moving: ${c.open_to_relocation.toLowerCase()}` : null,
       c.pool_tier ? `Pool: ${POOL_TIER_LABEL[c.pool_tier as PoolTier]}` : null,
+      history[c.candidate_id]?.length ? `Earlier: ${history[c.candidate_id].join("; ")}` : null,
       c.sub_group,
     ]
       .filter(Boolean)

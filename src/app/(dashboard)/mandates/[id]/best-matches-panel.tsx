@@ -10,7 +10,7 @@ import AlsoTypesBar from "./also-types-bar";
 import ReferralAskPanel from "../../candidates/referrals/referral-ask-panel";
 import type { RoleCard } from "@/lib/role-card";
 import { notAFitLabel, STRENGTH_FLAGS } from "@/lib/not-a-fit-reasons";
-import { clustersFor, rankCandidates, type MatchRow } from "@/lib/role-match";
+import { clustersFor, familyMap, rankCandidates, type MatchRow } from "@/lib/role-match";
 import { applyRoleInterest, interestForRole } from "@/lib/role-interest";
 import { applyCallMemory, loadCallMemory } from "@/lib/call-memory";
 
@@ -30,7 +30,7 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
 
   const [{ data: clusterRows }, { data: worldRows }, { data: edgeRows }, { data: linkRows }, { data: dismissedRows }, { data: outreachRows }, roleInterest, callMemory] = await Promise.all([
     supabase.from("role_clusters").select("slug, name").order("sort_order"),
-    supabase.from("selling_worlds").select("slug, name").order("sort_order"),
+    supabase.from("selling_worlds").select("slug, name, family").order("sort_order"),
     supabase.from("selling_world_edges").select("a, b, weight"),
     supabase.from("candidate_mandate_links").select("candidate_id, match_source, match_score_breakdown, matched_at").eq("mandate_id", mandateId),
     supabase.from("match_dismissals").select("candidate_id").eq("mandate_id", mandateId),
@@ -39,7 +39,8 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
     loadCallMemory(supabase),
   ]);
   const clusters = (clusterRows ?? []) as { slug: string; name: string }[];
-  const worlds = (worldRows ?? []) as { slug: string; name: string }[];
+  const worlds = (worldRows ?? []) as { slug: string; name: string; family: string | null }[];
+  const families = familyMap(worlds);
   const edges = new Map<string, Map<string, number>>();
   for (const e of (edgeRows ?? []) as { a: string; b: string; weight: number }[]) {
     (edges.get(e.a) ?? edges.set(e.a, new Map()).get(e.a)!).set(e.b, Number(e.weight));
@@ -49,6 +50,8 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
   // Worlds worth fetching: the ideal ones, the accepted ones, and anything close to an ideal one.
   const want = new Set<string>([...card.exact_worlds, ...card.adjacent_worlds.map((a) => a.slug)]);
   for (const ex of card.exact_worlds) for (const [w, v] of edges.get(ex) ?? []) if (v >= 0.5) want.add(w);
+  // Everything in the same family as an ideal world is the same space (all the software worlds, say).
+  for (const ex of card.exact_worlds) { const f = families.get(ex); if (f) for (const [slug, fm] of families) if (fm === f) want.add(slug); }
 
   const { data: rows } = await supabase.rpc("role_match_candidates", { p_clusters: clustersFor(card, also), p_worlds: Array.from(want), p_limit: 900 });
   const links = (linkRows ?? []) as { candidate_id: string; match_source: string | null; match_score_breakdown: { ver?: number } | null; matched_at: string | null }[];
@@ -92,7 +95,7 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
   for (const f of (flagRows ?? []) as { candidate_id: string; flag: string }[]) (flagsOf.get(f.candidate_id) ?? flagsOf.set(f.candidate_id, []).get(f.candidate_id)!).push(f.flag);
   // What people told us on earlier calls: lifts those who want this kind of role, flags those who said they would not accept it.
   const roleText = [mandateRow.role_title, ...card.cities, clusters.find((c) => c.slug === mandateRow.role_cluster)?.name, ...card.exact_worlds.map((w) => nameOf.get(w) ?? w)].filter(Boolean).join(" ");
-  const ranked = applyCallMemory(applyRoleInterest(rankCandidates(card, pool, edges, (s) => nameOf.get(s) ?? s, { also }), roleInterest), callMemory, roleText)
+  const ranked = applyCallMemory(applyRoleInterest(rankCandidates(card, pool, edges, (s) => nameOf.get(s) ?? s, { also, families }), roleInterest), callMemory, roleText)
     .map((r) => {
       const all = flagsOf.get(r.row.candidate_id);
       if (!all?.length) return r;
@@ -111,7 +114,7 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
   // must never hide the local people behind better-scoring candidates from elsewhere.
   const top = ranked.slice(0, 120);
   const seen = new Set(top.map((r) => r.row.candidate_id));
-  const local = card.cities.length > 0 ? ranked.filter((r) => !seen.has(r.row.candidate_id) && r.metro && card.cities.includes(r.metro)).slice(0, 150) : [];
+  const local = card.cities.length > 0 && !card.remote ? ranked.filter((r) => !seen.has(r.row.candidate_id) && r.metro && card.cities.includes(r.metro)).slice(0, 150) : [];
   const shownRanked = [...top, ...local];
   const memoryShown = Object.fromEntries(shownRanked.flatMap((r) => { const m = callMemory.get(r.row.candidate_id); return m ? [[r.row.candidate_id, { at: m.at, summary: m.summary, wants: m.wants, dealbreakers: m.dealbreakers }]] : []; }));
 
@@ -124,6 +127,19 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
     supabase.from("whatsapp_messages").select("candidate_id").in("candidate_id", ids).eq("direction", "inbound").eq("raw_payload->>type", "audio"),
     supabase.from("call_log").select("candidate_id, outcome, created_at").in("candidate_id", ids).order("created_at", { ascending: false }),
   ])));
+  // Where this person has been before: other roles, and how those ended. A pass for "Pune only" tells you nothing about a
+  // remote role, so the reason is shown rather than hidden.
+  const history: Record<string, string[]> = {};
+  const histParts = await Promise.all(chunk(shownIds, 60).map((ids) => supabase.from("candidate_mandate_links").select("candidate_id, stage, rejection_reason, client_pass_reason, mandates(role_title, client_name)").in("candidate_id", ids).neq("mandate_id", mandateId)));
+  for (const part of histParts) {
+    for (const h of (part.data ?? []) as unknown as { candidate_id: string; stage: string; rejection_reason: string | null; client_pass_reason: string | null; mandates: { role_title: string | null; client_name: string | null } | null }[]) {
+      const where = [h.mandates?.client_name, h.mandates?.role_title].filter(Boolean).join(" ");
+      if (!where) continue;
+      const what = h.client_pass_reason ? `client passed (${h.client_pass_reason.replace(/_/g, " ")})` : h.stage === "rejected" ? `rejected${h.rejection_reason ? ` (${h.rejection_reason})` : ""}` : h.stage === "placed" ? "placed" : h.stage.replace(/_/g, " ");
+      const list = (history[h.candidate_id] ??= []);
+      if (list.length < 2) list.push(`${where}: ${what}`);
+    }
+  }
   const extra: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }> = {};
   const ex = (id: string) => (extra[id] ??= { stability: null, voice: false, call: null });
   for (const [st, vo, wa, ca] of parts) {
@@ -134,7 +150,7 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
 
   return (
     <div className="space-y-4">
-      <RankedGroups mandateId={mandateId} roleTitle={mandateRow.role_title} roleCluster={mandateRow.role_cluster} cities={card.cities} ranked={shownRanked} memory={memoryShown} extra={extra} reached={Object.fromEntries(((outreachRows ?? []) as { candidate_id: string; status: string; sent_at: string }[]).map((o) => [o.candidate_id, { status: o.status, at: o.sent_at }]))} />
+      <RankedGroups mandateId={mandateId} roleTitle={mandateRow.role_title} roleCluster={mandateRow.role_cluster} cities={card.cities} ranked={shownRanked} memory={memoryShown} extra={extra} history={history} reached={Object.fromEntries(((outreachRows ?? []) as { candidate_id: string; status: string; sent_at: string }[]).map((o) => [o.candidate_id, { status: o.status, at: o.sent_at }]))} />
       <details className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         <summary className="cursor-pointer text-[14px] font-semibold text-slate-700 dark:text-slate-200">Change what we look for <span className="font-normal text-slate-400">(role type, cities, pay, other roles that also count)</span></summary>
         <div className="mt-3 space-y-4">

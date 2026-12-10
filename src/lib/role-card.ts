@@ -18,6 +18,8 @@ export type RoleCard = {
   adjacent_worlds: { slug: string; why: string }[];
   customer_types: string[];
   cities: string[];
+  /** A remote role: every location is fine, so city is never checked. */
+  remote?: boolean;
   exp_min: number | null;
   exp_max: number | null;
   budget_max: number | null;
@@ -45,7 +47,8 @@ export function cleanCard(raw: unknown, clusters: Set<string>, worlds: Set<strin
     .filter((a) => typeof a.slug === "string" && worlds.has(a.slug) && !exact.includes(a.slug))
     .map((a) => ({ slug: a.slug as string, why: typeof a.why === "string" ? a.why.slice(0, 140) : "" }))
     .slice(0, 8);
-  const cities = (Array.isArray(o.cities) ? o.cities : []).filter((c): c is string => typeof c === "string" && (METROS as readonly string[]).includes(c)).slice(0, 6);
+  const remote = o.remote === true;
+  const cities = remote ? [] : (Array.isArray(o.cities) ? o.cities : []).filter((c): c is string => typeof c === "string" && (METROS as readonly string[]).includes(c)).slice(0, 6);
   return {
     cluster,
     level,
@@ -54,6 +57,7 @@ export function cleanCard(raw: unknown, clusters: Set<string>, worlds: Set<strin
     adjacent_worlds: adjacent,
     customer_types: (Array.isArray(o.customer_types) ? o.customer_types : []).filter((c): c is string => typeof c === "string").slice(0, 5),
     cities,
+    ...(remote ? { remote: true } : {}),
     exp_min: numOrNull(o.exp_min),
     exp_max: numOrNull(o.exp_max),
     budget_max: numOrNull(o.budget_max),
@@ -78,7 +82,7 @@ export async function generateRoleCard(admin: SupabaseClient, mandateId: string)
   const [{ data: m }, { data: clusterRows }, { data: worldRows }, { data: edgeRows }] = await Promise.all([
     admin
       .from("mandates")
-      .select("role_title, client_name, public_client_label, category, sub_domain, sub_domains, city, cities, experience_min, experience_max, budget_min, budget_max, job_description, jd_overview, jd_responsibilities, jd_candidate_profile, must_haves, good_to_haves, deal_size_band, sales_cycle, selling_style, customer_profile, industries_sold_to, seniority_band, role_cluster")
+      .select("role_title, client_name, public_client_label, category, sub_domain, sub_domains, city, cities, work_mode, experience_min, experience_max, budget_min, budget_max, job_description, jd_overview, jd_responsibilities, jd_candidate_profile, must_haves, good_to_haves, deal_size_band, sales_cycle, selling_style, customer_profile, industries_sold_to, seniority_band, role_cluster")
       .eq("id", mandateId)
       .maybeSingle(),
     admin.from("role_clusters").select("slug, name, track, hint"),
@@ -132,20 +136,23 @@ Return:
 - exact_worlds: 1 to 3 worlds the person should ideally already sell into.
 - adjacent_worlds: up to 6 further worlds that are a reasonable background, each with a short "why" (how it transfers). Do not repeat exact worlds.
 - customer_types: from ["dealers","channel-partners","smb","mid-market","enterprise","consumers","government","startups"].
-- cities: from ${JSON.stringify(METROS)} (use "Delhi NCR" for Delhi, Gurugram, Noida). Empty if the brief gives none.
+- remote: true when the role is remote or work from home (the brief's city or work mode says Remote). A remote role accepts people from anywhere, so then return no cities. Never treat Remote as "Abroad".
+- cities: from ${JSON.stringify(METROS)} (use "Delhi NCR" for Delhi, Gurugram, Noida). Empty if the brief gives none or the role is remote.
 - exp_min, exp_max (years), budget_max (LPA): from the brief, else null.
 - motion: "hunter", "farmer", "both" or null.
 - must: up to 5 short must-have signals taken from the brief.
 
 Return ONLY JSON, no markdown:
-{"cluster":"","level":"any","sells_summary":"","exact_worlds":[],"adjacent_worlds":[{"slug":"","why":""}],"customer_types":[],"cities":[],"exp_min":null,"exp_max":null,"budget_max":null,"motion":null,"must":[]}`;
+{"cluster":"","level":"any","sells_summary":"","exact_worlds":[],"adjacent_worlds":[{"slug":"","why":""}],"customer_types":[],"remote":false,"cities":[],"exp_min":null,"exp_max":null,"budget_max":null,"motion":null,"must":[]}`;
 
   try {
     const result = await generateTextWithFallback(prompt);
     await logAiUsage({ purpose: "role_card", refType: "mandate", refId: mandateId, result, prompt });
     const parsed = parseObject(result.text);
     // Role type and level come from the mandate, whatever the AI wrote.
-    const fixed = parsed && typeof parsed === "object" ? { ...(parsed as Record<string, unknown>), cluster: m.role_cluster, level: m.seniority_band } : parsed;
+    // Remote is read from what the mandate says, not left to the AI: it overrides any city the AI wrote.
+    const isRemote = /\b(remote|work from home|wfh)\b/i.test([m.city, m.work_mode, ...(Array.isArray(m.cities) ? m.cities : [])].filter(Boolean).join(" "));
+    const fixed = parsed && typeof parsed === "object" ? { ...(parsed as Record<string, unknown>), cluster: m.role_cluster, level: m.seniority_band, ...(isRemote ? { remote: true } : {}) } : parsed;
     const card = cleanCard(fixed, new Set(clusters.map((c) => c.slug)), new Set(worlds.map((w) => w.slug)));
     if (!card) return { ok: false, error: "The AI answer could not be read. Please try again." };
     await admin.from("mandate_role_cards").upsert({ mandate_id: mandateId, card, confirmed: false, generated_at: new Date().toISOString(), updated_at: new Date().toISOString() }, { onConflict: "mandate_id" });
