@@ -1102,7 +1102,7 @@ export default async function CandidatesPage({
   const callRes = { count: tiers.call_n };
 
   return (
-    <div className="mx-auto min-h-screen max-w-[1180px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+    <div className="mx-auto min-h-screen max-w-[1400px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
       <div className="px-4 pt-3 pb-1"><CandidatesSubNav /></div>
       <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
         <QueueTabs supabase={supabase} userId={currentUser?.id} active={queue} total={totalCount} />
