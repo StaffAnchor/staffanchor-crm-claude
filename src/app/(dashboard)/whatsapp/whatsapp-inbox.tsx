@@ -275,7 +275,7 @@ export default function WhatsAppInbox({
                 setView(st);
                 setSelected(null);
               }}
-              className={`rounded-xl border px-4 py-3 text-left transition ${tone.tile} ${on ? "ring-2 ring-slate-900/70 dark:ring-slate-100/70" : "hover:shadow-sm"}`}
+              className={`rounded-2xl px-4 py-3 text-left transition-colors ${on ? "bg-teal-50 ring-1 ring-teal-300 dark:bg-teal-950/30" : "bg-slate-100/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800"}`}
             >
               <span className="flex items-center gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-300">
                 <span className={`h-2 w-2 rounded-full ${tone.dot}`} /> {meta.label}
@@ -310,7 +310,7 @@ export default function WhatsAppInbox({
         </div>
       ) : (
         <div className="grid min-h-[560px] gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+          <div className="max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
             {shown.length === 0 && (
               <div className="px-4 py-10 text-center">
                 <Check className="mx-auto h-6 w-6 text-emerald-500" />
@@ -361,7 +361,7 @@ export default function WhatsAppInbox({
           </div>
 
           {active && status ? (
-            <div className="flex max-h-[70vh] flex-col rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex max-h-[70vh] flex-col rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                 <div className="min-w-0">
                   <div className="truncate text-[14.5px] font-semibold text-slate-900 dark:text-slate-100">{nameOf(active)}</div>

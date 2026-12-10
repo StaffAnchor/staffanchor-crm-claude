@@ -86,11 +86,11 @@ export default async function WhatsAppPage() {
   const urgentKeys = admin ? (await loadWaiting(admin).catch(() => [])).map((w) => w.key) : undefined;
 
   return (
-    <div className="mx-auto max-w-[1500px] px-5 py-8">
+    <div className="mx-auto min-h-screen max-w-[1500px] bg-white px-4 py-5 dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
       <CandidatesSubNav />
-      <div className="mb-5">
-        <h1 className="ros-page-title">Replies on WhatsApp</h1>
-        <p className="mt-0.5 text-[14px] text-slate-500 dark:text-slate-400">
+      <div className="mb-4">
+        <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100">Replies on WhatsApp</h1>
+        <p className="mt-0.5 text-[15px] text-slate-500 dark:text-slate-400">
           Every WhatsApp conversation, sorted by what needs you. You can reply freely for 24 hours after someone writes.
         </p>
       </div>
