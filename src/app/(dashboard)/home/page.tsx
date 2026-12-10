@@ -13,30 +13,27 @@ import AnchorBox from "@/components/anchor/anchor-box";
 export const dynamic = "force-dynamic";
 
 type Tone = "urgent" | "attention" | "calm";
-const TONE: Record<Tone, string> = {
-  urgent: "border-rose-200 bg-rose-50/40 dark:border-rose-900 dark:bg-rose-950/20",
-  attention: "border-amber-200 bg-amber-50/40 dark:border-amber-900 dark:bg-amber-950/20",
-  calm: "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900",
-};
 const ICON_TONE: Record<Tone, string> = {
-  urgent: "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300",
-  attention: "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
+  urgent: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
+  attention: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
   calm: "bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300",
 };
+const VALUE_TONE: Record<Tone, string> = {
+  urgent: "text-rose-700 dark:text-rose-300",
+  attention: "text-amber-700 dark:text-amber-300",
+  calm: "text-slate-900 dark:text-slate-100",
+};
 
-// One independent box per area: the number that matters, one line of why, and a page of its own that opens in a new tab.
+// One row per area: what it is, one line of why, the number that matters. Opens its own page in a new tab.
 function Box({ href, icon: Icon, title, value, sub, tone = "calm" }: { href: string; icon: LucideIcon; title: string; value: string; sub: string; tone?: Tone }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`group flex flex-col justify-between rounded-ros-xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ros-focusable ${TONE[tone]}`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${ICON_TONE[tone]}`}><Icon className="h-[18px] w-[18px]" aria-hidden /></span>
-        <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-teal-600" aria-hidden />
+    <a href={href} target="_blank" rel="noopener noreferrer" className="ros-focusable group flex items-center gap-4 border-b border-slate-200/80 px-4 py-4 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40">
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${ICON_TONE[tone]}`}><Icon className="h-5 w-5" aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[17px] font-bold leading-snug text-slate-900 dark:text-slate-100">{title}</p>
+        <p className="mt-0.5 line-clamp-2 text-[15px] text-slate-500 dark:text-slate-400">{sub}</p>
       </div>
-      <div className="mt-4">
-        <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400">{title}</p>
-        <p className="mt-0.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums text-slate-900 dark:text-slate-100">{value}</p>
-        <p className="mt-1 line-clamp-2 text-[13px] text-slate-500 dark:text-slate-400">{sub}</p>
-      </div>
+      <p className={`shrink-0 text-[26px] font-bold leading-none tracking-tight tabular-nums ${VALUE_TONE[tone]}`}>{value}</p>
     </a>
   );
 }
@@ -77,10 +74,10 @@ export default async function HomePage() {
   const firstName = desk.firstName || "there";
 
   return (
-    <div className="mx-auto max-w-[1200px] px-5 py-8">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto min-h-screen max-w-[680px] bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 px-4 py-5 dark:border-slate-800">
         <div>
-          <h1 className="ros-page-title">{desk.greeting}, {firstName}</h1>
+          <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100">{desk.greeting}, {firstName}</h1>
           <p className="mt-1 text-[15px] text-slate-500 dark:text-slate-400">
             {need === 0 ? "Nothing is waiting on you. A good moment to find new candidates." : `${need} ${need === 1 ? "thing needs" : "things need"} you: ${waiting.length} waiting for a reply, ${replies.unseen} new client ${replies.unseen === 1 ? "reply" : "replies"}, ${decisions} ${decisions === 1 ? "role needs" : "roles need"} a decision.`}
           </p>
@@ -88,7 +85,7 @@ export default async function HomePage() {
       </header>
 
       {uninvoiced.length > 0 && (
-        <a href="/placements?view=invoices" className="mb-6 block rounded-ros-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[14px] text-amber-900 hover:border-amber-500 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+        <a href="/placements?view=invoices" className="block border-b border-slate-200/80 bg-amber-50/60 px-4 py-3 text-[15px] text-amber-900 hover:bg-amber-50 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-100">
           <b>
             {uninvoiced.length} website payment{uninvoiced.length === 1 ? "" : "s"} need{uninvoiced.length === 1 ? "s" : ""} a tax invoice.
           </b>{" "}
@@ -96,12 +93,12 @@ export default async function HomePage() {
         </a>
       )}
 
-      <section className="mb-6 rounded-ros-xl border border-teal-100 bg-gradient-to-b from-teal-50/60 to-white p-4 sm:p-5 dark:border-teal-950 dark:from-teal-950/20 dark:to-slate-900">
-        <p className="mb-2.5 text-[13px] font-medium uppercase tracking-wide text-teal-700 dark:text-teal-300">Anchor, your assistant</p>
+      <section className="border-b border-slate-200/80 px-4 py-4 dark:border-slate-800">
+        <p className="mb-2.5 text-[15px] font-bold text-slate-900 dark:text-slate-100">Ask Anchor</p>
         <AnchorBox firstName={firstName} isAdmin={isAdmin} variant="hero" />
       </section>
 
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div>
         <Box
           href="/home/replies"
           icon={Reply}
@@ -162,20 +159,20 @@ export default async function HomePage() {
       </div>
 
       {desk.decisions.length > 0 && (
-        <section className="mb-4 rounded-ros-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <header className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-4">
-            <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-100">Do these next</h2>
+        <section>
+          <header className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-5">
+            <h2 className="text-[19px] font-bold text-slate-900 dark:text-slate-100">Do these next</h2>
             <a href="/home/decisions" target="_blank" rel="noopener noreferrer" className="text-[13px] font-medium text-teal-700 dark:text-teal-300">See all ↗</a>
           </header>
           <ul>
             {desk.decisions.slice(0, 3).map((d) => (
-              <li key={d.id} className="flex flex-col gap-2 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:gap-3 dark:border-slate-800">
+              <li key={d.id} className="flex flex-col gap-2 border-t border-slate-200/80 px-4 py-4 sm:flex-row sm:items-center sm:gap-3 dark:border-slate-800">
                 <span className={`hidden h-2 w-2 shrink-0 rounded-full sm:block ${d.tone === "urgent" ? "bg-rose-500" : d.tone === "attention" ? "bg-amber-500" : "bg-slate-400"}`} aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-medium text-slate-900 dark:text-slate-100">{d.title}</p>
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400">{d.detail}</p>
+                  <p className="text-[16px] font-bold text-slate-900 dark:text-slate-100">{d.title}</p>
+                  <p className="text-[14px] text-slate-500 dark:text-slate-400">{d.detail}</p>
                 </div>
-                <Link href={d.href} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-slate-200 px-3 py-1.5 text-[14px] font-medium text-slate-800 hover:bg-slate-50 sm:self-auto dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800">
+                <Link href={d.href} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-slate-300 px-4 py-1.5 text-[14px] font-bold text-slate-800 hover:bg-white sm:self-auto dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">
                   {d.actionLabel}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                 </Link>
@@ -184,7 +181,7 @@ export default async function HomePage() {
           </ul>
         </section>
       )}
-      <p className="mt-4 text-[13px] text-slate-400">The old all-in-one list is still at <a href="/home/everything" target="_blank" rel="noopener noreferrer" className="font-medium text-teal-700 dark:text-teal-300">Everything</a>.</p>
+      <p className="px-4 py-5 text-[14px] text-slate-400">The old all-in-one list is still at <a href="/home/everything" target="_blank" rel="noopener noreferrer" className="font-medium text-teal-700 dark:text-teal-300">Everything</a>.</p>
     </div>
   );
 }
