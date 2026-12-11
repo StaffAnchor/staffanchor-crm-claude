@@ -329,7 +329,7 @@ export default function WhatsAppInbox({
                     setSelected(c.key);
                     setError(null);
                   }}
-                  className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 dark:border-slate-800 ${isActive ? "bg-slate-50 dark:bg-slate-800/60" : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}`}
+                  className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 dark:border-slate-800 ${isActive ? "bg-teal-50/70 dark:bg-teal-950/30" : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}`}
                 >
                   <span className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[13px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     {initials}
@@ -550,22 +550,37 @@ export default function WhatsAppInbox({
                         </button>
                       ))}
                     </div>
+                    {draft.trim() && active.candidateId && drafts[active.candidateId] === draft && <p className="mb-1.5 text-[13px] font-medium text-teal-700 dark:text-teal-300">Suggested reply. Edit it if you like, then send.</p>}
                     <div className="flex items-end gap-2">
                       <textarea
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         rows={2}
                         placeholder="Write a reply"
-                        className="flex-1 resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-[14px] dark:border-slate-700 dark:bg-slate-900"
+                        className={`flex-1 resize-none rounded-xl border px-3 py-2 text-[14px] dark:bg-slate-900 ${draft.trim() && active.candidateId && drafts[active.candidateId] === draft ? "border-teal-200 bg-teal-50/50 dark:border-teal-900" : "border-slate-200 bg-white dark:border-slate-700"}`}
                       />
                       <button
                         onClick={send}
                         disabled={sending || !draft.trim()}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-[14px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-teal-600 px-5 text-[15px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                       >
-                        <Send className="h-3.5 w-3.5" /> {sending ? "Sending…" : "Send"}
+                        <Send className="h-4 w-4" /> {sending ? "Sending…" : "Send reply"}
                       </button>
                     </div>
+                    {(() => {
+                      const at = shown.findIndex((x) => x.key === active.key);
+                      const next = at >= 0 ? shown[at + 1] : undefined;
+                      return (
+                        <div className="mt-2 flex items-center justify-between text-[13px] text-slate-500">
+                          <span>{at >= 0 ? `${at + 1} of ${shown.length} in this view` : ""}</span>
+                          {next && (
+                            <button type="button" onClick={() => { setSelected(next.key); setError(null); }} className="font-medium text-teal-700 hover:underline dark:text-teal-300">
+                              Skip to next
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </>
                 ) : (
                   <div>

@@ -118,7 +118,7 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
           const initial = (m.client_name || "?").trim().charAt(0).toUpperCase();
           const isSel = selected.has(m.id);
           return (
-            <li key={m.id} className={`group relative flex gap-3 border-b border-slate-200/80 px-4 py-4 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40 ${isSel ? "bg-teal-50/60 dark:bg-teal-950/20" : ""}`}>
+            <li key={m.id} className={`group relative flex gap-3 border-b border-slate-200/80 px-4 py-3 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40 ${isSel ? "bg-teal-50/60 dark:bg-teal-950/20" : ""}`}>
               <div className="relative z-10 flex w-10 shrink-0 flex-col items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{initial}</span>
                 <input type="checkbox" checked={isSel} onChange={() => toggle(m.id)} aria-label={`Select ${m.role_title}`} className={`h-4 w-4 rounded accent-teal-600 ${isSel ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />

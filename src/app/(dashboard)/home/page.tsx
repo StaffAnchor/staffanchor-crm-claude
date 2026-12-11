@@ -18,6 +18,11 @@ const ICON_TONE: Record<Tone, string> = {
   attention: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
   calm: "bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300",
 };
+const CARD_TONE: Record<Tone, string> = {
+  urgent: "bg-rose-50 dark:bg-rose-950/30",
+  attention: "bg-amber-50 dark:bg-amber-950/30",
+  calm: "bg-teal-50/70 dark:bg-teal-950/20",
+};
 const VALUE_TONE: Record<Tone, string> = {
   urgent: "text-rose-700 dark:text-rose-300",
   attention: "text-amber-700 dark:text-amber-300",
@@ -27,13 +32,15 @@ const VALUE_TONE: Record<Tone, string> = {
 // One row per area: what it is, one line of why, the number that matters. Opens its own page in a new tab.
 function Box({ href, icon: Icon, title, value, sub, tone = "calm" }: { href: string; icon: LucideIcon; title: string; value: string; sub: string; tone?: Tone }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="ros-focusable group flex items-center gap-4 border-b border-slate-200/80 px-4 py-4 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${ICON_TONE[tone]}`}><Icon className="h-5 w-5" aria-hidden /></span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[17px] font-bold leading-snug text-slate-900 dark:text-slate-100">{title}</p>
-        <p className="mt-0.5 line-clamp-2 text-[15px] text-slate-500 dark:text-slate-400">{sub}</p>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`ros-focusable group flex min-h-[132px] flex-col justify-between rounded-2xl p-4 transition-transform hover:-translate-y-0.5 ${CARD_TONE[tone]}`}>
+      <div className="flex items-start justify-between gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/80 dark:bg-slate-900/60 ${VALUE_TONE[tone]}`}><Icon className="h-5 w-5" aria-hidden /></span>
+        <p className={`text-[40px] font-bold leading-none tracking-tight tabular-nums ${VALUE_TONE[tone]}`}>{value}</p>
       </div>
-      <p className={`shrink-0 text-[26px] font-bold leading-none tracking-tight tabular-nums ${VALUE_TONE[tone]}`}>{value}</p>
+      <div className="mt-3 min-w-0">
+        <p className="text-[16px] font-bold leading-snug text-slate-900 dark:text-slate-100">{title}</p>
+        <p className="mt-0.5 line-clamp-2 text-[14px] text-slate-600 dark:text-slate-400">{sub}</p>
+      </div>
     </a>
   );
 }
@@ -100,7 +107,7 @@ export default async function HomePage() {
         <AnchorBox firstName={firstName} isAdmin={isAdmin} variant="hero" />
       </section>
 
-      <div>
+      <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
         <Box
           href="/home/replies"
           icon={Reply}

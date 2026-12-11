@@ -153,7 +153,7 @@ export default function CandidateList({
                 setCursor(i);
                 setOpen({ id: c.id, focus: "overview" });
               }}
-              className={`group relative flex cursor-pointer gap-3 px-4 py-4 ${isSel ? "bg-teal-50/70 dark:bg-teal-950/30" : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50"} ${cursor === i ? "ring-2 ring-inset ring-teal-500/50" : ""}`}
+              className={`group relative flex cursor-pointer gap-3 px-4 py-3 ${isSel ? "bg-teal-50/70 dark:bg-teal-950/30" : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50"} ${cursor === i ? "ring-2 ring-inset ring-teal-500/50" : ""}`}
             >
               <div className="flex w-10 shrink-0 flex-col items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{initial}</span>
