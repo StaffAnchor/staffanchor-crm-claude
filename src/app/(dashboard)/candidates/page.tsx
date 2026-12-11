@@ -457,8 +457,11 @@ export default async function CandidatesPage({
   } else if (queue === "fits") {
     const { data: fitOrder } = await supabase.from("candidate_role_fit").select("candidate_id").gt("suggested_count", 0).order("strong_count", { ascending: false }).order("suggested_count", { ascending: false }).limit(1000);
     topIds = ((fitOrder ?? []) as { candidate_id: string }[]).map((r) => r.candidate_id);
+  } else if (queue === "untouched") {
+    const { data: untouched } = await supabase.rpc("untouched_candidate_ids", { p_limit: 3000 });
+    topIds = (untouched ?? []) as string[];
   }
-  if (queue === "call" || queue === "fits") topPageIds = (topIds ?? []).slice(rangeFrom, rangeTo + 1);
+  if (queue === "call" || queue === "fits" || queue === "untouched") topPageIds = (topIds ?? []).slice(rangeFrom, rangeTo + 1);
 
   // Applies every filter to a given query builder. Shared by the data query
   // (below) and the count query so page-of-rows and total-matching-count

@@ -1,5 +1,7 @@
 "use client";
 
+import type { ClaimInfo } from "@/lib/claims";
+import { ClaimBar, ClaimChip } from "./claim-bar";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -101,6 +103,7 @@ export default function MandateCandidatesCards({
   resumeSignedUrlByCandidate = {},
   voiceByCandidate = {},
   waVoiceByCandidate = {},
+  claimsByCandidate = {},
 }: {
   rows: MandateCandidateRow[];
   sort?: PipelineSort;
@@ -109,6 +112,7 @@ export default function MandateCandidatesCards({
   resumeSignedUrlByCandidate?: Record<string, string>;
   voiceByCandidate?: Record<string, { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }>;
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
+  claimsByCandidate?: Record<string, ClaimInfo>;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -342,6 +346,7 @@ export default function MandateCandidatesCards({
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
             <span className="block truncate text-[12px] text-slate-400" title={sourceLine(l, src)}>{sourceLine(l, src)}</span>
+            <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} />
           </button>
         </div>
       </li>
@@ -455,6 +460,7 @@ export default function MandateCandidatesCards({
               {next.actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{next.actions}</div>}
             </div>
           )}
+          <ClaimBar candidateId={c.id} mandateId={mandateId} name={c.full_name} info={claimsByCandidate[c.id]} />
           <KeyFacts l={l} voice={voice} wa={waVoiceByCandidate[c.id]} />
           {curTab === "overview" && (
             <div className="space-y-4">

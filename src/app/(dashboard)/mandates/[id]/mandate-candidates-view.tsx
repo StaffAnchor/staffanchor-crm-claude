@@ -8,6 +8,7 @@ import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-
 import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import { STAGES } from "@/lib/mandate-stage";
+import type { ClaimInfo } from "@/lib/claims";
 import { isRecruiterDrivenSource, sourceChannelLabel } from "@/lib/candidate-source-label";
 
 // Thin toggle wrapper -- Cards is the default (profile card per candidate); Board and Table are one click away (Board matches the reference
@@ -24,6 +25,7 @@ export default function MandateCandidatesView({
   resumeSignedUrlByCandidate = {},
   voiceByCandidate = {},
   waVoiceByCandidate = {},
+  claimsByCandidate = {},
 }: {
   // Opened from Today with ?stage=shortlisted and similar, so the list lands
   // on the right pile instead of all 149 rows.
@@ -47,6 +49,7 @@ export default function MandateCandidatesView({
   // Per-candidate open "Flag for call" request (if any), so the flag button
   // can render a persistent "Flagged to X" state instead of always
   // reverting to the static "Flag for call" label.
+  claimsByCandidate?: Record<string, ClaimInfo>;
   flaggedCallByCandidate?: Record<string, { flagId: string; recruiterId: string; recruiterName: string; round: string | null }>;
 }) {
   // "all" plus every pipeline stage -- lets a recruiter narrow either view
@@ -120,10 +123,35 @@ export default function MandateCandidatesView({
     });
   }, [sourceFilteredRows, teamMembers]);
 
-  const filteredRows = useMemo(
+  const addedByRows = useMemo(
     () => (recruiterFilter === "all" ? sourceFilteredRows : sourceFilteredRows.filter((r) => r.candidate.created_by_user === recruiterFilter)),
     [sourceFilteredRows, recruiterFilter]
   );
+
+  // Who has been in touch: nobody yet, not me yet, mine to follow up, or someone else is on it.
+  const [touchFilter, setTouchFilter] = useState<string>("all");
+  const touchCounts = useMemo(() => {
+    const n = { nobody: 0, notme: 0, mine: 0, others: 0 };
+    for (const r of addedByRows) {
+      const c = claimsByCandidate[r.candidate.id];
+      if (!c?.touchedByAnyone && !c?.claims.length) n.nobody++;
+      if (!c?.touchedByMe) n.notme++;
+      if (c?.claims.some((x) => x.mine)) n.mine++;
+      if (c?.claims.some((x) => !x.mine)) n.others++;
+    }
+    return n;
+  }, [addedByRows, claimsByCandidate]);
+  const filteredRows = useMemo(() => {
+    if (touchFilter === "all") return addedByRows;
+    return addedByRows.filter((r) => {
+      const c = claimsByCandidate[r.candidate.id];
+      if (touchFilter === "nobody") return !c?.touchedByAnyone && !c?.claims.length;
+      if (touchFilter === "notme") return !c?.touchedByMe;
+      if (touchFilter === "mine") return !!c?.claims.some((x) => x.mine);
+      if (touchFilter === "others") return !!c?.claims.some((x) => !x.mine);
+      return true;
+    });
+  }, [addedByRows, touchFilter, claimsByCandidate]);
 
   // The order of the list. Remembered in this browser, so someone who works newest first does not pick it every time.
   const [sort, setSort] = useState<PipelineSort>("fit");
@@ -170,6 +198,21 @@ export default function MandateCandidatesView({
               { value: "old", label: "Oldest first" },
             ]}
           />
+          {Object.keys(claimsByCandidate).length > 0 && (
+            <QuietSelect
+              label="Who has been in touch"
+              value={touchFilter}
+              onChange={setTouchFilter}
+              title="Nobody means no recruiter has messaged, emailed or logged a call with this person, and no one has said they will"
+              options={[
+                { value: "all", label: "Contact: any" },
+                { value: "nobody", label: `Nobody has contacted (${touchCounts.nobody})` },
+                { value: "notme", label: `Not contacted by me (${touchCounts.notme})` },
+                { value: "mine", label: `I am reaching out (${touchCounts.mine})` },
+                { value: "others", label: `Someone else is reaching out (${touchCounts.others})` },
+              ]}
+            />
+          )}
           {sourceOptions.length > 0 && (
             <QuietSelect
               label="Source"
@@ -200,7 +243,7 @@ export default function MandateCandidatesView({
       </div>
 
       <MandateCandidatesCards
-        key={`${stageFilter}-${sourceFilter}-${recruiterFilter}`}
+        key={`${stageFilter}-${sourceFilter}-${recruiterFilter}-${touchFilter}`}
         rows={filteredRows}
         sort={sort}
         mandateContext={mandateContext}
@@ -208,6 +251,7 @@ export default function MandateCandidatesView({
         resumeSignedUrlByCandidate={resumeSignedUrlByCandidate}
         voiceByCandidate={voiceByCandidate}
         waVoiceByCandidate={waVoiceByCandidate}
+        claimsByCandidate={claimsByCandidate}
       />
     </div>
   );

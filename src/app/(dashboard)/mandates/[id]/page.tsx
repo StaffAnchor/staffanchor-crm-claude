@@ -48,6 +48,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Tabs } from "@/components/ui/tabs";
 import { FillProbabilityTile } from "./fill-probability-tile";
+import { loadClaimInfo } from "@/lib/claims";
 import { computeFillProbability } from "@/lib/fill-probability";
 
 function daysOpen(createdAt: string) {
@@ -305,6 +306,16 @@ export default async function MandateDetailPage({
   // jobs site) and no recruiter put them there. A recorded recruiter is shown by name. Older rows whose
   // origin was never recorded say so, rather than being guessed.
   const staffName = new Map((allStaffProfiles ?? []).map((p) => [p.id as string, { name: (p.full_name as string | null) || (p.email as string), role: p.role as string }]));
+  // Who is already reaching out to whom, and who has been contacted at all, for everyone on this role.
+  const {
+    data: { user: claimUser },
+  } = await supabase.auth.getUser();
+  const claimsByCandidate = await loadClaimInfo(
+    supabase,
+    (links ?? []).map((l) => (l.candidates as unknown as { id?: string } | null)?.id).filter((v): v is string => !!v),
+    claimUser?.id,
+    (uid) => staffName.get(uid)?.name ?? "A teammate"
+  ).catch(() => ({}));
   const SELF_SERVED = new Set(["quick_apply", "self_registration", "candidate_self_signup"]);
   function originOf(l: { added_by: string | null; match_source: string | null; call_paid_at: string | null; candidates: unknown }): { origin: "applied" | "team" | "ai" | "vendor" | "earlier"; label: string } {
     const cand = l.candidates as { id: string; created_by: string | null } | null;
@@ -610,6 +621,7 @@ export default async function MandateDetailPage({
           voiceByCandidate={voiceByCandidate}
           waVoiceByCandidate={waVoiceByCandidate}
           flaggedCallByCandidate={flaggedCallByCandidate}
+          claimsByCandidate={claimsByCandidate}
           mandateContext={{
             mandateId: id,
             role_title: mandate.role_title,
