@@ -205,7 +205,7 @@ export default function MandateCandidatesView({
               onChange={setTouchFilter}
               title="Nobody means no recruiter has messaged, emailed or logged a call with this person, and no one has said they will"
               options={[
-                { value: "all", label: "Anyone" },
+                { value: "all", label: "Contact: anyone" },
                 { value: "nobody", label: `Nobody has contacted (${touchCounts.nobody})` },
                 { value: "byme", label: `Contacted by me (${touchCounts.byme})` },
                 { value: "byothers", label: `Contacted by someone else (${touchCounts.byothers})` },
