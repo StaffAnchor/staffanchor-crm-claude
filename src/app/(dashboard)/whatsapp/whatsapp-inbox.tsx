@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Archive, ArchiveRestore, Bot, Check, CheckCheck, Clock, MessageCircle, MoreHorizontal, Paperclip, Send, UserPlus } from "lucide-react";
@@ -257,6 +257,46 @@ export default function WhatsAppInbox({
 
 
   const windowLeft = active?.lastInboundAt ? WINDOW_MS - (now - new Date(active.lastInboundAt).getTime()) : 0;
+
+  // A suggested reply for whoever is waiting: drafted from the chat, never sent. One request per conversation and message, kept for the visit.
+  const [suggested, setSuggested] = useState<Record<string, { msgId: string; text: string }>>({});
+  const [suggesting, setSuggesting] = useState(false);
+  const activeKeyRef = useRef<string | null>(null);
+  const lastMsg = active ? active.messages[active.messages.length - 1] : undefined;
+  const lastMsgId = lastMsg?.id ?? null;
+  const suggestedText = active && suggested[active.key]?.msgId === lastMsgId ? suggested[active.key].text : undefined;
+  useEffect(() => {
+    if (!active) return;
+    activeKeyRef.current = active.key;
+    const key = active.key;
+    const cached = suggested[key];
+    setDraft(cached && cached.msgId === lastMsgId ? cached.text : "");
+    setSuggesting(false);
+    const eligible = status?.state === "needs_you" && windowLeft > 0 && !!lastMsg && lastMsg.direction === "inbound" && !!lastMsg.body_preview?.trim();
+    if (!eligible || (cached && cached.msgId === lastMsgId)) return;
+    let cancelled = false;
+    setSuggesting(true);
+    const msgs = active.messages.slice(-10).map((m) => ({ direction: m.direction, body: m.body_preview ?? "", at: m.created_at }));
+    fetch("/api/whatsapp/suggest-reply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: nameOf(active), candidateId: active.candidateId, messages: msgs }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (cancelled || !j?.draft) return;
+        setSuggested((prev) => ({ ...prev, [key]: { msgId: lastMsgId as string, text: j.draft as string } }));
+        if (activeKeyRef.current === key) setDraft((d) => d || (j.draft as string));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setSuggesting(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.key, lastMsgId]);
 
   return (
     <div>
@@ -550,14 +590,15 @@ export default function WhatsAppInbox({
                         </button>
                       ))}
                     </div>
-                    {draft.trim() && active.candidateId && drafts[active.candidateId] === draft && <p className="mb-1.5 text-[13px] font-medium text-teal-700 dark:text-teal-300">Suggested reply. Edit it if you like, then send.</p>}
+                    {suggesting && !draft.trim() && <p className="mb-1.5 text-[13px] text-slate-500">Writing a suggested reply…</p>}
+                    {draft.trim() && suggestedText === draft && <p className="mb-1.5 text-[13px] font-medium text-teal-700 dark:text-teal-300">Suggested reply. Read it, edit if you like, then send.</p>}
                     <div className="flex items-end gap-2">
                       <textarea
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         rows={2}
                         placeholder="Write a reply"
-                        className={`flex-1 resize-none rounded-xl border px-3 py-2 text-[14px] dark:bg-slate-900 ${draft.trim() && active.candidateId && drafts[active.candidateId] === draft ? "border-teal-200 bg-teal-50/50 dark:border-teal-900" : "border-slate-200 bg-white dark:border-slate-700"}`}
+                        className={`flex-1 resize-none rounded-xl border px-3 py-2 text-[14px] dark:bg-slate-900 ${draft.trim() && suggestedText === draft ? "border-teal-200 bg-teal-50/50 dark:border-teal-900" : "border-slate-200 bg-white dark:border-slate-700"}`}
                       />
                       <button
                         onClick={send}
