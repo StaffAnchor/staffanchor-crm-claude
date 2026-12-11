@@ -267,10 +267,13 @@ export default function WhatsAppInbox({
   const suggestedText = active && suggested[active.key]?.msgId === lastMsgId ? suggested[active.key].text : undefined;
   useEffect(() => {
     if (!active) return;
+    const keyChanged = activeKeyRef.current !== active.key;
     activeKeyRef.current = active.key;
     const key = active.key;
     const cached = suggested[key];
-    setDraft(cached && cached.msgId === lastMsgId ? cached.text : "");
+    // Only switching to another chat replaces the box. A new message in the open chat never wipes what is being typed.
+    if (keyChanged) setDraft(cached && cached.msgId === lastMsgId ? cached.text : "");
+    else if (cached && cached.msgId === lastMsgId) setDraft((d) => d || cached.text);
     setSuggesting(false);
     const eligible = status?.state === "needs_you" && windowLeft > 0 && !!lastMsg && lastMsg.direction === "inbound" && !!lastMsg.body_preview?.trim();
     if (!eligible || (cached && cached.msgId === lastMsgId)) return;
