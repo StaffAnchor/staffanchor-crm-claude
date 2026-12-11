@@ -131,11 +131,13 @@ export default function MandateCandidatesView({
   // Who has been in touch: nobody yet, not me yet, mine to follow up, or someone else is on it.
   const [touchFilter, setTouchFilter] = useState<string>("all");
   const touchCounts = useMemo(() => {
-    const n = { nobody: 0, notme: 0, mine: 0, others: 0 };
+    const n = { nobody: 0, notme: 0, byme: 0, byothers: 0, mine: 0, others: 0 };
     for (const r of addedByRows) {
       const c = claimsByCandidate[r.candidate.id];
       if (!c?.touchedByAnyone && !c?.claims.length) n.nobody++;
       if (!c?.touchedByMe) n.notme++;
+      if (c?.touchedByMe) n.byme++;
+      if (c?.touchedByOthers) n.byothers++;
       if (c?.claims.some((x) => x.mine)) n.mine++;
       if (c?.claims.some((x) => !x.mine)) n.others++;
     }
@@ -147,6 +149,8 @@ export default function MandateCandidatesView({
       const c = claimsByCandidate[r.candidate.id];
       if (touchFilter === "nobody") return !c?.touchedByAnyone && !c?.claims.length;
       if (touchFilter === "notme") return !c?.touchedByMe;
+      if (touchFilter === "byme") return !!c?.touchedByMe;
+      if (touchFilter === "byothers") return !!c?.touchedByOthers;
       if (touchFilter === "mine") return !!c?.claims.some((x) => x.mine);
       if (touchFilter === "others") return !!c?.claims.some((x) => !x.mine);
       return true;
@@ -207,7 +211,9 @@ export default function MandateCandidatesView({
               options={[
                 { value: "all", label: "Contact: any" },
                 { value: "nobody", label: `Nobody has contacted (${touchCounts.nobody})` },
+                { value: "byme", label: `Contacted by me (${touchCounts.byme})` },
                 { value: "notme", label: `Not contacted by me (${touchCounts.notme})` },
+                { value: "byothers", label: `Contacted by someone else (${touchCounts.byothers})` },
                 { value: "mine", label: `I am reaching out (${touchCounts.mine})` },
                 { value: "others", label: `Someone else is reaching out (${touchCounts.others})` },
               ]}

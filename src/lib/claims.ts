@@ -12,12 +12,13 @@ export type ClaimInfo = {
   // The most recent contact by any recruiter, from WhatsApp sent in the CRM, emails and logged calls.
   lastTouch: { byId: string; byName: string; at: string; channel: string; kind: string } | null;
   touchedByMe: boolean;
+  touchedByOthers: boolean;
   touchedByAnyone: boolean;
   // Called several times with no answer, or a wrong number.
   unreachable: { tries: number; wrongNumber: boolean; last: string } | null;
 };
 
-const EMPTY: ClaimInfo = { claims: [], lastTouch: null, touchedByMe: false, touchedByAnyone: false, unreachable: null };
+const EMPTY: ClaimInfo = { claims: [], lastTouch: null, touchedByMe: false, touchedByOthers: false, touchedByAnyone: false, unreachable: null };
 export const emptyClaimInfo = (): ClaimInfo => ({ ...EMPTY, claims: [] });
 
 type Touch = { candidate_id: string; sent_by: string; at: string; channel: string; kind: string };
@@ -50,6 +51,7 @@ export async function loadClaimInfo(supabase: SupabaseClient, candidateIds: stri
     const last = list[0];
     info.touchedByAnyone = true;
     info.touchedByMe = !!userId && list.some((t) => t.sent_by === userId);
+    info.touchedByOthers = list.some((t) => t.sent_by !== userId);
     info.lastTouch = { byId: last.sent_by, byName: nameOf(last.sent_by), at: last.at, channel: last.channel, kind: last.kind };
     // Unreachable: no-answer calls since the last time anyone got through, or a wrong number.
     const calls = list.filter((t) => t.channel === "call");
