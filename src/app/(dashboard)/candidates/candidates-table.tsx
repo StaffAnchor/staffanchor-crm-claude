@@ -25,7 +25,7 @@ import {
 import ResumePreview from "./[id]/resume-preview";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import PaidCallBadge from "@/components/paid-call-badge";
-import CandidateList, { type LastCall } from "./candidate-list";
+import CandidateList, { type LastCall, type ListClaim } from "./candidate-list";
 import type { PaidCall } from "@/lib/paid-calls";
 import { isRecruiterDrivenSource, sourceChannelLabel } from "@/lib/candidate-source-label";
 import { Button } from "@/components/ui/button";
@@ -1176,6 +1176,7 @@ export default function CandidatesTable({
   poolTiers = {},
   voiceIds = [],
   paidCalls = {},
+  claimsByCandidate = {},
   lastCalls = {},
   callWhy = {},
   queue = null,
@@ -1194,6 +1195,7 @@ export default function CandidatesTable({
   /** Candidates on this page who added a voice note with an application. */
   voiceIds?: string[];
   paidCalls?: Record<string, PaidCall>;
+  claimsByCandidate?: Record<string, ListClaim[]>;
   lastCalls?: Record<string, LastCall>;
   /** On the Call today queue: why each person is on it. */
   callWhy?: Record<string, string>;
@@ -2085,6 +2087,7 @@ export default function CandidatesTable({
           mandateLinksByCandidate={mandateLinksByCandidate}
           sourceJobByCandidate={sourceJobByCandidate}
           paidCalls={paidCalls}
+          claimsByCandidate={claimsByCandidate}
           voiceIds={voiceIds}
           poolLabels={Object.fromEntries(Object.entries(poolTiers).map(([id, tier]) => [id, POOL_TIER_LABEL[tier]]))}
           lastCalls={lastCalls}

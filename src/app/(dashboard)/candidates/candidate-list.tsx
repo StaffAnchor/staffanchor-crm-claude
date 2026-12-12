@@ -14,6 +14,7 @@ import type { CandidateRow, MandateLink, OpenMandate, SourceJob } from "./candid
 // Keys: j / k move, Enter opens, x selects, w opens WhatsApp, / goes to search, Esc closes the panel.
 
 export type LastCall = { at: string; outcome: string | null };
+export type ListClaim = { mandateId: string; label: string; mine: boolean };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
@@ -57,6 +58,7 @@ export default function CandidateList({
   mandateLinksByCandidate,
   sourceJobByCandidate,
   paidCalls,
+  claimsByCandidate,
   voiceIds,
   poolLabels,
   lastCalls,
@@ -71,6 +73,7 @@ export default function CandidateList({
   mandateLinksByCandidate: Record<string, MandateLink[]>;
   sourceJobByCandidate: Record<string, SourceJob>;
   paidCalls: Record<string, PaidCall>;
+  claimsByCandidate: Record<string, ListClaim[]>;
   voiceIds: string[];
   poolLabels: Record<string, string>;
   lastCalls: Record<string, LastCall>;
@@ -191,6 +194,15 @@ export default function CandidateList({
                     <step.Icon className="h-3.5 w-3.5" /> {step.label}
                   </button>
                 </div>
+                {claimsByCandidate[c.id] && (
+                  <div className="mt-1 flex min-w-0 flex-col items-start gap-1">
+                    {claimsByCandidate[c.id].map((cl) => (
+                      <span key={`${cl.mandateId}-${cl.label}`} title={cl.label} className={`max-w-full truncate rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${cl.mine ? "bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"}`}>
+                        {cl.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <p className="mt-1.5 truncate text-[15px] tabular-nums text-slate-700 dark:text-slate-300">
                   {pay}
                   {ratio !== null && (

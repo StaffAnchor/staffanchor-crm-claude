@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SlidersHorizontal, AlertTriangle, Upload, FolderKanban, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { loadPaidCalls } from "@/lib/paid-calls";
+import { loadClaimInfo, emptyClaimInfo, type ClaimInfo } from "@/lib/claims";
 import { loadCallToday } from "@/lib/call-today";
 import { after } from "next/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
@@ -843,6 +844,20 @@ export default async function CandidatesPage({
 
   // Who on this page paid for a recruiter call, shown as a symbol by the name.
   const paidCalls = await loadPaidCalls(supabase, (candidates ?? []).map((c) => c.id as string));
+
+  // Who has said they will reach out to someone on this page, and for which role.
+  const recruiterName = new Map((teamMembers ?? []).map((m) => [m.id, m.full_name || m.email]));
+  const claimInfo = await loadClaimInfo(supabase, (candidates ?? []).map((c) => c.id as string), currentUser?.id, (uid) => recruiterName.get(uid) ?? "A teammate").catch((): Record<string, ClaimInfo> => ({ none: emptyClaimInfo() }));
+  const claimedRoleIds = Array.from(new Set(Object.values(claimInfo).flatMap((i) => i.claims.map((c) => c.mandateId))));
+  const { data: claimedRoles } = claimedRoleIds.length
+    ? await supabase.from("mandates").select("id, role_title, client_name").in("id", claimedRoleIds)
+    : { data: [] };
+  const claimedRoleById = new Map(((claimedRoles ?? []) as { id: string; role_title: string; client_name: string }[]).map((m) => [m.id, `${m.role_title} (${m.client_name})`]));
+  const claimsByCandidate: Record<string, { mandateId: string; label: string; mine: boolean }[]> = {};
+  for (const [candidateId, info] of Object.entries(claimInfo)) {
+    if (!info.claims.length) continue;
+    claimsByCandidate[candidateId] = info.claims.map((c) => ({ mandateId: c.mandateId, mine: c.mine, label: `Claimed for ${claimedRoleById.get(c.mandateId) ?? "a role"} by ${c.byName}` }));
+  }
 
   // The last logged call for each person on this page.
   const lastCalls: Record<string, { at: string; outcome: string | null }> = {};
@@ -1685,6 +1700,7 @@ export default async function CandidatesPage({
         poolTiers={poolTiers}
         voiceIds={voiceIds}
         paidCalls={paidCalls}
+        claimsByCandidate={claimsByCandidate}
         lastCalls={lastCalls}
         callWhy={callWhy}
         queue={queue}
