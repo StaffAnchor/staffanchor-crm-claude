@@ -51,7 +51,7 @@ export async function loadPriorityCalls(supabase: SupabaseClient, memoKey?: stri
       .filter(lacks)
       .map((p) => {
         const m = bestFor.get(p.id)!;
-        return { p: { ...p, resume_url: null as string | null, reason: "urgent_role" as const, urgent_role: { title: m.roleTitle, bucket: m.bucket } }, m };
+        return { p: { ...p, resume_url: null as string | null, reason: "urgent_role" as const, urgent_role: { title: m.roleTitle, bucket: m.bucket, fit: m.fit } }, m };
       })
       .sort((a, b) => (a.m.bucket === b.m.bucket ? a.m.order - b.m.order : a.m.bucket === "perfect" ? -1 : 1))
       .slice(0, 25)

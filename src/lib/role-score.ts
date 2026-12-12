@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleCard } from "@/lib/role-card";
 import { familyMap, rankCandidates, type MatchRow } from "@/lib/role-match";
+import { fitVerdict } from "@/lib/fit-verdict";
 
 // Scores people already on a mandate's pipeline (applicants, vendor submissions, anyone added) with the same ranking
 // that finds new people, so everyone is judged one way: Perfect, Close or Stretch, with the reasons. The score and
@@ -39,16 +40,7 @@ export async function scoreLinksByRoleCard(admin: SupabaseClient, mandateId: str
     const score = Math.max(0, Math.min(100, Math.round(r.score)));
     const isUnknown = (g: string) => /not known yet|Level not clear|not clear yet|not asked|City not clear/i.test(g);
     const hard = r.gaps.filter((g) => !isUnknown(g));
-    // Not a Fit needs a named reason (or two real gaps). Unknowns never count against anyone: they say "needs a call".
-    const enoughUnknown = r.unknown.length >= 3 || (r.unknown.length >= 2 && !called.has(r.row.candidate_id));
-    const recommendation =
-      r.knockouts.length > 0 || r.misses >= 2
-        ? "Not a Fit"
-        : enoughUnknown
-          ? "Needs a call"
-          : r.bucket === "perfect" && r.unknown.length <= 1
-            ? "Strong Fit"
-            : "Fit with Reservations";
+    const recommendation = fitVerdict(r, called.has(r.row.candidate_id));
     const redFlags = recommendation === "Not a Fit" ? Array.from(new Set([...r.knockouts, ...hard])) : hard;
     const { error } = await admin
       .from("candidate_mandate_links")

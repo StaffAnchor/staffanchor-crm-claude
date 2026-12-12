@@ -63,6 +63,7 @@ import { formatDateIST } from "@/lib/format-datetime";
 import PaidCallBadge from "@/components/paid-call-badge";
 import { loadPaidCalls } from "@/lib/paid-calls";
 import { generateAiPassportForCandidate } from "@/lib/ai-passport";
+import { FIT_WORDS } from "@/lib/fit-verdict";
 
 // ROS design language: one neutral avatar treatment for every candidate --
 // no per-category color-coding (see candidates-table.tsx for the reasoning:
@@ -588,8 +589,7 @@ export default async function CandidateDetailPage({
   const fit = svc ? (await bestRoleFits(svc, candidate.id, 1).catch(() => []))[0] : undefined;
   // Roles without a card cannot be ranked yet; a few are written in the background each time a profile is opened.
   if (svc) after(async () => { await fillMissingRoleCards(svc, 3).catch(() => 0); });
-  const BUCKET = { perfect: "Perfect fit", close: "Close fit", stretch: "Stretch" } as const;
-  const bestMatchText = fit ? `${fit.roleTitle} · ${BUCKET[fit.bucket]}` : null;
+  const bestMatchText = fit ? `${fit.roleTitle} · ${FIT_WORDS[fit.verdict]}` : null;
   const suggestMissing = next.missing.length > 0;
   const hubSuggestion = suggestMissing ? `Ask for ${next.missing.map((m) => plain(m.label)).join(", ")}. The official WhatsApp tab does it in one click.` : todos.some((t) => t.fix === "get_cv") ? "Ask for their CV by email." : null;
 

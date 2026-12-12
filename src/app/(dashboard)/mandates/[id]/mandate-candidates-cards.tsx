@@ -36,7 +36,7 @@ const DONE = ["rejected", "pulled_back"];
 const GROUPS = [
   { rank: 0, key: "strong", label: "Strong fit" },
   { rank: 1, key: "reservations", label: "Fit with reservations" },
-  { rank: 2, key: "unread", label: "Can't tell yet: needs a call" },
+  { rank: 2, key: "unread", label: "Needs a call" },
   { rank: 3, key: "notfit", label: "Not a fit" },
 ];
 

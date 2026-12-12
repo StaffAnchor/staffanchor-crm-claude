@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleCard } from "@/lib/role-card";
 import { familyMap, rankCandidates, type MatchRow } from "@/lib/role-match";
+import { FIT_VERDICTS, fitVerdict, type FitVerdict } from "@/lib/fit-verdict";
 
-export type RoleFit = { mandateId: string; roleTitle: string; clientName: string | null; bucket: "perfect" | "close" | "stretch"; score: number; why: string };
+export type RoleFit = { mandateId: string; roleTitle: string; clientName: string | null; bucket: "perfect" | "close" | "stretch"; verdict: FitVerdict; score: number; why: string };
 
 // The open roles one person fits best, by the same structured ranking the role's Matches use, so a profile never says
 // "no match" just because the slower AI check has not reached them. Only roles with a role type, level and role card
@@ -29,6 +30,9 @@ export async function bestRoleFits(admin: SupabaseClient, candidateId: string, l
   const cardOf = new Map(((cards ?? []) as { mandate_id: string; card: RoleCard }[]).map((c) => [c.mandate_id, c.card]));
   const inPipeline = new Set(((links ?? []) as { mandate_id: string }[]).map((l) => l.mandate_id));
 
+  const spoken = await admin.from("call_log").select("candidate_id").eq("candidate_id", candidateId).eq("outcome", "reached").limit(1);
+  const hasSpoken = (spoken.data ?? []).length > 0;
+
   const out: RoleFit[] = [];
   for (const m of (mandates ?? []) as { id: string; role_title: string; client_name: string | null; also_clusters: string[] | null }[]) {
     const card = cardOf.get(m.id);
@@ -36,12 +40,13 @@ export async function bestRoleFits(admin: SupabaseClient, candidateId: string, l
     if (!card || inPipeline.has(m.id) || said.get(m.id)?.interest === "not_interested") continue;
     const r = rankCandidates(card, [row], edges, (s) => nameOf.get(s) ?? s, { keepAll: true, also: m.also_clusters ?? [], families: familyMap((worldRows ?? []) as { slug: string; family: string | null }[]) })[0];
     const yes = said.get(m.id)?.interest === "interested";
-    // Something that rules them out (a different job, no to moving) is not offered as a fit, unless they asked for the role.
-    if (!r || (r.knockouts.length > 0 && !yes)) continue;
-    out.push({ mandateId: m.id, roleTitle: m.role_title, clientName: m.client_name, bucket: r.bucket, score: Math.round(r.score) + (yes ? 15 : 0), why: yes ? `said yes on a call${said.get(m.id)?.reason ? `: ${said.get(m.id)?.reason}` : ""}` : r.matched[0] ?? r.gaps[0] ?? "" });
+    if (!r) continue;
+    // Not a fit is not offered as a fit, unless they asked for the role.
+    const verdict = fitVerdict(r, hasSpoken);
+    if (verdict === "Not a Fit" && !yes) continue;
+    out.push({ mandateId: m.id, roleTitle: m.role_title, clientName: m.client_name, bucket: r.bucket, verdict, score: Math.round(r.score) + (yes ? 15 : 0), why: yes ? `said yes on a call${said.get(m.id)?.reason ? `: ${said.get(m.id)?.reason}` : ""}` : r.matched[0] ?? r.gaps[0] ?? "" });
   }
-  const order = { perfect: 0, close: 1, stretch: 2 };
-  // Roles they said yes to on a call come first, then the best fits.
+    // Roles they said yes to on a call come first, then the best fits.
   const yesFirst = (id: string) => (said.get(id)?.interest === "interested" ? 0 : 1);
-  return out.sort((a, b) => yesFirst(a.mandateId) - yesFirst(b.mandateId) || order[a.bucket] - order[b.bucket] || b.score - a.score).slice(0, limit);
+  return out.sort((a, b) => yesFirst(a.mandateId) - yesFirst(b.mandateId) || FIT_VERDICTS.indexOf(a.verdict) - FIT_VERDICTS.indexOf(b.verdict) || b.score - a.score).slice(0, limit);
 }

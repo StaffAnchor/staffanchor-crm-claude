@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Check, Loader2, Sparkles } from "lucide-react";
 import type { CallProposal } from "@/lib/call-transcript";
+import { FIT_WORDS, type FitVerdict } from "@/lib/fit-verdict";
 
 type Change = { key: string; label: string; current: string | number | null; next: string | number; kind: "new" | "changed"; defaultOn: boolean };
 type Reading = { insightId: string; proposal: CallProposal; changes: Change[] };
-type Fit = { mandateId: string; roleTitle: string; clientName: string | null; bucket: string; score: number; why: string };
+type Fit = { mandateId: string; roleTitle: string; clientName: string | null; verdict: FitVerdict; score: number; why: string };
 type Role = { id: string; role_title: string; client_name: string | null };
 
 const SEGMENT_LABEL: Record<string, string> = {
@@ -116,7 +117,7 @@ export default function CallTranscriptPanel({ candidateId }: { candidateId: stri
                   <p className="font-medium">Now fits these open roles:</p>
                   <ul className="mt-0.5 list-disc pl-4">
                     {done.fits.map((f) => (
-                      <li key={f.mandateId}>{f.roleTitle}{f.clientName ? ` (${f.clientName})` : ""}: {f.bucket}{f.why ? `, ${f.why}` : ""}</li>
+                      <li key={f.mandateId}>{f.roleTitle}{f.clientName ? ` (${f.clientName})` : ""}: {FIT_WORDS[f.verdict]}{f.why ? `, ${f.why}` : ""}</li>
                     ))}
                   </ul>
                 </div>

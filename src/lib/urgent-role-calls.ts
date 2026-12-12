@@ -3,12 +3,13 @@ import type { RoleCard } from "@/lib/role-card";
 import { clustersFor, rankCandidates, type MatchRow } from "@/lib/role-match";
 import { applyRoleInterest, interestForRole } from "@/lib/role-interest";
 import { matchPool } from "@/lib/match-pool";
+import { fitVerdict, spokenIds, type FitVerdict } from "@/lib/fit-verdict";
 
 // For roles marked urgent: the people who match the role best (Perfect, then Close), in order, so Calls today can put the
 // ones who still lack details first. The ranking is the same one the role's Matches tab uses.
 
 export type UrgentRole = { id: string; title: string; client: string | null };
-export type UrgentMatch = { candidateId: string; roleId: string; roleTitle: string; bucket: "perfect" | "close"; score: number; order: number };
+export type UrgentMatch = { candidateId: string; roleId: string; roleTitle: string; bucket: "perfect" | "close"; fit: FitVerdict; score: number; order: number };
 
 const PER_ROLE = 80;
 const MAX_ROLES = 3;
@@ -32,6 +33,7 @@ async function computeUrgentRoleMatches(supabase: SupabaseClient): Promise<{ rol
   }
   const nameOf = new Map(((worldRows ?? []) as { slug: string; name: string }[]).map((w) => [w.slug, w.name]));
 
+  const spoken = await spokenIds(supabase);
   const roles: UrgentRole[] = rows.map((m) => ({ id: m.id, title: m.role_title ?? "Role", client: m.client_name }));
   const matches: UrgentMatch[] = [];
   // The roles are ranked side by side: each one used to wait for the one before it.
@@ -55,7 +57,7 @@ async function computeUrgentRoleMatches(supabase: SupabaseClient): Promise<{ rol
         .sort((a, b) => b.score - a.score)
         .filter((r) => r.bucket === "perfect" || r.bucket === "close")
         .slice(0, PER_ROLE);
-      return ranked.map((r, i) => ({ candidateId: r.row.candidate_id, roleId: m.id, roleTitle: m.role_title ?? "Role", bucket: r.bucket as "perfect" | "close", score: r.score, order: i }));
+      return ranked.map((r, i) => ({ candidateId: r.row.candidate_id, roleId: m.id, roleTitle: m.role_title ?? "Role", bucket: r.bucket as "perfect" | "close", fit: fitVerdict(r, spoken.has(r.row.candidate_id)), score: r.score, order: i }));
     })
   );
   for (const list of perRole) matches.push(...list);

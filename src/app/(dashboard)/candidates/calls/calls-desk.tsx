@@ -11,6 +11,7 @@ import StillMissing from "@/components/still-missing";
 import WhatsAppMenu from "@/components/whatsapp-menu";
 import { candidateTemplates } from "@/lib/whatsapp-link";
 import { useMyFirstName } from "@/lib/use-my-name";
+import { FIT_WORDS, type FitVerdict } from "@/lib/fit-verdict";
 
 
 export type CallPerson = {
@@ -33,7 +34,7 @@ export type CallPerson = {
   open_fresh: boolean;
   reason: "call_back" | "interested" | "confirm_open" | "worth_a_call" | "pay_missing" | "details_missing" | "urgent_role" | "paid_call";
   /** For an urgent role: which one, and how well they match it. */
-  urgent_role?: { title: string; bucket: "perfect" | "close" } | null;
+  urgent_role?: { title: string; bucket: "perfect" | "close"; fit: FitVerdict } | null;
   /** Paid ₹199 for a recruiter call on this role: the call is promised by this date. */
   paid_call?: { title: string; due: string | null } | null;
   interested_role?: string | null;
@@ -498,7 +499,7 @@ export default function CallsDesk({ people: listed, history = [], callBacks = []
                           <span className="mt-1 flex flex-wrap items-center gap-1">
                             {sec.k === "priority" && (
                               <span className={`rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${REASON[p.reason].cls}`}>
-                                {p.reason === "interested" && p.interested_role ? `Said yes: ${p.interested_role}` : p.reason === "paid_call" && p.paid_call ? `Paid call · ${p.paid_call.title}${p.paid_call.due ? ` · by ${new Date(p.paid_call.due).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}` : ""}` : p.reason === "urgent_role" && p.urgent_role ? `Urgent · ${shortTitle(p.urgent_role.title)} · ${p.urgent_role.bucket === "perfect" ? "perfect" : "close"}` : REASON[p.reason].label}
+                                {p.reason === "interested" && p.interested_role ? `Said yes: ${p.interested_role}` : p.reason === "paid_call" && p.paid_call ? `Paid call · ${p.paid_call.title}${p.paid_call.due ? ` · by ${new Date(p.paid_call.due).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}` : ""}` : p.reason === "urgent_role" && p.urgent_role ? `Urgent · ${shortTitle(p.urgent_role.title)} · ${FIT_WORDS[p.urgent_role.fit].toLowerCase()}` : REASON[p.reason].label}
                               </span>
                             )}
                             {gapsOf(p).map((g) => <span key={g} className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[12px] font-medium text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">Needs {g}</span>)}

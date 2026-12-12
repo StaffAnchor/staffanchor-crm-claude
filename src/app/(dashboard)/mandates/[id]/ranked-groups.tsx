@@ -18,11 +18,13 @@ import { POOL_TIER_LABEL, type PoolTier } from "@/lib/talent-pool";
 import type { Ranked } from "@/lib/role-match";
 import ClaimScope from "@/components/claims/claim-scope";
 import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
+import { FIT_WORDS, type FitVerdict } from "@/lib/fit-verdict";
 
-const GROUPS: { key: Ranked["bucket"]; label: string; blurb: string; tone: string }[] = [
-  { key: "perfect", label: "Perfect", blurb: "Does this job today, sells the right thing, and city, pay and experience all line up.", tone: "bg-emerald-600" },
-  { key: "close", label: "Close", blurb: "Nothing important is off. A nearby city, a little over on pay or experience, or pay still to confirm on a call.", tone: "bg-teal-600" },
-  { key: "stretch", label: "Stretch", blurb: "More is different, but worth a look.", tone: "bg-slate-500" },
+const GROUPS: { key: FitVerdict; label: string; blurb: string; tone: string }[] = [
+  { key: "Strong Fit", label: FIT_WORDS["Strong Fit"], blurb: "Does this job today, sells the right thing, and city, pay and experience all line up.", tone: "bg-emerald-600" },
+  { key: "Fit with Reservations", label: FIT_WORDS["Fit with Reservations"], blurb: "Nothing rules them out. Some give and take: a nearby city, a little over on pay or experience, or a smaller gap.", tone: "bg-teal-600" },
+  { key: "Needs a call", label: FIT_WORDS["Needs a call"], blurb: "Too much is not known yet to judge. A call settles it.", tone: "bg-amber-500" },
+  { key: "Not a Fit", label: FIT_WORDS["Not a Fit"], blurb: "Something rules them out, or two or more things are off. The reason is on each person.", tone: "bg-slate-500" },
 ];
 
 const PER_PAGE = 15;
@@ -60,7 +62,7 @@ const REACHED_LABEL: Record<string, string> = { sent: "Messaged", interested: "S
 type Where = "all" | "here" | "reloc" | "unknown";
 const RELOC_OK = new Set(["Yes", "Maybe", "Depends upon Option"]);
 
-export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {}, history = {}, claims = {} }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }>; history?: Record<string, string[]>; claims?: Record<string, RowClaims> }) {
+export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {}, history = {}, claims = {}, fits }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }>; history?: Record<string, string[]>; claims?: Record<string, RowClaims>; fits: Record<string, FitVerdict> }) {
   const router = useRouter();
   const flags = useWhatsAppTemplates();
   const [reviewing, setReviewing] = useState(false);
@@ -78,9 +80,9 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allRanked, where, cities]
   );
-  const counts = useMemo(() => Object.fromEntries(GROUPS.map((g) => [g.key, ranked.filter((r) => r.bucket === g.key).length])) as Record<Ranked["bucket"], number>, [ranked]);
+  const counts = useMemo(() => Object.fromEntries(GROUPS.map((g) => [g.key, ranked.filter((r) => fits[r.row.candidate_id] === g.key).length])) as Record<FitVerdict, number>, [ranked, fits]);
   const first = (GROUPS.find((g) => counts[g.key] > 0) ?? GROUPS[0]).key;
-  const [tab, setTab] = useState<Ranked["bucket"]>(first);
+  const [tab, setTab] = useState<FitVerdict>(first);
   const [shown, setShown] = useState(PER_PAGE);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -103,7 +105,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
 
   // Local people come first within a group when the role is tied to a city; otherwise the order is the score.
   const list = ranked
-    .filter((r) => r.bucket === tab && !gone.has(r.row.candidate_id))
+    .filter((r) => fits[r.row.candidate_id] === tab && !gone.has(r.row.candidate_id))
     .sort((a, b) => (cities.length ? Number(placeOf(b) === "here") - Number(placeOf(a) === "here") : 0) || b.score - a.score);
 
   const addPicked = () => addList(ranked.filter((r) => picked.has(r.row.candidate_id)));
@@ -153,10 +155,10 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
     }
   }
 
-  // The best people nobody has messaged about this role yet: the Perfect group, up to 15.
-  const readyToReach = ranked.filter((r) => r.bucket === "perfect" && !reached[r.row.candidate_id]).slice(0, 15);
+  // The best people nobody has messaged about this role yet: the strong fits, up to 15.
+  const readyToReach = ranked.filter((r) => fits[r.row.candidate_id] === "Strong Fit" && !reached[r.row.candidate_id]).slice(0, 15);
   const selectReady = () => {
-    setTab("perfect");
+    setTab("Strong Fit");
     setPicked(new Set(readyToReach.map((r) => r.row.candidate_id)));
   };
   const reachIds = ranked.filter((r) => picked.has(r.row.candidate_id)).map((r) => r.row.candidate_id);
@@ -217,12 +219,12 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
     const next: { tone: "go" | "warn" | "stop" | "info"; title: string; detail?: string; actions?: React.ReactNode } = reached[c.candidate_id]?.status === "interested"
       ? { tone: "go", title: "Said yes to this role", detail: "Call to confirm pay, notice and relocation, then add to the pipeline.", actions: callButton("Open the call form") }
       : spoke
-        ? r.bucket === "stretch"
-          ? { tone: "warn", title: "Spoken to, but a stretch for this role", detail: r.gaps[0] }
+        ? fits[c.candidate_id] === "Not a Fit"
+          ? { tone: "warn", title: "Spoken to, but not a fit for this role", detail: r.gaps[0] }
           : { tone: "go", title: "Spoken to, a good match: add to the pipeline", detail: m?.summary || undefined }
         : strongGap
           ? { tone: "warn", title: "Location is the problem", detail: `${strongGap}. Ask if they would move before spending time.`, actions: callButton("Call and ask") }
-          : { tone: "info", title: r.bucket === "perfect" ? "A strong match nobody has spoken to yet" : "Worth a call", detail: toConfirm.length ? `Confirm: ${toConfirm.join(" · ")}` : undefined, actions: callButton("Open the call form") };
+          : { tone: "info", title: fits[c.candidate_id] === "Strong Fit" ? "A strong fit nobody has spoken to yet" : fits[c.candidate_id] === "Not a Fit" ? "Not a fit on the facts we have" : "Worth a call", detail: toConfirm.length ? `Confirm: ${toConfirm.join(" · ")}` : undefined, actions: callButton("Open the call form") };
     const ex = extra[c.candidate_id];
     const called = ex?.call ?? null;
     const stab = ex?.stability ?? null;
@@ -338,7 +340,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
         )}
         {readyToReach.length > 0 && flags?.opportunity && picked.size === 0 && (
           <button type="button" onClick={selectReady} className="ml-auto text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Ticks them. Nothing is sent until you review and press Send.">
-            Select {readyToReach.length} Perfect not told yet
+            Select {readyToReach.length} strong fit{readyToReach.length === 1 ? "" : "s"} not told yet
           </button>
         )}
         {where === "unknown" && <span className="text-[13px] text-slate-400">Ask on a call whether they would relocate.</span>}

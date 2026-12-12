@@ -16,6 +16,7 @@ import { applyCallMemory, loadCallMemory } from "@/lib/call-memory";
 import { loadClaimInfo, staffNames, type ClaimInfo } from "@/lib/claims";
 import type { RowClaims } from "@/components/claims/claim-chips";
 import { matchPool } from "@/lib/match-pool";
+import { fitVerdict, spokenIds } from "@/lib/fit-verdict";
 
 // The best people in the whole database for this role, found and ranked automatically: write the role card from the
 // mandate, then rank everyone against it, in three groups with the reasons shown.
@@ -128,6 +129,8 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
 
   // Facts shown on the right-hand card of each match: stability, voice notes, and whether anyone has called them.
   const shownIds = shownRanked.map((r) => r.row.candidate_id);
+  const spoken = await spokenIds(supabase);
+  const fits = Object.fromEntries(shownRanked.map((r) => [r.row.candidate_id, fitVerdict(r, spoken.has(r.row.candidate_id))]));
   const {
     data: { user: viewer },
   } = await supabase.auth.getUser();
@@ -164,7 +167,7 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
 
   return (
     <div className="space-y-4">
-      <RankedGroups mandateId={mandateId} roleTitle={mandateRow.role_title} roleCluster={mandateRow.role_cluster} cities={card.cities} ranked={shownRanked} memory={memoryShown} extra={extra} history={history} claims={claims} reached={Object.fromEntries(((outreachRows ?? []) as { candidate_id: string; status: string; sent_at: string }[]).map((o) => [o.candidate_id, { status: o.status, at: o.sent_at }]))} />
+      <RankedGroups mandateId={mandateId} roleTitle={mandateRow.role_title} roleCluster={mandateRow.role_cluster} cities={card.cities} ranked={shownRanked} fits={fits} memory={memoryShown} extra={extra} history={history} claims={claims} reached={Object.fromEntries(((outreachRows ?? []) as { candidate_id: string; status: string; sent_at: string }[]).map((o) => [o.candidate_id, { status: o.status, at: o.sent_at }]))} />
       <details className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         <summary className="cursor-pointer text-[14px] font-semibold text-slate-700 dark:text-slate-200">Change what we look for <span className="font-normal text-slate-400">(role type, cities, pay, other roles that also count)</span></summary>
         <div className="mt-3 space-y-4">
