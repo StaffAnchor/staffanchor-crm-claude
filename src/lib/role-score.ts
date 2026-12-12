@@ -8,7 +8,7 @@ import { fitVerdict } from "@/lib/fit-verdict";
 // reasons are saved on the pipeline link. Needs the mandate's role type, level and role card; without them it does
 // nothing and the caller keeps the older score.
 /** Bump when the scoring rules change; the Matches tab then re-scores older pipeline scores once. 2: Delhi, New Delhi, Noida, Gurgaon and the rest count as Delhi NCR. 3: verdict needs a named knockout for Not a Fit, unknown facts read as Needs a call, more experience than asked is a soft check, job title fills in a missing function. */
-export const ROLE_SCORE_VERSION = 3;
+export const ROLE_SCORE_VERSION = 4;
 
 export async function scoreLinksByRoleCard(admin: SupabaseClient, mandateId: string, candidateIds: string[]): Promise<{ ok: boolean; scored: number; reason?: string }> {
   if (candidateIds.length === 0) return { ok: true, scored: 0 };

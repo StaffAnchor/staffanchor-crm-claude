@@ -16,6 +16,8 @@ export const FIT_WORDS: Record<FitVerdict, string> = {
 // Anyone already spoken to has had the unknowns put to them, so it takes more of them to still need a call.
 export function fitVerdict(r: { bucket: "perfect" | "close" | "stretch"; knockouts: string[]; misses: number; unknown: string[] }, spoken: boolean): FitVerdict {
   if (r.knockouts.length > 0 || r.misses >= 2) return "Not a Fit";
+  // Not knowing what job they do today is enough on its own, until someone has spoken to them.
+  if (!spoken && r.unknown.includes("What they do is not clear yet")) return "Needs a call";
   if (r.unknown.length >= 3 || (r.unknown.length >= 2 && !spoken)) return "Needs a call";
   return r.bucket === "perfect" && r.unknown.length <= 1 ? "Strong Fit" : "Fit with Reservations";
 }

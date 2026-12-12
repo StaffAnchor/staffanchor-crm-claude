@@ -113,6 +113,9 @@ const TITLE_CLUSTERS: [RegExp, string][] = [
   [/customer support|customer service|service desk|help ?desk/i, "cust_support"],
   [/sales (manager|head|lead)|team lead.*sales/i, "sales_manager"],
 ];
+// Signs that someone works in sales or on the business side, when their role type was only filed as "other".
+const SALES_WORDS = /\b(sales|revenue|growth|commercial|partnerships?|alliances?)\b|\bbusiness\b(?!\s+(analyst|analytics|intelligence))|\b(key|strategic)\s+accounts?\b|\baccount\s+(manager|executive|director)\b/i;
+
 function tagsFromTitle(title: string | null): MatchRow["tags"] {
   const t = title ?? "";
   const hit = TITLE_CLUSTERS.find(([re]) => re.test(t));
@@ -134,6 +137,9 @@ export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<stri
     // Business Development). When that is all there is, the job title is read instead.
     const onlyCatchAll = row.tags.length > 0 && row.tags.every((t) => !t.current || t.slug === "other_role") && row.tags.some((t) => t.slug === "other_role");
     const titleTags = row.tags.length === 0 || onlyCatchAll ? tagsFromTitle(row.current_job_title) : [];
+    // Only "other" on file means we do not know what they do. If their title or what they sell shows sales, that is a
+    // question for a call, never "a different job": a guess from a few words in a title cannot rule anyone out.
+    const jobUnclear = onlyCatchAll && (row.worlds.length > 0 || SALES_WORDS.test(row.current_job_title ?? ""));
     const tags = titleTags.length > 0 ? titleTags : row.tags;
     const knockouts: string[] = [];
     const unknown: string[] = [];
@@ -170,6 +176,8 @@ export function rankCandidates(card: RoleCard, rows: MatchRow[], edges: Map<stri
         gaps.push("Did this job before, not now");
       }
     }
+
+    if (jobUnclear && fn === "none") fn = "unknown";
 
     // What a recruiter would accept without a second thought: about two years either way on experience, a couple of lakhs
     // (or 10%) on pay, a nearby city, someone open to move. A "near" is noted but costs little; a "miss" is a real gap.
