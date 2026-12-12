@@ -139,13 +139,12 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
                 </p>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    {(m.signals.length > 0 || m.staffNames.length === 0 || m.topMatch) && (
+                    {(m.signals.length > 0 || m.staffNames.length === 0) && (
                       <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[14px] text-slate-500 dark:text-slate-400 lg:mt-0">
                         {m.signals.map((s) => (
                           <span key={s.label} className={`${s.tone === "danger" ? "text-rose-700 dark:text-rose-300" : "text-amber-700 dark:text-amber-300"}`}>{s.label}</span>
                         ))}
                         {m.staffNames.length === 0 && <span className="text-amber-700 dark:text-amber-300">No recruiter yet</span>}
-                        {m.topMatch && <span className="whitespace-nowrap">Best match: {m.topMatch.name}</span>}
                       </p>
                     )}
                     {m.staffNames.length > 0 && <p className="mt-1 text-[13px] text-slate-400">{m.staffNames.join(", ")}</p>}
