@@ -846,8 +846,8 @@ export default async function CandidatesPage({
   const paidCalls = await loadPaidCalls(supabase, (candidates ?? []).map((c) => c.id as string));
 
   // Who has said they will reach out to someone on this page, and for which role.
-  const recruiterName = new Map((teamMembers ?? []).map((m) => [m.id, m.full_name || m.email]));
-  const claimInfo = await loadClaimInfo(supabase, (candidates ?? []).map((c) => c.id as string), currentUser?.id, (uid) => recruiterName.get(uid) ?? "A teammate").catch((): Record<string, ClaimInfo> => ({}));
+  const claimerName = new Map((teamMembers ?? []).map((m) => [m.id, m.full_name || m.email]));
+  const claimInfo = await loadClaimInfo(supabase, (candidates ?? []).map((c) => c.id as string), currentUser?.id, (uid) => claimerName.get(uid) ?? "A teammate").catch((): Record<string, ClaimInfo> => ({}));
   const claimedRoleIds = Array.from(new Set(Object.values(claimInfo).flatMap((i) => i.claims.map((c) => c.mandateId))));
   const { data: claimedRoles } = claimedRoleIds.length
     ? await supabase.from("mandates").select("id, role_title, client_name").in("id", claimedRoleIds)
