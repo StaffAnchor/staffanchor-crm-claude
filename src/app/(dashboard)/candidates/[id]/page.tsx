@@ -581,15 +581,15 @@ export default async function CandidateDetailPage({
     on_hold: "bg-rose-50 text-rose-800 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900",
     not_a_fit: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
   } as const;
-  const { data: bestMatchRow } = await supabase.from("mandate_ai_matches").select("score, mandates(role_title, client_name)").eq("candidate_id", candidate.id).in("fit", ["strong", "possible"]).order("score", { ascending: false }).limit(1).maybeSingle();
-  const bestMatch = bestMatchRow ? `${(bestMatchRow as unknown as { mandates?: { role_title?: string } | null }).mandates?.role_title ?? "Role"} · ${(bestMatchRow as { score: number }).score}` : null;
-  // Without an AI check yet, fall back to the same ranking the role's Matches use.
-  const svc = bestMatchRow ? null : getServiceClient();
+  const { data: bestMatchRow } = await supabase.from("mandate_ai_matches").select("score").eq("candidate_id", candidate.id).in("fit", ["strong", "possible"]).order("score", { ascending: false }).limit(1).maybeSingle();
+  // The headline comes from the same ranking as each role's Matches, so the two never disagree. The AI reading of the CV
+  // is shown separately, under "Roles that may suit this person".
+  const svc = getServiceClient();
   const fit = svc ? (await bestRoleFits(svc, candidate.id, 1).catch(() => []))[0] : undefined;
   // Roles without a card cannot be ranked yet; a few are written in the background each time a profile is opened.
   if (svc) after(async () => { await fillMissingRoleCards(svc, 3).catch(() => 0); });
   const BUCKET = { perfect: "Perfect fit", close: "Close fit", stretch: "Stretch" } as const;
-  const bestMatchText = bestMatch ?? (fit ? `${fit.roleTitle} · ${BUCKET[fit.bucket]}` : null);
+  const bestMatchText = fit ? `${fit.roleTitle} · ${BUCKET[fit.bucket]}` : null;
   const suggestMissing = next.missing.length > 0;
   const hubSuggestion = suggestMissing ? `Ask for ${next.missing.map((m) => plain(m.label)).join(", ")}. The official WhatsApp tab does it in one click.` : todos.some((t) => t.fix === "get_cv") ? "Ask for their CV by email." : null;
 
@@ -949,8 +949,8 @@ export default async function CandidateDetailPage({
               ]}
             />
             <FactTile label="Best matching role" icon={<Target className="h-4 w-4" />} tone="teal">
-              <p className="mt-0.5 text-[16px] font-semibold leading-5 text-slate-900 dark:text-slate-100" title={fit ? `${fit.clientName ? fit.clientName + ": " : ""}${fit.why}` : bestMatch ?? undefined}>{bestMatchText ?? <span className="text-[15px] font-normal text-slate-400">Not checked against roles yet</span>}</p>
-              {!bestMatch && <CheckRolesButton candidateId={candidate.id} />}
+              <p className="mt-0.5 text-[16px] font-semibold leading-5 text-slate-900 dark:text-slate-100" title={fit ? `${fit.clientName ? fit.clientName + ": " : ""}${fit.why}` : undefined}>{bestMatchText ?? <span className="text-[15px] font-normal text-slate-400">No open role fits yet</span>}</p>
+              {!bestMatchRow && <CheckRolesButton candidateId={candidate.id} />}
             </FactTile>
           </div>
 

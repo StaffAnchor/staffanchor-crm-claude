@@ -63,6 +63,7 @@ const ROLE_TYPE_FILTER_OPTIONS = [
 import { MiniStat, StatSection } from "@/components/ui/mini-stat";
 import OfferJoiningDrilldown from "./offer-joining-drilldown";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
+import { fetchPaged } from "@/lib/fetch-all-rows";
 
 // "More filters" panel is grouped into named sections (rather than one long
 // wrapped row) so it reads as a designed control surface instead of a form
@@ -378,10 +379,9 @@ export default async function CandidatesPage({
     // Offer / Placed) lives on candidate_mandate_links.stage, per mandate --
     // not candidates.status. Counting "distinct candidates with at least
     // one mandate at this stage" here, same as the KPI tiles below read.
-    supabase
-      .from("candidate_mandate_links")
-      .select("candidate_id, stage, date_of_joining, rejected_from_stage")
-      .limit(20000),
+    fetchPaged<{ candidate_id: string; stage: string; date_of_joining: string | null; rejected_from_stage: string | null }>(
+      (from, to) => supabase.from("candidate_mandate_links").select("candidate_id, stage, date_of_joining, rejected_from_stage").order("id").range(from, to),
+    ),
     // Enriched (name + client + role) rows for just the three "Offer &
     // Joining" buckets -- the KPI counts above only need bare candidate
     // ids, but the click-through drilldown (see OfferJoiningDrilldown)

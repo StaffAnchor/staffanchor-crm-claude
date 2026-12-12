@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CLIENT_WAIT_DAYS, isOverdue, sharedAt } from "@/lib/client-status";
 
 // "Today" desk: a short, decision-first home screen. Everything here is
 // derived deterministically from rows the CRM already has (stages, stage
@@ -11,7 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const SHORTLIST_STALE_DAYS = 2;
 export const SHORTLIST_URGENT_DAYS = 5;
 // Profiles sent to a client with no movement for this long = client is silent.
-export const CLIENT_SILENT_DAYS = 5;
+export const CLIENT_SILENT_DAYS = CLIENT_WAIT_DAYS;
 // This many applicants nobody has opened is worth a decision of its own.
 export const UNREVIEWED_THRESHOLD = 5;
 // A role open this long with nothing sent to the client is "behind".
@@ -52,6 +53,10 @@ export type DeskLink = {
   mandate_id: string;
   candidate_id: string;
   stage: string;
+  in_shortlist?: boolean | null;
+  client_feedback?: string | null;
+  client_decision_at?: string | null;
+  shortlisted_at?: string | null;
   stage_updated_at: string | null;
   created_at: string;
   viewed_at: string | null;
@@ -283,9 +288,9 @@ export function buildTodayDesk(input: {
       });
     }
 
-    const silent = withClient.filter((l) => daysSince(l.stage_updated_at ?? l.created_at, now) >= CLIENT_SILENT_DAYS);
+    const silent = withClient.filter((l) => isOverdue(l, now.getTime()));
     if (silent.length > 0) {
-      const longest = Math.max(...silent.map((l) => daysSince(l.stage_updated_at ?? l.created_at, now)));
+      const longest = Math.max(...silent.map((l) => daysSince(sharedAt(l) ?? l.created_at, now)));
       candidates.push({
         id: `silent-${m.id}`,
         tone: longest >= 10 ? "urgent" : "attention",
@@ -369,9 +374,7 @@ export function buildTodayDesk(input: {
 
   // --- metrics ---
   const interviews = links.filter((l) => l.confirmed_interview_at && istParts(new Date(l.confirmed_interview_at)).ymd === today.ymd);
-  const silentLinks = links.filter(
-    (l) => WITH_CLIENT_STAGES.has(l.stage) && daysSince(l.stage_updated_at ?? l.created_at, now) >= CLIENT_SILENT_DAYS
-  );
+  const silentLinks = links.filter((l) => isOverdue(l, now.getTime()));
   const silentClients = new Set(silentLinks.map((l) => l.mandate_id)).size;
   const placed = links.filter((l) => {
     if (l.stage !== "placed") return false;
@@ -456,7 +459,7 @@ export async function loadTodayDesk(supabase: SupabaseClient, userId: string, fu
     for (let offset = 0; offset < 20000; offset += PAGE) {
       const { data } = await supabase
         .from("candidate_mandate_links")
-        .select("id, mandate_id, candidate_id, stage, stage_updated_at, created_at, viewed_at, confirmed_interview_at, date_of_joining, candidates(full_name)")
+        .select("id, mandate_id, candidate_id, stage, in_shortlist, client_feedback, client_decision_at, shortlisted_at, stage_updated_at, created_at, viewed_at, confirmed_interview_at, date_of_joining, candidates(full_name)")
         .in("mandate_id", mandateIds)
         .order("created_at", { ascending: true })
         .range(offset, offset + PAGE - 1);

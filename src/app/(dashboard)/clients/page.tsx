@@ -55,7 +55,7 @@ export default async function ClientsPage({
       "mandates",
       "id, client_id, status, created_at"
     ).then((r) => ({ data: r.data })),
-    supabase.from("candidate_mandate_links").select("mandate_id, stage").limit(20000),
+    fetchAllRows<{ mandate_id: string; stage: string | null }>(supabase, "candidate_mandate_links", "mandate_id, stage"),
     supabase.from("profiles").select("id, full_name, email"),
   ]);
 

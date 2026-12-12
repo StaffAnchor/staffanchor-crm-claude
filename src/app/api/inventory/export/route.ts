@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { LEVELS } from "@/lib/inventory";
+import { fetchPaged } from "@/lib/fetch-all-rows";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
   if (sp.get("scope") !== "any") q = q.eq("is_current", true);
   if (level.senior) q = q.in("seniority", level.senior);
   if (sp.get("metro")) q = q.eq("metro", sp.get("metro") as string);
-  const { data, error } = await q.limit(2000);
+  const { data, error } = await fetchPaged<unknown>((from, to) => q.order("candidate_id").range(from, to));
   if (error) return NextResponse.json({ error: "Couldn't export." }, { status: 500 });
 
   type R = { seniority: string; matched_title: string | null; metro: string | null; candidates: Record<string, unknown> | null };

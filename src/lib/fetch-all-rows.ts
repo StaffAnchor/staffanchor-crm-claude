@@ -31,3 +31,17 @@ export async function fetchAllRows<T>(
   }
   return { data: rows, error: null };
 }
+
+// The same paging for a query that already has filters or an order, or for a function call: pass a function that applies
+// .range(from, to) to a fresh copy of it. An explicit .limit() above 1000 does not get round the cap; this does.
+export async function fetchPaged<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>, max = MAX_ROWS): Promise<{ data: T[]; error: unknown }> {
+  const rows: T[] = [];
+  for (let from = 0; from < max; from += PAGE_SIZE) {
+    const { data, error } = await page(from, Math.min(from + PAGE_SIZE, max) - 1);
+    if (error) return { data: rows, error };
+    const batch = (data ?? []) as T[];
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}

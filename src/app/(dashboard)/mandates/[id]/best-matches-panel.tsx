@@ -15,6 +15,7 @@ import { applyRoleInterest, interestForRole } from "@/lib/role-interest";
 import { applyCallMemory, loadCallMemory } from "@/lib/call-memory";
 import { loadClaimInfo, staffNames, type ClaimInfo } from "@/lib/claims";
 import type { RowClaims } from "@/components/claims/claim-chips";
+import { matchPool } from "@/lib/match-pool";
 
 // The best people in the whole database for this role, found and ranked automatically: write the role card from the
 // mandate, then rank everyone against it, in three groups with the reasons shown.
@@ -55,7 +56,7 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
   // Everything in the same family as an ideal world is the same space (all the software worlds, say).
   for (const ex of card.exact_worlds) { const f = families.get(ex); if (f) for (const [slug, fm] of families) if (fm === f) want.add(slug); }
 
-  const { data: rows } = await supabase.rpc("role_match_candidates", { p_clusters: clustersFor(card, also), p_worlds: Array.from(want), p_limit: 900 });
+  const { data: rows } = await matchPool(supabase, clustersFor(card, also), Array.from(want));
   const links = (linkRows ?? []) as { candidate_id: string; match_source: string | null; match_score_breakdown: { ver?: number } | null; matched_at: string | null }[];
   const inPipeline = new Set(links.map((l) => l.candidate_id));
   // A read is a snapshot. When the person's profile changed, or they were called, after it was made, it is made again.
@@ -92,9 +93,14 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
   const pool = ((rows ?? []) as MatchRow[]).filter((r) => !inPipeline.has(r.candidate_id) && !dismissed.has(r.candidate_id));
   const nameOf = new Map(worlds.map((w) => [w.slug, w.name]));
   // What recruiters have already learned about a person (no quota, lead generation only, not SaaS...) lowers them here too.
-  const { data: flagRows } = await supabase.from("candidate_sales_flags").select("candidate_id, flag").in("candidate_id", pool.map((r) => r.candidate_id));
+  // Asked in batches: one address listing thousands of people is too long to send.
+  const flagRows: { candidate_id: string; flag: string }[] = [];
+  for (let i = 0; i < pool.length; i += 300) {
+    const { data } = await supabase.from("candidate_sales_flags").select("candidate_id, flag").in("candidate_id", pool.slice(i, i + 300).map((r) => r.candidate_id));
+    flagRows.push(...((data ?? []) as { candidate_id: string; flag: string }[]));
+  }
   const flagsOf = new Map<string, string[]>();
-  for (const f of (flagRows ?? []) as { candidate_id: string; flag: string }[]) (flagsOf.get(f.candidate_id) ?? flagsOf.set(f.candidate_id, []).get(f.candidate_id)!).push(f.flag);
+  for (const f of flagRows) (flagsOf.get(f.candidate_id) ?? flagsOf.set(f.candidate_id, []).get(f.candidate_id)!).push(f.flag);
   // What people told us on earlier calls: lifts those who want this kind of role, flags those who said they would not accept it.
   const roleText = [mandateRow.role_title, ...card.cities, clusters.find((c) => c.slug === mandateRow.role_cluster)?.name, ...card.exact_worlds.map((w) => nameOf.get(w) ?? w)].filter(Boolean).join(" ");
   const ranked = applyCallMemory(applyRoleInterest(rankCandidates(card, pool, edges, (s) => nameOf.get(s) ?? s, { also, families }), roleInterest), callMemory, roleText)

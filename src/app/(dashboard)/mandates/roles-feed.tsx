@@ -111,7 +111,7 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
           const meta = [m.client_name, m.city, m.category ? CATEGORY_LABEL[m.category] ?? m.category : null].filter(Boolean).join(" · ");
           const counts = [
             `${m.linked} in the pipeline`,
-            m.submitted > 0 ? `${m.submitted} with the client` : null,
+            m.submitted > 0 ? `${m.submitted} sent to the client` : null,
             m.headcount > 1 ? `${m.placed} of ${m.headcount} filled` : null,
             m.status === "open" || m.status === "draft" ? `${m.daysOpen}d ${m.status === "draft" ? "old" : "open"}` : null,
           ].filter(Boolean).join(" · ");

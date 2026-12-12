@@ -35,8 +35,9 @@ export async function bestRoleFits(admin: SupabaseClient, candidateId: string, l
     // A role they said no to on a call is not offered again.
     if (!card || inPipeline.has(m.id) || said.get(m.id)?.interest === "not_interested") continue;
     const r = rankCandidates(card, [row], edges, (s) => nameOf.get(s) ?? s, { keepAll: true, also: m.also_clusters ?? [], families: familyMap((worldRows ?? []) as { slug: string; family: string | null }[]) })[0];
-    if (!r) continue;
     const yes = said.get(m.id)?.interest === "interested";
+    // Something that rules them out (a different job, no to moving) is not offered as a fit, unless they asked for the role.
+    if (!r || (r.knockouts.length > 0 && !yes)) continue;
     out.push({ mandateId: m.id, roleTitle: m.role_title, clientName: m.client_name, bucket: r.bucket, score: Math.round(r.score) + (yes ? 15 : 0), why: yes ? `said yes on a call${said.get(m.id)?.reason ? `: ${said.get(m.id)?.reason}` : ""}` : r.matched[0] ?? r.gaps[0] ?? "" });
   }
   const order = { perfect: 0, close: 1, stretch: 2 };

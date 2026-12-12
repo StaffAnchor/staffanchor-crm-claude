@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Mail, MessageCircle, Phone } from "lucide-react";
+import { CLIENT_WAIT_DAYS } from "@/lib/client-status";
 
-export type HeaderShared = { mandateId: string; feedback: string | null; sharedAt: string | null; decidedAt: string | null; interviewRequested: boolean; interviewConfirmed: boolean };
+export type HeaderShared = { mandateId: string; overdue: boolean; sharedAt: string | null; decidedAt: string | null; interviewRequested: boolean; interviewConfirmed: boolean };
 export type HeaderInvoice = { invoiceDate: string | null; net: number | null; gross: number | null; currency: string | null };
 export type HeaderRole = { id: string; status: string; title: string | null };
 export type HeaderContact = { name: string; designation: string | null; email: string | null; phone: string | null };
 
 const nowMs = () => Date.now();
 const DAY = 86_400_000;
-const STALE_DAYS = 4;
+const STALE_DAYS = CLIENT_WAIT_DAYS;
 
 const ago = (iso: string | null | undefined) => {
   if (!iso) return null;
@@ -48,7 +49,7 @@ export default function ClientHeader({
   const open = roles.filter((r) => r.status === "open");
   const sharedOn = new Set(shared.map((s) => s.mandateId));
   const openNotShared = open.filter((r) => !sharedOn.has(r.id));
-  const waiting = shared.filter((s) => !s.feedback && s.sharedAt && nowMs() - new Date(s.sharedAt).getTime() > STALE_DAYS * DAY);
+  const waiting = shared.filter((s) => s.overdue && s.sharedAt);
   const oldestWaiting = waiting.length ? Math.max(...waiting.map((w) => Math.floor((nowMs() - new Date(w.sharedAt!).getTime()) / DAY))) : 0;
   const interviewsAsked = shared.filter((s) => s.interviewRequested && !s.interviewConfirmed).length;
   const interviewsSet = shared.filter((s) => s.interviewConfirmed).length;

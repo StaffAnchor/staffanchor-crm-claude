@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { toCsv, csvResponse } from "@/lib/csv";
+import { fetchPaged } from "@/lib/fetch-all-rows";
 
 // Mirrors the primary filter set used by candidates/[id]/page.tsx's `from`
 // reconstruction -- not every one of the ~15 filters on the Candidates page
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
       "candidate_number, full_name, email, phone, current_location, current_employer, current_job_title, category, sub_domain, total_experience_years, current_fixed_ctc, expected_fixed_ctc, notice_period, current_employment_status, highest_qualification, status, current_industry, role_level, role_type, work_mode, open_to_relocation, created_at"
     )
     .order(params.get("sort") === "updated" ? "updated_at" : "created_at", { ascending: false })
-    .limit(5000);
+    .order("id");
 
   const q = params.get("q");
   const category = params.get("category");
@@ -110,7 +111,7 @@ export async function GET(req: NextRequest) {
   if (noticePeriod) query = query.eq("notice_period", noticePeriod);
   if (recommendation) query = query.eq("recruiter_assessment->>overall_recommendation", recommendation);
 
-  const { data, error } = await query;
+  const { data, error } = await fetchPaged<Record<string, unknown>>((from, to) => query.range(from, to));
   if (error) return new Response(error.message, { status: 500 });
 
   // Only recognize keys this route actually knows how to render -- an

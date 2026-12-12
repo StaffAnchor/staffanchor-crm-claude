@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleCard } from "@/lib/role-card";
 import { clustersFor, rankCandidates, type MatchRow } from "@/lib/role-match";
 import { applyRoleInterest, interestForRole } from "@/lib/role-interest";
+import { matchPool } from "@/lib/match-pool";
 
 // For roles marked urgent: the people who match the role best (Perfect, then Close), in order, so Calls today can put the
 // ones who still lack details first. The ranking is the same one the role's Matches tab uses.
@@ -44,7 +45,7 @@ async function computeUrgentRoleMatches(supabase: SupabaseClient): Promise<{ rol
       const want = new Set<string>([...card.exact_worlds, ...card.adjacent_worlds.map((a) => a.slug)]);
       for (const ex of card.exact_worlds) for (const [w, v] of edges.get(ex) ?? []) if (v >= 0.5) want.add(w);
       const [{ data: pool }, { data: dismissed }, roleInterest] = await Promise.all([
-        supabase.rpc("role_match_candidates", { p_clusters: clustersFor(card, also), p_worlds: Array.from(want), p_limit: 900 }),
+        matchPool(supabase, clustersFor(card, also), Array.from(want)),
         supabase.from("match_dismissals").select("candidate_id").eq("mandate_id", m.id),
         interestForRole(supabase, m.id),
       ]);

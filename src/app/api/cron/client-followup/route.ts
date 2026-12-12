@@ -66,6 +66,7 @@ async function handler(req: NextRequest) {
       "id, stage_updated_at, mandate_id, client_followup_count, client_followup_last_sent_at, candidates(full_name), mandates(id, role_title, client_name)"
     )
     .eq("stage", "submitted")
+    .is("client_feedback", null)
     .lt("stage_updated_at", earliestCutoff);
 
   if (error) {

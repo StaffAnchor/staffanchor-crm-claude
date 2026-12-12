@@ -9,6 +9,7 @@ import type { RoleCard } from "@/lib/role-card";
 import { clustersFor, rankCandidates, type MatchRow } from "@/lib/role-match";
 import { applyRoleInterest, interestForRole } from "@/lib/role-interest";
 import { withHeartbeat } from "@/lib/cron-heartbeat";
+import { matchPool } from "@/lib/match-pool";
 
 // Automatic "a role that fits you" alert on WhatsApp, for the people who tapped "Activate on WhatsApp" on the jobs site
 // (whatsapp_opt_in_source = 'activation_message'). They were told they would get matching roles, so this keeps that promise.
@@ -110,7 +111,7 @@ async function handler(req: NextRequest) {
       const want = new Set<string>([...card.exact_worlds, ...card.adjacent_worlds.map((a) => a.slug)]);
       for (const ex of card.exact_worlds) for (const [w, v] of edges.get(ex) ?? []) if (v >= 0.5) want.add(w);
       const [{ data: pool }, { data: dismissed }, roleInterest] = await Promise.all([
-        admin.rpc("role_match_candidates", { p_clusters: clustersFor(card, also), p_worlds: Array.from(want), p_limit: 900 }),
+        matchPool(admin, clustersFor(card, also), Array.from(want)),
         admin.from("match_dismissals").select("candidate_id").eq("mandate_id", m.id),
         interestForRole(admin, m.id),
       ]);

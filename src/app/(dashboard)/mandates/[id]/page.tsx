@@ -50,6 +50,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { FillProbabilityTile } from "./fill-probability-tile";
 import { loadClaimInfo } from "@/lib/claims";
 import { computeFillProbability } from "@/lib/fill-probability";
+import { CLIENT_LINK_COLUMNS, CLIENT_WAIT_DAYS, clientPile, isOverdue, sharedAt, type ClientLink } from "@/lib/client-status";
 
 function daysOpen(createdAt: string) {
   const ms = Date.now() - new Date(createdAt).getTime();
@@ -87,15 +88,13 @@ export default async function MandateDetailPage({
 
   // Everything else on the page needs only this mandate's id (or its client), so it all starts together instead of one
   // query after another. A query builder only sends when awaited, so each is wrapped to start now and awaited below.
-  const STALE_DAYS = 4;
-  const staleCutoff = new Date(Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const q = {
     viewer: Promise.resolve(supabase.auth.getUser()).then(async ({ data: { user } }) => (user ? (await supabase.from("profiles").select("role").eq("id", user.id).single()).data : null)),
     links: Promise.resolve(
       supabase
         .from("candidate_mandate_links")
         .select(
-          "id, added_by, match_source, stage, in_shortlist, stage_source, stage_updated_at, client_decision_at, rejected_from_stage, rejection_reason, rejection_category, date_of_joining, call_disposition, call_disposition_note, vendor_update_note, vendor_update_note_at, created_at, call_paid_at, call_due_at, match_score, match_score_breakdown, match_assessment, viewed_at, client_feedback, client_pass_reason, client_pass_note, client_note, share_review, candidates(id, full_name, email, phone, current_location, expected_fixed_ctc, source_channel, acquisition_source, readiness_missing, category, sub_domain, total_experience_years, current_fixed_ctc, recruiter_assessment, work_mode, open_to_relocation, notice_period, segment_data, current_employer, current_job_title, career_timeline_resume, career_timeline_profile, owner_id, resume_file_url, stability_score, talent_micro_index, ai_summary, created_by, created_by_user, source)"
+          "id, added_by, match_source, stage, in_shortlist, stage_source, stage_updated_at, client_decision_at, shortlisted_at, rejected_from_stage, rejection_reason, rejection_category, date_of_joining, call_disposition, call_disposition_note, vendor_update_note, vendor_update_note_at, created_at, call_paid_at, call_due_at, match_score, match_score_breakdown, match_assessment, viewed_at, client_feedback, client_pass_reason, client_pass_note, client_note, share_review, candidates(id, full_name, email, phone, current_location, expected_fixed_ctc, source_channel, acquisition_source, readiness_missing, category, sub_domain, total_experience_years, current_fixed_ctc, recruiter_assessment, work_mode, open_to_relocation, notice_period, segment_data, current_employer, current_job_title, career_timeline_resume, career_timeline_profile, owner_id, resume_file_url, stability_score, talent_micro_index, ai_summary, created_by, created_by_user, source)"
         )
         .eq("mandate_id", id)
     ),
@@ -108,7 +107,7 @@ export default async function MandateDetailPage({
     token: Promise.resolve(supabase.from("shortlist_tokens").select("token, first_opened_at, last_opened_at, open_count").eq("mandate_id", id).maybeSingle()),
     contacts: mandate.client_id ? Promise.resolve(supabase.from("client_contacts").select("id, full_name, email, is_primary").eq("client_id", mandate.client_id).order("is_primary", { ascending: false })) : Promise.resolve({ data: [] as { id: string; full_name: string; email: string | null; is_primary: boolean }[] }),
     resources: mandate.client_id ? Promise.resolve(supabase.from("client_resources").select("id, kind, name, url, storage_path, content_type").eq("client_id", mandate.client_id).order("created_at", { ascending: true })) : Promise.resolve({ data: [] as { id: string; kind: string; name: string; url: string | null; storage_path: string | null; content_type: string | null }[] }),
-    stale: Promise.resolve(supabase.from("candidate_mandate_links").select("stage_updated_at, candidates(full_name)").eq("mandate_id", id).eq("stage", "submitted").lt("stage_updated_at", staleCutoff)),
+    stale: Promise.resolve(supabase.from("candidate_mandate_links").select(`${CLIENT_LINK_COLUMNS}, candidates(full_name)`).eq("mandate_id", id).limit(1000)),
     assignments: Promise.resolve(supabase.from("mandate_assignments").select("freelancer_id, profiles(id, full_name, email, role)").eq("mandate_id", id)),
     staff: Promise.resolve(supabase.from("profiles").select("id, full_name, email, role").order("full_name")),
     allCandidates: Promise.resolve(supabase.from("candidates").select("id, full_name, category, sub_domain, current_employer").order("created_at", { ascending: false }).limit(500)),
@@ -282,16 +281,9 @@ export default async function MandateDetailPage({
   // Same staleness check the daily email digest runs, but instant here --
   // no need to wait for cron to see it once you're already on the page.
   //
-  // Keyed off stage === "submitted" AND stage_updated_at, NOT the legacy
-  // in_shortlist/client_feedback/shortlisted_at columns -- those only get
-  // written by the public client-shortlist-link flow. The common real-world
-  // path (e.g. Kiwi Kisan / Amit Sharma: client coordinates by phone/email,
-  // recruiter records the Yes/No via the Stage dropdown) never touches
-  // those columns, so this used to keep insisting "awaiting client
-  // feedback" even after the candidate had already moved to Client
-  // Shortlisted, Offer, or Placed. Once stage has moved off "submitted"
-  // at all, that IS the feedback.
-  const { data: staleLinks } = await q.stale;
+  const { data: clientRows } = await q.stale;
+  const checkedAt = new Date().getTime();
+  const staleLinks = ((clientRows ?? []) as unknown as (ClientLink & { candidates: unknown })[]).filter((l) => isOverdue(l, checkedAt));
 
   const { data: assignments } = await q.assignments;
   const { data: allStaffProfiles } = await q.staff;
@@ -348,9 +340,7 @@ export default async function MandateDetailPage({
   // the relevant field. See mandates/page.tsx / mandates-grid.tsx for the
   // list-view equivalent of this logic.
   const pipelineCount = (links ?? []).length;
-  const submittedCount = (links ?? []).filter((l) =>
-    ["submitted", "client_interview", "offer", "placed"].includes(l.stage)
-  ).length;
+  const submittedCount = (links ?? []).filter((l) => clientPile(l) !== null).length;
   // Derived live from candidate_mandate_links, never a stored column --
   // single source of truth for "how many of this mandate's openings have
   // we actually filled" (see mandates.headcount / basic-details-panel.tsx).
@@ -393,7 +383,7 @@ export default async function MandateDetailPage({
   let nextAction: NextActionItem | null = null;
   if (mandate.status === "open" && !mandate.is_archived) {
     if (assignedStaff.length === 0) nextAction = { text: "Nobody is working this mandate yet. Assign a recruiter.", href: "#staffing", cta: "Assign" };
-    else if (staleNames.length > 0) nextAction = { text: `${mandate.client_name} has not given feedback on ${staleNames.slice(0, 2).join(", ")}${staleNames.length > 2 ? ` and ${staleNames.length - 2} more` : ""}, shared ${STALE_DAYS}+ days ago. Follow up.` };
+    else if (staleNames.length > 0) nextAction = { text: `${mandate.client_name} has not given feedback on ${staleNames.slice(0, 2).join(", ")}${staleNames.length > 2 ? ` and ${staleNames.length - 2} more` : ""}, shared ${CLIENT_WAIT_DAYS}+ days ago. Follow up.` };
     else if (pipelineCount === 0) nextAction = { text: "No candidates yet. Review the best matches from the database and add the right ones.", href: "#best-matches", cta: "See matches" };
     else if (submittedCount === 0) nextAction = { text: `${pipelineCount} candidate${pipelineCount === 1 ? "" : "s"} in the pipeline, none shared with the client. Shortlist and submit.` };
   }
@@ -656,7 +646,7 @@ export default async function MandateDetailPage({
             blurb: "Everyone the client can see, in piles by where they stand: waiting, shortlisted, interview, offer, placed or passed (with the reason).",
             group: "main",
             icon: <Send className="h-3.5 w-3.5" />,
-            badge: <span className="text-[13px] tabular-nums text-slate-400">{(links ?? []).filter((l) => l.in_shortlist).length}</span>,
+            badge: <span className="text-[13px] tabular-nums text-slate-400">{(links ?? []).filter((l) => clientPile(l) !== null).length}</span>,
             content: (
               <div className="space-y-5">
                 <SubmittedBoard
@@ -664,7 +654,7 @@ export default async function MandateDetailPage({
                   mandateLabel={`${mandate.role_title} — ${mandate.client_name}`}
                   clientName={mandate.client_name ?? "the client"}
                   rows={(links ?? [])
-                    .filter((l) => l.in_shortlist || ["submitted", "client_interview", "client_shortlisted", "offer", "placed"].includes(l.stage as string) || (l.client_feedback === "not_interested" && !!l.client_decision_at))
+                    .filter((l) => clientPile(l) !== null)
                     .map((l) => {
                       const c = l.candidates as unknown as { id: string; full_name: string | null; current_job_title: string | null; current_employer: string | null } | null;
                       return {
@@ -678,7 +668,7 @@ export default async function MandateDetailPage({
                         passReason: (l.client_pass_reason as string | null) ?? null,
                         passNote: (l.client_pass_note as string | null) ?? null,
                         decisionAt: (l.client_decision_at as string | null) ?? null,
-                        sharedAt: (l.stage_updated_at as string | null) ?? null,
+                        sharedAt: sharedAt(l),
                         joiningDate: (l.date_of_joining as string | null) ?? null,
                       };
                     })

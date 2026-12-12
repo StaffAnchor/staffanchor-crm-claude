@@ -40,6 +40,7 @@ import { STAGE_ORDER, STAGE_LABELS, computeFunnel, pct as pctRate } from "../../
 import { RECRUITER_REJECTION_REASONS, CLIENT_REJECTION_REASONS } from "@/lib/mandate-stage";
 import { computeFillProbability } from "@/lib/fill-probability";
 import { ACTION_LABELS, type TimeSavedActionType } from "@/lib/time-saved";
+import { clientPile, isOverdue } from "@/lib/client-status";
 
 const CTC_BANDS: { label: string; min: number; max: number }[] = [
   { label: "0–5L", min: 0, max: 5 },
@@ -188,6 +189,9 @@ export default async function ReportsPage({
     stage: string;
     mandate_id: string;
     in_shortlist: boolean | null;
+    client_feedback: string | null;
+    client_decision_at: string | null;
+    shortlisted_at: string | null;
     confirmed_interview_at: string | null;
     stage_updated_at: string | null;
     date_of_joining: string | null;
@@ -196,7 +200,7 @@ export default async function ReportsPage({
   }>(
     supabase,
     "candidate_mandate_links",
-    "candidate_id, added_by, stage, mandate_id, in_shortlist, confirmed_interview_at, stage_updated_at, date_of_joining, stage_source, rejection_category"
+    "candidate_id, added_by, stage, mandate_id, in_shortlist, client_feedback, client_decision_at, shortlisted_at, confirmed_interview_at, stage_updated_at, date_of_joining, stage_source, rejection_category"
   );
   const allLinks = links ?? [];
 
@@ -286,20 +290,17 @@ export default async function ReportsPage({
   // a candidate whose client feedback was recorded by hand via the Stage
   // dropdown (the common case) would sail past Client Shortlisted/Offer/
   // Placed and still show up here as "awaiting feedback" forever.
-  const STALE_DAYS = 4;
-  const staleCutoff = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
-  const submittedByMandateAttn = new Set<string>();
-  const staleMandateIds = new Set<string>();
+  const nowAt = new Date().getTime();
   const staleFeedbackByMandate: Record<string, number> = {};
   const pipelineCountByMandate: Record<string, number> = {};
   const submittedCountByMandate: Record<string, number> = {};
   allLinks.forEach((l) => {
     pipelineCountByMandate[l.mandate_id] = (pipelineCountByMandate[l.mandate_id] ?? 0) + 1;
-    if (["submitted", "client_interview", "client_shortlisted", "offer", "placed"].includes(l.stage)) {
+    if (clientPile(l) !== null) {
       submittedByMandateAttn.add(l.mandate_id);
       submittedCountByMandate[l.mandate_id] = (submittedCountByMandate[l.mandate_id] ?? 0) + 1;
     }
-    if (l.stage === "submitted" && l.stage_updated_at && new Date(l.stage_updated_at).getTime() < staleCutoff) {
+    if (isOverdue(l, nowAt)) {
       staleMandateIds.add(l.mandate_id);
       staleFeedbackByMandate[l.mandate_id] = (staleFeedbackByMandate[l.mandate_id] ?? 0) + 1;
     }

@@ -9,6 +9,7 @@ import WhatsAppInbox, { type ContactInfo } from "./whatsapp-inbox";
 import CandidatesSubNav from "../candidates/candidates-sub-nav";
 import { loadClaimInfo, staffNames, type ClaimInfo } from "@/lib/claims";
 import type { RowClaims } from "@/components/claims/claim-chips";
+import { fetchPaged } from "@/lib/fetch-all-rows";
 
 // Everyone who has messaged the StaffAnchor WhatsApp number, newest first, with a
 // reply box. Candidates who message first (from the "Message us on WhatsApp"
@@ -17,12 +18,16 @@ import type { RowClaims } from "@/components/claims/claim-chips";
 export default async function WhatsAppPage() {
   const supabase = await createClient();
   const since = new Date(new Date().getTime() - 30 * 86_400_000).toISOString();
-  const { data } = await supabase
-    .from("whatsapp_messages")
-    .select("id, created_at, candidate_id, direction, to_phone, body_preview, status, error, template_name, media_path, media_name")
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(2000);
+  const { data } = await fetchPaged<WaMessage>(
+    (from, to) =>
+      supabase
+        .from("whatsapp_messages")
+        .select("id, created_at, candidate_id, direction, to_phone, body_preview, status, error, template_name, media_path, media_name")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .range(from, to),
+    5000,
+  );
 
   const conversations = groupConversations((data ?? []) as WaMessage[], new Date().getTime());
   const ids = Array.from(new Set(conversations.map((c) => c.candidateId).filter((v): v is string => !!v)));

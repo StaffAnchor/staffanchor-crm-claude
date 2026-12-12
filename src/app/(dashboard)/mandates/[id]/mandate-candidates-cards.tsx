@@ -395,7 +395,7 @@ export default function MandateCandidatesCards({
       : l.in_shortlist
         ? { tone: "go", title: l.client_feedback ? `Client feedback: ${l.client_feedback.replace(/_/g, " ")}` : "With the client. Waiting for their feedback.", detail: l.client_feedback ? undefined : "Follow up if you hear nothing in a few days." }
         : rec === "Not a Fit" && !memory
-          ? { tone: "stop", title: "Probably not a fit", detail: a?.red_flags[0] ?? "The fit read says no. If you think the data is wrong, call and confirm.", actions: (<><button type="button" onClick={() => setRejectRow(l)} className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-rose-700">Reject</button><button type="button" onClick={() => setTab("details")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700">Call anyway</button></>) }
+          ? { tone: "stop", title: "Not a fit", detail: a?.red_flags[0] ?? "The fit read says no. If you think the data is wrong, call and confirm.", actions: (<><button type="button" onClick={() => setRejectRow(l)} className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-rose-700">Reject</button><button type="button" onClick={() => setTab("details")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700">Call anyway</button></>) }
           : !logged
             ? { tone: "info", title: "Call them first", detail: toConfirm ? `Confirm ${toConfirm}.` : "No call on record yet." }
             : !ds.done

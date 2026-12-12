@@ -5,6 +5,8 @@ import { type MandateSummary, type HealthSignal } from "./mandates-grid";
 import RolesFeed from "./roles-feed";
 import { Card } from "@/components/ui/card";
 import MandateRequestLinkPanel from "@/components/mandate-request-link-panel";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { CLIENT_LINK_COLUMNS, clientPile, isOverdue, type ClientLink } from "@/lib/client-status";
 
 // A single filter group in the left sidebar: a field name, plus every
 // distinct value seen for it across all mandates (so the list is always
@@ -108,10 +110,7 @@ export default async function MandatesPage({
   // an unbounded select here was flagged in the July 2026 gap analysis as
   // a scaling risk. If this cap is ever actually hit, the KPI strip should
   // move to a server-side aggregate instead of raising the number further.
-  const { data: links } = await supabase
-    .from("candidate_mandate_links")
-    .select("mandate_id, stage, stage_updated_at")
-    .limit(20000);
+  const { data: links } = await fetchAllRows<ClientLink & { mandate_id: string; stage: string }>(supabase, "candidate_mandate_links", `mandate_id, ${CLIENT_LINK_COLUMNS}`);
   const countsByMandate: Record<string, number> = {};
   const submittedByMandate: Record<string, number> = {};
   const staleFeedbackByMandate: Record<string, number> = {};
@@ -119,31 +118,16 @@ export default async function MandatesPage({
   // single source of truth for "how many of this mandate's openings have
   // we actually filled." See mandates.headcount / mandates/[id]/page.tsx.
   const placedByMandate: Record<string, number> = {};
-  // Same 4-day staleness threshold the mandate detail page's client-feedback
-  // nudge already uses -- surfaced here too so it's visible without opening
-  // every mandate one at a time.
-  //
-  // Keyed off stage === "submitted" AND stage_updated_at, NOT the legacy
-  // in_shortlist/client_feedback/shortlisted_at columns -- those only get
-  // written by the public client-shortlist-link flow. The far more common
-  // real path is a recruiter recording the client's verbal/email Yes/No by
-  // hand via the Stage dropdown (client_relayed), which never touched those
-  // legacy columns, so a candidate could sail all the way to Offer/Placed
-  // and this nudge would still insist the client hadn't responded. Once
-  // stage has moved off "submitted" at all, that IS the feedback -- no
-  // more nagging, and the clock naturally resets on every real transition
-  // since stage_updated_at updates with it.
-  const STALE_DAYS = 4;
-  const staleCutoff = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+  const checkedAt = new Date().getTime();
   (links ?? []).forEach((l) => {
     countsByMandate[l.mandate_id] = (countsByMandate[l.mandate_id] ?? 0) + 1;
-    if (["submitted", "client_interview", "offer", "placed"].includes(l.stage)) {
+    if (clientPile(l) !== null) {
       submittedByMandate[l.mandate_id] = (submittedByMandate[l.mandate_id] ?? 0) + 1;
     }
     if (l.stage === "placed") {
       placedByMandate[l.mandate_id] = (placedByMandate[l.mandate_id] ?? 0) + 1;
     }
-    if (l.stage === "submitted" && l.stage_updated_at && new Date(l.stage_updated_at).getTime() < staleCutoff) {
+    if (isOverdue(l, checkedAt)) {
       staleFeedbackByMandate[l.mandate_id] = (staleFeedbackByMandate[l.mandate_id] ?? 0) + 1;
     }
   });

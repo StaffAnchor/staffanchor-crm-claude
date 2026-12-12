@@ -10,6 +10,7 @@ import { passReasonLabel } from "@/lib/pass-reasons";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { pullBackFromClient } from "@/lib/pull-back";
+import { clientPile } from "@/lib/client-status";
 
 export type SubmittedRow = {
   id: string;
@@ -38,15 +39,7 @@ const PILES: { key: Pile; title: string; hint: string; icon: typeof Clock; tone:
   { key: "pulled", title: "Pulled back, still visible", hint: "Marked withdrawn, but the client can still open them", icon: Undo2, tone: "text-amber-700 bg-amber-50" },
 ];
 
-function pileOf(r: SubmittedRow): Pile {
-  if (r.stage === "pulled_back") return "pulled";
-  if (r.stage === "placed") return "placed";
-  if (r.stage === "offer") return "offer";
-  if (r.stage === "client_interview" || r.stage === "client_shortlisted") return "interview";
-  if (r.stage === "rejected" || r.clientFeedback === "not_interested") return "passed";
-  if (r.clientFeedback === "interested") return "shortlisted";
-  return "waiting";
-}
+const pileOf = (r: SubmittedRow): Pile => clientPile({ stage: r.stage, in_shortlist: true, client_feedback: r.clientFeedback }) as Pile;
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
 const daysAgo = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)) : null);

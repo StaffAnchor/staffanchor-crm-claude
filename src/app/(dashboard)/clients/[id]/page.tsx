@@ -16,6 +16,7 @@ import { Tabs } from "@/components/ui/tabs";
 import ClientHeader from "./client-header";
 import { Briefcase, Globe2, Users as UsersIcon, Receipt } from "lucide-react";
 import ClientPortalOverview, { type SharedCandidate } from "./client-portal-overview";
+import { CLIENT_LINK_COLUMNS, clientPile, isOverdue, sharedAt, type ClientLink } from "@/lib/client-status";
 
 export default async function ClientDetailPage({
   params,
@@ -54,7 +55,7 @@ export default async function ClientDetailPage({
   const { data: links } = mandateIds.length
     ? await supabase
         .from("candidate_mandate_links")
-        .select("mandate_id, stage")
+        .select(`mandate_id, ${CLIENT_LINK_COLUMNS}, requested_interview_at, confirmed_interview_at`)
         .in("mandate_id", mandateIds)
     : { data: [] as { mandate_id: string; stage: string | null }[] };
 
@@ -101,14 +102,18 @@ export default async function ClientDetailPage({
     at: r.client_decision_at,
   }));
 
-  const headerShared = ((sharedRows ?? []) as unknown as { mandate_id: string; client_feedback: string | null; shortlisted_at: string | null; client_decision_at: string | null; requested_interview_at: string | null; confirmed_interview_at: string | null }[]).map((r) => ({
-    mandateId: r.mandate_id,
-    feedback: r.client_feedback,
-    sharedAt: r.shortlisted_at,
-    decidedAt: r.client_decision_at,
-    interviewRequested: !!r.requested_interview_at,
-    interviewConfirmed: !!r.confirmed_interview_at,
-  }));
+  const checkedAt = new Date().getTime();
+  // Counted from every link, so people recorded by changing the stage are included, not only those on the portal.
+  const headerShared = ((links ?? []) as unknown as (ClientLink & { mandate_id: string; requested_interview_at: string | null; confirmed_interview_at: string | null })[])
+    .filter((l) => clientPile(l) !== null)
+    .map((l) => ({
+      mandateId: l.mandate_id,
+      overdue: isOverdue(l, checkedAt),
+      sharedAt: sharedAt(l),
+      decidedAt: l.client_decision_at ?? null,
+      interviewRequested: !!l.requested_interview_at,
+      interviewConfirmed: !!l.confirmed_interview_at,
+    }));
   const { data: invoiceRows } = await supabase.from("historical_invoices").select("invoice_date, net_amount, gross_amount, currency").eq("client_id", id);
 
   const funnelStats = computeFunnel((links ?? []).map((l) => l.stage));

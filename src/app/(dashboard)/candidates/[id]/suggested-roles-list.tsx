@@ -143,7 +143,7 @@ export default function SuggestedRolesList({ candidateId, items, openRoles, hasC
             <Sparkles className="h-4 w-4 text-teal-600" aria-hidden /> Roles that may suit this person
           </h2>
           <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
-            Open roles whose must-haves are checked against this CV, with the evidence. A doubt is something to confirm with them, not a no. They are not in any pipeline until you add them.
+            Open roles whose must-haves are checked against this CV, with the evidence. A doubt is something to confirm with them, not a no. This is an AI reading of the CV; Matches on a role uses the recorded facts, so the two can differ. They are not in any pipeline until you add them.
           </p>
         </div>
         <button
