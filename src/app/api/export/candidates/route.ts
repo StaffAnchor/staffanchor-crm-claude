@@ -111,7 +111,8 @@ export async function GET(req: NextRequest) {
   if (noticePeriod) query = query.eq("notice_period", noticePeriod);
   if (recommendation) query = query.eq("recruiter_assessment->>overall_recommendation", recommendation);
 
-  const { data, error } = await fetchPaged<Record<string, unknown>>((from, to) => query.range(from, to));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await fetchPaged<any>((from, to) => query.range(from, to));
   if (error) return new Response(error.message, { status: 500 });
 
   // Only recognize keys this route actually knows how to render -- an
