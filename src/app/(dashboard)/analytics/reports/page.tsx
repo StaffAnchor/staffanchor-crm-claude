@@ -291,6 +291,8 @@ export default async function ReportsPage({
   // dropdown (the common case) would sail past Client Shortlisted/Offer/
   // Placed and still show up here as "awaiting feedback" forever.
   const nowAt = new Date().getTime();
+  const submittedByMandateAttn = new Set<string>();
+  const staleMandateIds = new Set<string>();
   const staleFeedbackByMandate: Record<string, number> = {};
   const pipelineCountByMandate: Record<string, number> = {};
   const submittedCountByMandate: Record<string, number> = {};
