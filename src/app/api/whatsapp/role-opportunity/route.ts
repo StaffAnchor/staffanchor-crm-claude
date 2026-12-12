@@ -4,6 +4,8 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { sendWhatsAppTemplate, roleOpportunityTemplate, oneLine } from "@/lib/whatsapp";
 import { supabaseStore } from "@/lib/whatsapp-bot/store";
 import { phoneKey } from "@/lib/whatsapp-threads";
+import { loadClaimInfo } from "@/lib/claims";
+import { autoClaim } from "@/lib/claim-actions";
 import { renderOpportunityMessage } from "@/lib/whatsapp-template-text";
 
 export const runtime = "nodejs";
@@ -60,6 +62,9 @@ export async function POST(req: NextRequest) {
   const store = supabaseStore(admin);
   let noPhone = 0;
   let optedOut = 0;
+  // People a teammate has claimed are left to that teammate.
+  let claimed = 0;
+  const claims = await loadClaimInfo(supabase, ids, user.id, () => "");
   let already = 0;
   const eligible: { id: string; first: string; key: string }[] = [];
 
@@ -67,6 +72,10 @@ export async function POST(req: NextRequest) {
     const key = phoneKey(c.phone);
     if (c.phone_hold || !key || key.length !== 10) {
       noPhone++;
+      continue;
+    }
+    if (claims[c.id]?.claims.some((x) => !x.mine)) {
+      claimed++;
       continue;
     }
     if (recentlySent.has(c.id)) {
@@ -94,10 +103,11 @@ export async function POST(req: NextRequest) {
       },
       noPhone,
       optedOut,
+      claimed,
       alreadySent: already,
     });
   }
-  if (dryRun) return NextResponse.json({ ok: true, dryRun: true, willSend: eligible.length, noPhone, optedOut, alreadySent: already, over });
+  if (dryRun) return NextResponse.json({ ok: true, dryRun: true, willSend: eligible.length, noPhone, optedOut, claimed, alreadySent: already, over });
 
   let sent = 0;
   let failed = 0;
@@ -113,6 +123,7 @@ export async function POST(req: NextRequest) {
       template_name: templateName,
       meta_message_id: res.ok ? res.metaMessageId : null,
       error: res.ok ? null : res.error,
+      sent_by: user.id,
     });
     if (res.ok) {
       sent++;
@@ -127,8 +138,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // One person at a time is a personal approach, so it claims them. A bulk send does not.
+  if (sent === 1 && all.length === 1) await autoClaim(supabase, user.id, eligible[0].id, mandateId);
   if (sent > 0) {
     await admin.from("audit_log").insert({ actor: user.id, action: "role_opportunity_whatsapp", entity: "mandate", entity_id: mandateId, detail: { sent, failed, template: templateName } });
   }
-  return NextResponse.json({ ok: true, sent, failed, noPhone, optedOut, alreadySent: already, over, error: firstError });
+  return NextResponse.json({ ok: true, sent, failed, noPhone, optedOut, claimed, alreadySent: already, over, error: firstError });
 }

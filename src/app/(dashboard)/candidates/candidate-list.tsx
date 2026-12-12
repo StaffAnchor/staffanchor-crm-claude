@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FileUp, MessageCircle, Mic, Phone, Layers, Star, ClipboardList } from "lucide-react";
 import PaidCallBadge from "@/components/paid-call-badge";
+import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
+import ContactGuard, { noteIntent, okToContact } from "@/components/claims/contact-guard";
 import type { PaidCall } from "@/lib/paid-calls";
 import { sourceChannelLabel } from "@/lib/candidate-source-label";
 import CandidatePanel, { type PanelFocus } from "./candidate-panel";
@@ -14,7 +16,6 @@ import type { CandidateRow, MandateLink, OpenMandate, SourceJob } from "./candid
 // Keys: j / k move, Enter opens, x selects, w opens WhatsApp, / goes to search, Esc closes the panel.
 
 export type LastCall = { at: string; outcome: string | null };
-export type ListClaim = { mandateId: string; label: string; mine: boolean };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
@@ -73,7 +74,7 @@ export default function CandidateList({
   mandateLinksByCandidate: Record<string, MandateLink[]>;
   sourceJobByCandidate: Record<string, SourceJob>;
   paidCalls: Record<string, PaidCall>;
-  claimsByCandidate: Record<string, ListClaim[]>;
+  claimsByCandidate: Record<string, RowClaims>;
   voiceIds: string[];
   poolLabels: Record<string, string>;
   lastCalls: Record<string, LastCall>;
@@ -111,12 +112,15 @@ export default function CandidateList({
         onToggle(c.id);
       } else if (e.key === "w") {
         const href = waHref(c.phone);
-        if (href) window.open(href, "_blank", "noopener");
+        if (href && okToContact(c.full_name, claimsByCandidate[c.id]?.claims)) {
+          void noteIntent(c.id);
+          window.open(href, "_blank", "noopener");
+        }
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [candidates, cursor, open, onToggle]);
+  }, [candidates, cursor, open, onToggle, claimsByCandidate]);
 
   const current = open ? candidates.find((c) => c.id === open.id) : undefined;
 
@@ -146,8 +150,8 @@ export default function CandidateList({
             c.notice_period ? (c.notice_period === "Immediate" ? "Immediate" : `${c.notice_period} notice`) : null,
           ].filter(Boolean).join(" · ");
           return (
+            <ContactGuard key={c.id} className="block" candidateId={c.id} name={c.full_name} claims={claimsByCandidate[c.id]?.claims}>
             <div
-              key={c.id}
               ref={(el) => {
                 rows.current[i] = el;
               }}
@@ -194,15 +198,7 @@ export default function CandidateList({
                     <step.Icon className="h-3.5 w-3.5" /> {step.label}
                   </button>
                 </div>
-                {claimsByCandidate[c.id] && (
-                  <div className="mt-1 flex min-w-0 flex-col items-start gap-1">
-                    {claimsByCandidate[c.id].map((cl) => (
-                      <span key={`${cl.mandateId}-${cl.label}`} title={cl.label} className={`max-w-full truncate rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${cl.mine ? "bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"}`}>
-                        {cl.label}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <ClaimChips row={claimsByCandidate[c.id]} />
                 <p className="mt-1.5 truncate text-[15px] tabular-nums text-slate-700 dark:text-slate-300">
                   {pay}
                   {ratio !== null && (
@@ -235,6 +231,7 @@ export default function CandidateList({
                 </div>
               </div>
             </div>
+            </ContactGuard>
           );
         })}
       </div>

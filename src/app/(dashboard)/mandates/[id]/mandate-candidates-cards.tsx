@@ -2,6 +2,7 @@
 
 import type { ClaimInfo } from "@/lib/claims";
 import { ClaimBar, ClaimChip } from "./claim-bar";
+import ContactGuard from "@/components/claims/contact-guard";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -104,6 +105,7 @@ export default function MandateCandidatesCards({
   voiceByCandidate = {},
   waVoiceByCandidate = {},
   claimsByCandidate = {},
+  isAdmin = false,
 }: {
   rows: MandateCandidateRow[];
   sort?: PipelineSort;
@@ -113,6 +115,7 @@ export default function MandateCandidatesCards({
   voiceByCandidate?: Record<string, { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }>;
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
   claimsByCandidate?: Record<string, ClaimInfo>;
+  isAdmin?: boolean;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -399,6 +402,7 @@ export default function MandateCandidatesCards({
               ? { tone: "warn", title: `${left?.length ?? "A few"} thing${left?.length === 1 ? "" : "s"} left before you can share`, detail: toConfirm ? `Still needed: ${toConfirm}.` : undefined, actions: <button type="button" onClick={() => setTab("details")} className="rounded-lg bg-amber-600 px-3 py-1.5 text-[13px] font-semibold text-white">Finish details</button> }
               : { tone: "go", title: "Ready to share with the client", detail: "The call and every detail the client needs are done.", actions: <button type="button" onClick={() => void shortlist(l)} className="rounded-lg bg-teal-600 px-3 py-1.5 text-[13px] font-semibold text-white">Share with client</button> };
     return (
+      <ContactGuard candidateId={c.id} mandateId={mandateId} name={c.full_name} claims={claimsByCandidate[c.id]?.claims}>
       <div className="flex min-h-0 flex-col">
         <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
         <div className="flex flex-wrap items-start gap-4 border-b border-slate-100 p-5 dark:border-slate-800">
@@ -414,7 +418,7 @@ export default function MandateCandidatesCards({
             </select>
             {canAct && (l.in_shortlist ? (
               followUp && !l.client_feedback ? (
-                <a href={followUp} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title={`Opens a draft to ${contact?.full_name} in your mail app. Nothing is sent until you send it.`}><Mail className="h-3.5 w-3.5" /> Follow up with client</a>
+                <a href={followUp} data-claim-handled className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title={`Opens a draft to ${contact?.full_name} in your mail app. Nothing is sent until you send it.`}><Mail className="h-3.5 w-3.5" /> Follow up with client</a>
               ) : null
             ) : rec === "Not a Fit" ? (
               <button type="button" onClick={() => setRejectRow(l)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-300 px-3 text-[13px] font-semibold text-rose-700 hover:bg-rose-50"><X className="h-3.5 w-3.5" /> Reject</button>
@@ -460,7 +464,7 @@ export default function MandateCandidatesCards({
               {next.actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{next.actions}</div>}
             </div>
           )}
-          <ClaimBar candidateId={c.id} mandateId={mandateId} name={c.full_name} info={claimsByCandidate[c.id]} />
+          <ClaimBar candidateId={c.id} mandateId={mandateId} name={c.full_name} info={claimsByCandidate[c.id]} isAdmin={isAdmin} />
           <KeyFacts l={l} voice={voice} wa={waVoiceByCandidate[c.id]} />
           {curTab === "overview" && (
             <div className="space-y-4">
@@ -668,6 +672,7 @@ export default function MandateCandidatesCards({
           )}
         </div>
       </div>
+      </ContactGuard>
     );
   }
 

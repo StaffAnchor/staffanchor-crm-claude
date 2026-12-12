@@ -59,6 +59,8 @@ export interface LoggedMessage {
   template_name?: string | null;
   meta_message_id?: string | null;
   error?: string | null;
+  /** The recruiter who pressed Send. Empty for the assistant's own messages. */
+  sent_by?: string | null;
 }
 
 export interface Store {
@@ -205,6 +207,7 @@ export function supabaseStore(admin: SupabaseClient): Store {
         template_name: m.template_name ?? null,
         meta_message_id: m.meta_message_id ?? null,
         error: m.error ?? null,
+        sent_by: m.sent_by ?? null,
       });
     },
     async countBotMessagesSince(key, sinceIso, template) {

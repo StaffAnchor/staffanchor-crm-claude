@@ -61,7 +61,7 @@ export default function PipelineTemplateActions({
       const { d } = await call(review, { preview: true, ...(review === "details" ? { only } : {}) });
       if (d.ok === false || !d.preview) return { ok: false, error: d.error ?? "Couldn't prepare the message." } as const;
       if (review === "opportunity" && (!d.preview.recipients || d.preview.recipients < 1)) {
-        return { ok: false, error: d.alreadySent ? "Already sent in the last 30 days." : d.optedOut ? "They opted out of automatic messages." : d.noPhone ? "No usable mobile number." : "This person can't be messaged right now." } as const;
+        return { ok: false, error: d.claimed ? "A teammate has claimed them." : d.alreadySent ? "Already sent in the last 30 days." : d.optedOut ? "They opted out of automatic messages." : d.noPhone ? "No usable mobile number." : "This person can't be messaged right now." } as const;
       }
       return { ok: true, preview: d.preview } as const;
     },
@@ -74,7 +74,7 @@ export default function PipelineTemplateActions({
       const { res, d } = await call(review, review === "details" ? { only } : {});
       if (!res.ok || d.ok === false) return { ok: false, text: d.error ?? "That didn't work. Nothing was sent." };
       if (review === "opportunity") {
-        return d.sent > 0 ? { ok: true, text: "Sent on WhatsApp." } : { ok: false, text: d.alreadySent ? "Already sent in the last 30 days." : d.optedOut ? "They opted out." : d.noPhone ? "No mobile number." : (d.error ?? "Not sent.") };
+        return d.sent > 0 ? { ok: true, text: "Sent on WhatsApp." } : { ok: false, text: d.claimed ? "A teammate has claimed them." : d.alreadySent ? "Already sent in the last 30 days." : d.optedOut ? "They opted out." : d.noPhone ? "No mobile number." : (d.error ?? "Not sent.") };
       }
       if (review === "details") {
         return { ok: true, text: d.via === "email" ? "WhatsApp wasn't possible, so we emailed them a link." : d.via === "whatsapp_template" ? "Sent as the approved WhatsApp template." : "Asked in the WhatsApp chat." };

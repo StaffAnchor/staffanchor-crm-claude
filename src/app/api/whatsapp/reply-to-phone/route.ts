@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { sendWhatsAppFreeform } from "@/lib/whatsapp";
 import { WINDOW_MS, phoneKey } from "@/lib/whatsapp-threads";
+import { autoClaim } from "@/lib/claim-actions";
 
 // A recruiter replies to a WhatsApp conversation by phone number. Works for people
 // who are not in the candidate database yet. WhatsApp only allows free-form
@@ -62,5 +63,6 @@ export async function POST(req: NextRequest) {
   await supabase.from("whatsapp_contacts").upsert({ phone_key: key, bot_paused: true, needs_human: false }, { onConflict: "phone_key" });
 
   if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 200 });
+  if (typeof candidateId === "string") await autoClaim(supabase, user.id, candidateId);
   return NextResponse.json({ ok: true });
 }

@@ -159,6 +159,7 @@ export default function PoolList({ rows }: { rows: PoolRow[] }) {
               <div className="flex shrink-0 flex-col items-stretch gap-1.5">
                 <WhatsAppMenu
                   phone={r.phone}
+                  candidateId={r.candidate_id}
                   templates={candidateTemplates(r.full_name, { me, candidateId: r.candidate_id, missing: gapKeys(r) }).filter((t) => t.key !== "intro")}
                   className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 />

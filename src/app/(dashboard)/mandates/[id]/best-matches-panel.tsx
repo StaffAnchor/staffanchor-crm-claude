@@ -13,6 +13,8 @@ import { notAFitLabel, STRENGTH_FLAGS } from "@/lib/not-a-fit-reasons";
 import { clustersFor, familyMap, rankCandidates, type MatchRow } from "@/lib/role-match";
 import { applyRoleInterest, interestForRole } from "@/lib/role-interest";
 import { applyCallMemory, loadCallMemory } from "@/lib/call-memory";
+import { loadClaimInfo, staffNames, type ClaimInfo } from "@/lib/claims";
+import type { RowClaims } from "@/components/claims/claim-chips";
 
 // The best people in the whole database for this role, found and ranked automatically: write the role card from the
 // mandate, then rank everyone against it, in three groups with the reasons shown.
@@ -120,6 +122,12 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
 
   // Facts shown on the right-hand card of each match: stability, voice notes, and whether anyone has called them.
   const shownIds = shownRanked.map((r) => r.row.candidate_id);
+  const {
+    data: { user: viewer },
+  } = await supabase.auth.getUser();
+  const claimInfo = await loadClaimInfo(supabase, shownIds, viewer?.id, await staffNames(supabase)).catch((): Record<string, ClaimInfo> => ({}));
+  const claims: Record<string, RowClaims> = {};
+  for (const [id, info] of Object.entries(claimInfo)) if (info.claims.length || info.unreachable) claims[id] = { claims: info.claims, unreachable: info.unreachable };
   const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
   const parts = await Promise.all(chunk(shownIds, 60).map((ids) => Promise.all([
     supabase.from("candidates").select("id, stability_score").in("id", ids),
@@ -150,7 +158,7 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
 
   return (
     <div className="space-y-4">
-      <RankedGroups mandateId={mandateId} roleTitle={mandateRow.role_title} roleCluster={mandateRow.role_cluster} cities={card.cities} ranked={shownRanked} memory={memoryShown} extra={extra} history={history} reached={Object.fromEntries(((outreachRows ?? []) as { candidate_id: string; status: string; sent_at: string }[]).map((o) => [o.candidate_id, { status: o.status, at: o.sent_at }]))} />
+      <RankedGroups mandateId={mandateId} roleTitle={mandateRow.role_title} roleCluster={mandateRow.role_cluster} cities={card.cities} ranked={shownRanked} memory={memoryShown} extra={extra} history={history} claims={claims} reached={Object.fromEntries(((outreachRows ?? []) as { candidate_id: string; status: string; sent_at: string }[]).map((o) => [o.candidate_id, { status: o.status, at: o.sent_at }]))} />
       <details className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         <summary className="cursor-pointer text-[14px] font-semibold text-slate-700 dark:text-slate-200">Change what we look for <span className="font-normal text-slate-400">(role type, cities, pay, other roles that also count)</span></summary>
         <div className="mt-3 space-y-4">

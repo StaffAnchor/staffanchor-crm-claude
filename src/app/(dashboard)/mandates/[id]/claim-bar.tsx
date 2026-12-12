@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ClaimInfo } from "@/lib/claims";
+import { okToContact } from "@/components/claims/contact-guard";
 
 const when = (iso: string) => {
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -26,15 +27,18 @@ export function ClaimChip({ info, mandateId }: { info?: ClaimInfo; mandateId: st
 }
 
 // In the open profile: say who is on this person, and let the recruiter take or let go of them.
-export function ClaimBar({ candidateId, mandateId, name, info }: { candidateId: string; mandateId: string; name: string; info?: ClaimInfo }) {
+export function ClaimBar({ candidateId, mandateId, name, info, isAdmin = false }: { candidateId: string; mandateId: string; name: string; info?: ClaimInfo; isAdmin?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const mine = info?.claims.find((c) => c.mine && c.mandateId === mandateId);
-  const other = info?.claims.find((c) => !c.mine);
+  // A teammate's claim on this role matters most; one on another role is only a warning.
+  const taken = info?.claims.find((c) => !c.mine && c.mandateId === mandateId);
+  const other = taken ?? info?.claims.find((c) => !c.mine);
 
-  async function call(action: "claim" | "release") {
-    if (action === "claim" && other && !window.confirm(`${other.byName} is already reaching out to ${name}. Reach out as well?`)) return;
+  async function call(action: "claim" | "release" | "takeover") {
+    if (action === "claim" && !okToContact(name, info?.claims)) return;
+    if (action === "takeover" && !window.confirm(`Take ${name} over from ${taken?.byName} on this role?`)) return;
     setBusy(true);
     setErr(null);
     const res = await fetch("/api/claims", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidateId, mandateId, action }) });
@@ -64,6 +68,8 @@ export function ClaimBar({ candidateId, mandateId, name, info }: { candidateId: 
       </div>
       {mine ? (
         <button type="button" onClick={() => call("release")} disabled={busy} className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-600 ring-1 ring-slate-300 hover:bg-white disabled:opacity-60 dark:text-slate-300 dark:ring-slate-600">Let go</button>
+      ) : taken ? (
+        isAdmin ? <button type="button" onClick={() => call("takeover")} disabled={busy} className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-600 ring-1 ring-slate-300 hover:bg-white disabled:opacity-60 dark:text-slate-300 dark:ring-slate-600">Take over</button> : null
       ) : (
         <button type="button" onClick={() => call("claim")} disabled={busy} className="shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-60">{busy ? "Saving…" : "I'll reach out"}</button>
       )}

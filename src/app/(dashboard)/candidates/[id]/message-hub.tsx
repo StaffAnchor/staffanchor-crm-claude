@@ -95,6 +95,7 @@ export default function MessageHub({
           {phone ? (
             <WhatsAppMenu
               phone={phone}
+              candidateId={candidateId}
               templates={candidateTemplates(candidateName, { me, candidateId, missing: missingKeys }).filter((t) => t.key !== "intro")}
               onIntroduce={() => setSharing(true)}
               onSend={() => logActivity(candidateId, "whatsapp")}

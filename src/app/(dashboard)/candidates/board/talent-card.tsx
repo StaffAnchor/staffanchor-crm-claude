@@ -169,6 +169,7 @@ export default function TalentCard({ c, mandates, lists = [], memberOf = [] }: {
         {c.resume_signed_url && <ResumePreview signedUrl={c.resume_signed_url} fileName={(c.resume_file_url ?? `${c.full_name}-resume`).replace(/^resumes\//, "")} label="CV" candidateId={c.id} />}
         <WhatsAppMenu
           phone={c.phone}
+          candidateId={c.id}
           templates={candidateTemplates(c.full_name, { me, candidateId: c.id, missing: c.readiness_missing }).filter((t) => t.key !== "intro")}
           className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50"
         />

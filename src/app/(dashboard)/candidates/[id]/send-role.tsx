@@ -11,7 +11,7 @@ export default function SendRole({ candidateId, candidateName, email, roles, cha
   const [open, setOpen] = useState(inline);
   const [mandateId, setMandateId] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ messages: string[]; note?: string; recipients: number; noPhone: number; optedOut: number; alreadySent: number } | null>(null);
+  const [preview, setPreview] = useState<{ messages: string[]; note?: string; recipients: number; noPhone: number; optedOut: number; claimed: number; alreadySent: number } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -33,7 +33,7 @@ export default function SendRole({ candidateId, candidateName, email, roles, cha
       const j = await call({ preview: true });
       const p = j.preview as { messages?: string[]; note?: string; recipients?: number } | undefined;
       if (!p) setErr((j.error as string) ?? "Could not prepare the message.");
-      else setPreview({ messages: p.messages ?? [], note: p.note, recipients: p.recipients ?? 0, noPhone: Number(j.noPhone ?? 0), optedOut: Number(j.optedOut ?? 0), alreadySent: Number(j.alreadySent ?? 0) });
+      else setPreview({ messages: p.messages ?? [], note: p.note, recipients: p.recipients ?? 0, noPhone: Number(j.noPhone ?? 0), optedOut: Number(j.optedOut ?? 0), claimed: Number(j.claimed ?? 0), alreadySent: Number(j.alreadySent ?? 0) });
     } catch {
       setErr("The connection dropped. Try again.");
     }
@@ -97,13 +97,13 @@ export default function SendRole({ candidateId, candidateName, email, roles, cha
                     <p key={i} className="whitespace-pre-wrap rounded-lg bg-white px-3 py-2 text-[14px] text-slate-800 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700">{m}</p>
                   ))}
                   {preview.note && <p className="text-[13px] text-slate-500">{preview.note}</p>}
-                  <button type="button" onClick={send} disabled={busy} className="rounded-ros-md bg-teal-600 px-4 py-1.5 text-[14px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                  <button type="button" data-contact="ask" onClick={send} disabled={busy} className="rounded-ros-md bg-teal-600 px-4 py-1.5 text-[14px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
                     {busy ? "Sending…" : "Send on WhatsApp"}
                   </button>
                 </>
               ) : (
                 <p className="text-[14px] text-amber-700 dark:text-amber-300">
-                  Cannot send on WhatsApp: {preview.noPhone ? "no usable mobile number" : preview.optedOut ? "they opted out" : preview.alreadySent ? "this role was already sent in the last 30 days" : "not possible right now"}.
+                  Cannot send on WhatsApp: {preview.noPhone ? "no usable mobile number" : preview.optedOut ? "they opted out" : preview.claimed ? "a teammate has claimed them" : preview.alreadySent ? "this role was already sent in the last 30 days" : "not possible right now"}.
                 </p>
               )}
             </div>

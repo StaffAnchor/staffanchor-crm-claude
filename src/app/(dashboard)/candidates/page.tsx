@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { SlidersHorizontal, AlertTriangle, Upload, FolderKanban, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { loadPaidCalls } from "@/lib/paid-calls";
-import { loadClaimInfo, type ClaimInfo } from "@/lib/claims";
+import { loadClaimInfo, myClaimedIds, type ClaimInfo } from "@/lib/claims";
+import type { RowClaims } from "@/components/claims/claim-chips";
 import { loadCallToday } from "@/lib/call-today";
 import { after } from "next/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
@@ -461,8 +462,10 @@ export default async function CandidatesPage({
   } else if (queue === "untouched") {
     const { data: untouched } = await supabase.rpc("untouched_candidate_ids", { p_limit: 3000 });
     topIds = (untouched ?? []) as string[];
+  } else if (queue === "claimed") {
+    topIds = await myClaimedIds(supabase, currentUser?.id);
   }
-  if (queue === "call" || queue === "fits" || queue === "untouched") topPageIds = (topIds ?? []).slice(rangeFrom, rangeTo + 1);
+  if (queue === "call" || queue === "fits" || queue === "untouched" || queue === "claimed") topPageIds = (topIds ?? []).slice(rangeFrom, rangeTo + 1);
 
   // Applies every filter to a given query builder. Shared by the data query
   // (below) and the count query so page-of-rows and total-matching-count
@@ -848,15 +851,9 @@ export default async function CandidatesPage({
   // Who has said they will reach out to someone on this page, and for which role.
   const claimerName = new Map((teamMembers ?? []).map((m) => [m.id, m.full_name || m.email]));
   const claimInfo = await loadClaimInfo(supabase, (candidates ?? []).map((c) => c.id as string), currentUser?.id, (uid) => claimerName.get(uid) ?? "A teammate").catch((): Record<string, ClaimInfo> => ({}));
-  const claimedRoleIds = Array.from(new Set(Object.values(claimInfo).flatMap((i) => i.claims.map((c) => c.mandateId))));
-  const { data: claimedRoles } = claimedRoleIds.length
-    ? await supabase.from("mandates").select("id, role_title, client_name").in("id", claimedRoleIds)
-    : { data: [] };
-  const claimedRoleById = new Map(((claimedRoles ?? []) as { id: string; role_title: string; client_name: string }[]).map((m) => [m.id, `${m.role_title} (${m.client_name})`]));
-  const claimsByCandidate: Record<string, { mandateId: string; label: string; mine: boolean }[]> = {};
+  const claimsByCandidate: Record<string, RowClaims> = {};
   for (const [candidateId, info] of Object.entries(claimInfo)) {
-    if (!info.claims.length) continue;
-    claimsByCandidate[candidateId] = info.claims.map((c) => ({ mandateId: c.mandateId, mine: c.mine, label: `Claimed for ${claimedRoleById.get(c.mandateId) ?? "a role"} by ${c.byName}` }));
+    if (info.claims.length || info.unreachable) claimsByCandidate[candidateId] = { claims: info.claims, unreachable: info.unreachable };
   }
 
   // The last logged call for each person on this page.

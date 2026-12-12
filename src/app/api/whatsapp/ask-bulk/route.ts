@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { askMissingDetails, planAsk, previewAsk, type SkipReason } from "@/lib/ask-missing";
+import { loadClaimInfo } from "@/lib/claims";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -29,9 +30,13 @@ export async function POST(req: NextRequest) {
   const ids = (Array.isArray(body.candidateIds) ? body.candidateIds : []).filter((x): x is string => typeof x === "string");
   const dryRun = body.dryRun === true;
   if (ids.length === 0) return NextResponse.json({ error: "Choose at least one candidate." }, { status: 400 });
-  const batch = ids.slice(0, MAX_PER_CALL);
+  // People a teammate has claimed are left to that teammate.
+  const claims = await loadClaimInfo(supabase, ids, user.id, () => "");
+  const free = ids.filter((id) => !claims[id]?.claims.some((c) => !c.mine));
+  const batch = free.slice(0, MAX_PER_CALL);
 
-  const skipped: Partial<Record<SkipReason, number>> = {};
+  const skipped: Partial<Record<SkipReason | "claimed", number>> = {};
+  if (free.length < ids.length) skipped.claimed = ids.length - free.length;
   const bump = (r: SkipReason | undefined) => {
     const k = r ?? "no_phone";
     skipped[k] = (skipped[k] ?? 0) + 1;
@@ -51,7 +56,7 @@ export async function POST(req: NextRequest) {
         recipients.push({ id, name: p.cand?.full_name ?? "Unnamed", route: p.plan, message: pv.ok ? pv.preview.messages.join("\n\n") : "" });
       } else bump(p.skip);
     }
-    return NextResponse.json({ ok: true, dryRun: true, considered: batch.length, over: Math.max(0, ids.length - batch.length), window, template, skipped, recipients });
+    return NextResponse.json({ ok: true, dryRun: true, considered: batch.length, over: Math.max(0, free.length - batch.length), window, template, skipped, recipients });
   }
 
   let sentWindow = 0;
@@ -70,5 +75,5 @@ export async function POST(req: NextRequest) {
     }
     await new Promise((res) => setTimeout(res, GAP_MS));
   }
-  return NextResponse.json({ ok: true, considered: batch.length, over: Math.max(0, ids.length - batch.length), sentWindow, sentTemplate, failed, skipped, error: firstError });
+  return NextResponse.json({ ok: true, considered: batch.length, over: Math.max(0, free.length - batch.length), sentWindow, sentTemplate, failed, skipped, error: firstError });
 }

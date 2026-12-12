@@ -298,7 +298,7 @@ export default function BenchTable({
       } else {
         const parts = [`${body.sent} sent`];
         if (body.failed) parts.push(`${body.failed} failed${body.error ? ` (${body.error})` : ""}`);
-        const skipped = (body.noPhone ?? 0) + (body.optedOut ?? 0) + (body.alreadySent ?? 0);
+        const skipped = (body.noPhone ?? 0) + (body.optedOut ?? 0) + (body.alreadySent ?? 0) + (body.claimed ?? 0);
         if (skipped) parts.push(`${skipped} skipped (no mobile, opted out, or already sent)`);
         setAddMsg({ ok: !body.failed || body.sent > 0, text: `WhatsApp: ${parts.join(", ")}.` });
         setPicked(new Set());
@@ -778,6 +778,7 @@ export default function BenchTable({
                   </button>
                   <WhatsAppMenu
                     phone={r.phone}
+                    candidateId={r.candidate_id}
                     templates={candidateTemplates(r.full_name, { me, candidateId: r.candidate_id, missing: gapKeys(r) }).filter((t) => t.key !== "intro")}
                     className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                   />

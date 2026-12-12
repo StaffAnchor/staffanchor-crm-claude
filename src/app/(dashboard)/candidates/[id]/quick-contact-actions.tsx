@@ -65,6 +65,7 @@ export default function QuickContactActions({
       )}
       <WhatsAppMenu
         phone={phone}
+        candidateId={candidateId}
         context={{ name: candidateName }}
         templates={candidateTemplates(candidateName, { me, candidateId, missing }).filter((t) => t.key !== "intro")}
         onIntroduce={() => setSharing(true)}

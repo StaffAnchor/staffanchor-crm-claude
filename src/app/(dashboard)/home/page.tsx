@@ -9,6 +9,8 @@ import { loadWaiting, type WaitingItem } from "@/lib/waiting-queue";
 import { inr, loadFees, loadPlaced, type PlacedResult } from "@/lib/anchor/data";
 import { loadUninvoiced } from "@/lib/uninvoiced";
 import AnchorBox from "@/components/anchor/anchor-box";
+import { myClaims } from "@/lib/claims";
+import { lapsesSoon } from "@/lib/claim-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -61,14 +63,17 @@ export default async function HomePage() {
   const noReplies: { items: ClientReply[]; unseen: number } = { items: [], unseen: 0 };
   const noWaiting: WaitingItem[] = [];
   const noPlaced: PlacedResult = { rows: [], counts: { "30": 0, "60": 0, "90": 0, life: 0 } };
-  const [desk, replies, waiting, placed, fees, uninvoiced] = await Promise.all([
+  const [desk, replies, waiting, placed, fees, uninvoiced, claimed] = await Promise.all([
     loadTodayDesk(supabase, user.id, name),
     loadClientReplies(supabase).catch(() => noReplies),
     admin ? loadWaiting(admin).catch(() => noWaiting) : Promise.resolve(noWaiting),
     loadPlaced(supabase, 30).catch(() => noPlaced),
     isAdmin && admin ? loadFees(admin, 30).catch(() => null) : Promise.resolve(null),
     isAdmin && admin ? loadUninvoiced(admin).catch(() => []) : Promise.resolve([]),
+    myClaims(supabase, user.id).catch((): { id: string; expiresAt: string }[] => []),
   ]);
+  const now = new Date().getTime();
+  const lapsing = claimed.filter((c) => lapsesSoon(c.expiresAt, now)).length;
 
   const decisions = desk.decisions.length + desk.moreDecisions;
   const employers = waiting.filter((w) => w.kind === "employer").length;
@@ -90,6 +95,16 @@ export default async function HomePage() {
           </p>
         </div>
       </header>
+
+      {claimed.length > 0 && (
+        <a href="/candidates?queue=claimed" className="block border-b border-slate-200/80 px-4 py-3 text-[15px] text-slate-800 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/50">
+          <b>
+            You said you&apos;d reach out to {claimed.length} {claimed.length === 1 ? "person" : "people"}.
+          </b>{" "}
+          {lapsing > 0 ? <span className="font-semibold text-amber-700 dark:text-amber-400">{lapsing} will be freed within a day if you don&apos;t contact them. </span> : null}
+          See them →
+        </a>
+      )}
 
       {uninvoiced.length > 0 && (
         <a href="/placements?view=invoices" className="block border-b border-slate-200/80 bg-amber-50/60 px-4 py-3 text-[15px] text-amber-900 hover:bg-amber-50 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-100">

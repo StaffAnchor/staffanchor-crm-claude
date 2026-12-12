@@ -64,6 +64,7 @@ export default function AskMissingDetails({ candidateId, missing }: { candidateI
       ) : (
         <>
           <button
+            data-contact="ask"
             onClick={() => setReviewing(true)}
             disabled={state === "loading"}
             title="Automatic: StaffAnchor's WhatsApp asks them in the chat if their 24-hour window is open, or sends the approved profile-details template if it is closed (Meta charges per template). If there is no WhatsApp route it emails them a link."

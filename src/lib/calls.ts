@@ -1,3 +1,5 @@
+import { confirmClaims } from "@/components/claims/contact-guard";
+
 // Calling from the CRM: the phone's own dialer makes the call, the CRM remembers it was started, and when the recruiter
 // comes back a short sheet asks how it went. These helpers are shared by every Call button.
 
@@ -11,6 +13,7 @@ export const dialNumber = (phone: string | null | undefined): string | null => {
 /** Records the call as started, then hands over to the phone's dialer. Never blocks the call if recording fails. */
 export async function startCall(opts: { candidateId: string; mandateId?: string | null; phone: string | null | undefined; source?: string }) {
   const number = dialNumber(opts.phone);
+  if (!(await confirmClaims(opts.candidateId))) return false;
   if (!number) {
     // Not a number we can tidy up: still let the phone try it.
     if (opts.phone) window.location.href = `tel:${opts.phone}`;

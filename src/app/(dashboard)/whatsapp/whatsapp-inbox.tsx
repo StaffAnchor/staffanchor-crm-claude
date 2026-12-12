@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Archive, ArchiveRestore, Bot, Check, CheckCheck, Clock, MessageCircle, MoreHorizontal, Paperclip, Send, UserPlus } from "lucide-react";
 import { thankYouMessage } from "@/lib/missing-message";
 import AskMissingDetails from "../candidates/[id]/ask-missing-details";
+import ClaimScope from "@/components/claims/claim-scope";
+import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
 import { WINDOW_MS, formatPhone, type WaConversation } from "@/lib/whatsapp-threads";
 import { STATE_META, ago, statusOf, type WaState, type WaStatus } from "@/lib/whatsapp-status";
 import WhatsAppReview from "@/components/whatsapp-review";
@@ -60,6 +62,7 @@ export default function WhatsAppInbox({
   drafts,
   suggestions = {},
   urgentKeys = [],
+  claims = {},
 }: {
   conversations: WaConversation[];
   names: Record<string, string>;
@@ -69,6 +72,7 @@ export default function WhatsAppInbox({
   suggestions?: Record<string, { candidateId: string; name: string; phone: string | null }>;
   /** Phone keys that need a reply now: one rule shared with Today and the menu badge. */
   urgentKeys?: string[];
+  claims?: Record<string, RowClaims>;
 }) {
   const urgent = useMemo(() => new Set(urgentKeys), [urgentKeys]);
   const router = useRouter();
@@ -389,6 +393,7 @@ export default function WhatsAppInbox({
                       const text = (last.body_preview ?? "").replace(/\s+/g, " ").trim();
                       return text ? <span className="mt-0.5 block truncate text-xs text-slate-400">{last.direction === "outbound" ? "You: " : ""}{text}</span> : null;
                     })()}
+                    {c.candidateId && <ClaimChips row={claims[c.candidateId]} />}
                     <span className="mt-1 flex flex-wrap items-center gap-1">
                       {!c.candidateId && <span className="rounded bg-amber-50 px-1.5 py-px text-xs font-medium text-amber-700">Not in database</span>}
                       {st.state === "needs_you" && st.windowHoursLeft === null && <span className="rounded bg-slate-100 px-1.5 py-px text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Needs a template to reply</span>}
@@ -404,6 +409,7 @@ export default function WhatsAppInbox({
           </div>
 
           {active && status ? (
+            <ConversationClaims candidateId={active.candidateId} name={nameOf(active)} version={active.messages.length}>
             <div className="flex max-h-[70vh] flex-col rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                 <div className="min-w-0">
@@ -475,7 +481,7 @@ export default function WhatsAppInbox({
                   </button>
                 )}
                 {(status.state === "needs_you" || status.state === "can_wait") && windowLeft <= 0 && templateFlags?.followUp && (
-                  <button type="button" onClick={() => setFollowUp(true)} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1 font-semibold text-white hover:bg-emerald-500">
+                  <button type="button" data-contact="ask" onClick={() => setFollowUp(true)} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1 font-semibold text-white hover:bg-emerald-500">
                     <MessageCircle className="h-3.5 w-3.5" /> Send follow-up
                   </button>
                 )}
@@ -604,6 +610,7 @@ export default function WhatsAppInbox({
                         className={`flex-1 resize-none rounded-xl border px-3 py-2 text-[14px] dark:bg-slate-900 ${draft.trim() && suggestedText === draft ? "border-teal-200 bg-teal-50/50 dark:border-teal-900" : "border-slate-200 bg-white dark:border-slate-700"}`}
                       />
                       <button
+                        data-contact="ask"
                         onClick={send}
                         disabled={sending || !draft.trim()}
                         className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-teal-600 px-5 text-[15px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
@@ -633,7 +640,7 @@ export default function WhatsAppInbox({
                       {active.candidateId ? " Or email the candidate instead." : ""}
                     </p>
                     {templateFlags?.followUp ? (
-                      <button type="button" onClick={() => setFollowUp(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-emerald-500">
+                      <button type="button" data-contact="ask" onClick={() => setFollowUp(true)} className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-emerald-500">
                         <MessageCircle className="h-4 w-4" /> Review and send a follow-up
                       </button>
                     ) : templateFlags ? (
@@ -642,7 +649,7 @@ export default function WhatsAppInbox({
                     {active.candidateId && draft && (
                       <div className="mt-2 flex items-end gap-2">
                         <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={5} className="flex-1 resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-[14px] dark:border-slate-700 dark:bg-slate-900" />
-                        <button onClick={emailDraft} disabled={emailing || !draft.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-slate-800 px-4 text-[14px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
+                        <button data-contact="ask" onClick={emailDraft} disabled={emailing || !draft.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-slate-800 px-4 text-[14px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
                           {emailing ? "Sending…" : "Send by email"}
                         </button>
                       </div>
@@ -698,6 +705,7 @@ export default function WhatsAppInbox({
                 )}
               </div>
             </div>
+            </ConversationClaims>
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-[14px] text-slate-400 dark:border-slate-700">Select a conversation.</div>
           )}
@@ -721,6 +729,21 @@ export default function WhatsAppInbox({
           onDone={() => router.refresh()}
           onClose={() => setFollowUp(false)}
         />
+      )}
+    </div>
+  );
+}
+
+// Claims for the person in the open chat: who holds them, and a warning before replying to someone a teammate claimed.
+function ConversationClaims({ candidateId, name, version, children }: { candidateId: string | null; name: string; version: number; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      {candidateId ? (
+        <ClaimScope candidateId={candidateId} name={name} version={version}>
+          {children}
+        </ClaimScope>
+      ) : (
+        children
       )}
     </div>
   );

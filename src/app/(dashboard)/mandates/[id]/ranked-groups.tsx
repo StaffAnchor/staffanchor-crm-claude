@@ -16,6 +16,8 @@ import WhatsAppReview from "@/components/whatsapp-review";
 import { useWhatsAppTemplates } from "@/lib/use-whatsapp-templates";
 import { POOL_TIER_LABEL, type PoolTier } from "@/lib/talent-pool";
 import type { Ranked } from "@/lib/role-match";
+import ClaimScope from "@/components/claims/claim-scope";
+import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
 
 const GROUPS: { key: Ranked["bucket"]; label: string; blurb: string; tone: string }[] = [
   { key: "perfect", label: "Perfect", blurb: "Does this job today, sells the right thing, and city, pay and experience all line up.", tone: "bg-emerald-600" },
@@ -58,7 +60,7 @@ const REACHED_LABEL: Record<string, string> = { sent: "Messaged", interested: "S
 type Where = "all" | "here" | "reloc" | "unknown";
 const RELOC_OK = new Set(["Yes", "Maybe", "Depends upon Option"]);
 
-export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {}, history = {} }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }>; history?: Record<string, string[]> }) {
+export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {}, history = {}, claims = {} }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }>; history?: Record<string, string[]>; claims?: Record<string, RowClaims> }) {
   const router = useRouter();
   const flags = useWhatsAppTemplates();
   const [reviewing, setReviewing] = useState(false);
@@ -197,6 +199,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ")}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(r).join(" · ") || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
+            <ClaimChips row={claims[c.candidate_id]} />
           </button>
         </div>
       </li>
@@ -235,6 +238,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
       .filter(Boolean)
       .join(" · ");
     return (
+      <ClaimScope key={c.candidate_id} candidateId={c.candidate_id} name={name}>
       <div className="flex min-h-0 flex-col">
         <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
         <div className="flex flex-wrap items-start gap-4 border-b border-slate-100 p-5 dark:border-slate-800">
@@ -308,6 +312,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
           )}
         </div>
       </div>
+      </ClaimScope>
     );
   }
 
@@ -390,7 +395,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
           send={async () => {
             const { res, d } = await post({});
             if (!res.ok || d.ok === false) return { ok: false, text: d.error ?? "That didn't work. Nothing was sent." };
-            const skipped = (d.noPhone ?? 0) + (d.optedOut ?? 0) + (d.alreadySent ?? 0);
+            const skipped = (d.noPhone ?? 0) + (d.optedOut ?? 0) + (d.alreadySent ?? 0) + (d.claimed ?? 0);
             return { ok: d.sent > 0, text: `Sent to ${d.sent}.${skipped ? ` Skipped ${skipped} (no usable number, opted out, or messaged in the last 30 days).` : ""}${d.over ? ` ${d.over} more were not included, 20 per send.` : ""}${d.failed ? ` ${d.failed} failed.` : ""}` };
           }}
           onDone={() => {

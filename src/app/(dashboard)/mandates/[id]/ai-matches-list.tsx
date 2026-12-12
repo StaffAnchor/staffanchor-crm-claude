@@ -203,6 +203,7 @@ function Card({
               </button>
               <WhatsAppMenu
                 phone={m.phone}
+                candidateId={m.candidateId}
                 templates={candidateTemplates(m.name, { me, candidateId: m.candidateId, missing: m.missing, role: roleTitle }).filter((t) => t.key !== "intro")}
                 className="inline-flex h-9 items-center justify-center gap-1 rounded-lg text-[14px] text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50 dark:text-emerald-300 dark:ring-emerald-800"
               />

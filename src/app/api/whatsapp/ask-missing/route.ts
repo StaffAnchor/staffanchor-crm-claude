@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { askMissingDetails, previewAsk } from "@/lib/ask-missing";
+import { autoClaim } from "@/lib/claim-actions";
 
 export const runtime = "nodejs";
 
@@ -33,5 +34,6 @@ export async function POST(req: NextRequest) {
 
   const r = await askMissingDetails(admin, user.id, candidateId, { emailFallback: true, only });
   if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 200 });
+  await autoClaim(supabase, user.id, candidateId);
   return NextResponse.json({ ok: true, via: r.via, count: r.count, note: r.note });
 }

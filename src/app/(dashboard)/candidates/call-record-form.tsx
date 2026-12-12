@@ -654,7 +654,7 @@ export default function CallRecordForm({
               ) : (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <span className="text-[13px] text-rose-700 dark:text-rose-300">Missing: ask them to send it on WhatsApp</span>
-                  <WhatsAppMenu phone={p.phone} templates={waCv} context={{ name: p.full_name }} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-emerald-700" />
+                  <WhatsAppMenu phone={p.phone} templates={waCv} candidateId={p.id} context={{ name: p.full_name }} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-emerald-700" />
                 </div>
               )}
             </div>
@@ -769,7 +769,7 @@ export default function CallRecordForm({
             {busy === "wrong_number" ? "Saving…" : "Wrong number"}
           </button>
           {p.phone !== undefined && (
-            <WhatsAppMenu phone={p.phone} templates={waTemplates} context={{ name: p.full_name }} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-[14px] font-semibold text-emerald-800 hover:bg-emerald-100" />
+            <WhatsAppMenu phone={p.phone} templates={waTemplates} candidateId={p.id} context={{ name: p.full_name }} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-[14px] font-semibold text-emerald-800 hover:bg-emerald-100" />
           )}
         </div>
         {backOpen && (

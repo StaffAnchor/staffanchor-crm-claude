@@ -4,6 +4,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { followUpTemplate, oneLine, sendWhatsAppTemplate } from "@/lib/whatsapp";
 import { renderFollowUpMessage } from "@/lib/whatsapp-template-text";
 import { phoneKey, WINDOW_MS } from "@/lib/whatsapp-threads";
+import { autoClaim } from "@/lib/claim-actions";
 
 export const runtime = "nodejs";
 
@@ -54,5 +55,6 @@ export async function POST(req: NextRequest) {
   const res = await sendWhatsAppTemplate({ to: key, templateName: template, bodyParams: [first] });
   await admin.from("whatsapp_messages").insert({ candidate_id: candidateId, direction: "outbound", to_phone: key, body_preview: text, status: res.ok ? "sent" : "failed", template_name: template, meta_message_id: res.ok ? res.metaMessageId : null, error: res.ok ? null : res.error, sent_by: user.id });
   if (!res.ok) return NextResponse.json({ ok: false, error: res.error }, { status: 200 });
+  if (candidateId) await autoClaim(supabase, user.id, candidateId);
   return NextResponse.json({ ok: true });
 }

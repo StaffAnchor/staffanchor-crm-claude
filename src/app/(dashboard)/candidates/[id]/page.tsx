@@ -41,6 +41,7 @@ import { recordTiming } from "@/lib/page-timing";
 import ResumePreview from "./resume-preview";
 import SendRole from "./send-role";
 import ActionCenter from "./action-center";
+import ClaimScope from "@/components/claims/claim-scope";
 import TopTierStatus, { type TopTierData } from "./top-tier-status";
 import MessageHub from "./message-hub";
 import TodoList from "./todo-list";
@@ -968,6 +969,7 @@ export default async function CandidateDetailPage({
 
           {/* 2. Four buttons, always in the same place */}
           <div className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800">
+            <ClaimScope candidateId={candidate.id} name={candidate.full_name ?? "this person"}>
             <ActionCenter
               message={
                 <MessageHub
@@ -1035,6 +1037,7 @@ export default async function CandidateDetailPage({
                 </span>
               )}
             </ActionCenter>
+            </ClaimScope>
             {topTier.isSales && (
               <details className="mt-3 rounded-ros-lg border border-slate-200 px-3 py-2 dark:border-slate-700">
                 <summary className="cursor-pointer text-[14px] font-medium text-slate-600 dark:text-slate-300">Top-tier check <span className="font-normal text-slate-400">(experience, pay ratio, communication, open to work)</span></summary>

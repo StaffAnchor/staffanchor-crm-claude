@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { sendWhatsAppFreeform } from "@/lib/whatsapp";
 import { logTimeSaved } from "@/lib/time-saved";
+import { autoClaim } from "@/lib/claim-actions";
 
 // Sends a freeform WhatsApp reply -- either an AI draft accepted as-is or
 // edited by the recruiter first. Distinct from /api/whatsapp/send, which
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
   }
 
   await logMessage({ status: "sent", meta_message_id: result.metaMessageId });
+  await autoClaim(supabase, user.id, candidateId);
 
   // Only log time saved when the recruiter actually used the AI draft
   // (as-is or edited) -- if they discarded it and wrote something totally

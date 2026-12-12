@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { sendEmail, renderEmailShell } from "@/lib/mail";
 import { whatsappEmailLine } from "@/lib/whatsapp-entry";
+import { autoClaim } from "@/lib/claim-actions";
 
 export const runtime = "nodejs";
 
@@ -37,6 +39,10 @@ export async function POST(req: NextRequest) {
       }),
     });
     await supabase.from("audit_log").insert({ actor: user.id, action: "missing_details_message_emailed", entity: "candidate", entity_id: cand.id, detail: { to: cand.email } });
+    // Recorded as contact, so the candidate no longer shows as "nobody has contacted" and a claim on them stays alive.
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (key) await createServiceClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key).from("profile_outreach").insert({ candidate_id: cand.id, status: "sent", to_email: cand.email, sent_by: user.id });
+    await autoClaim(supabase, user.id, cand.id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Candidate email failed", err);

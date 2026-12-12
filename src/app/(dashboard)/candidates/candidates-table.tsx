@@ -25,7 +25,8 @@ import {
 import ResumePreview from "./[id]/resume-preview";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import PaidCallBadge from "@/components/paid-call-badge";
-import CandidateList, { type LastCall, type ListClaim } from "./candidate-list";
+import CandidateList, { type LastCall } from "./candidate-list";
+import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
 import type { PaidCall } from "@/lib/paid-calls";
 import { isRecruiterDrivenSource, sourceChannelLabel } from "@/lib/candidate-source-label";
 import { Button } from "@/components/ui/button";
@@ -1195,7 +1196,7 @@ export default function CandidatesTable({
   /** Candidates on this page who added a voice note with an application. */
   voiceIds?: string[];
   paidCalls?: Record<string, PaidCall>;
-  claimsByCandidate?: Record<string, ListClaim[]>;
+  claimsByCandidate?: Record<string, RowClaims>;
   lastCalls?: Record<string, LastCall>;
   /** On the Call today queue: why each person is on it. */
   callWhy?: Record<string, string>;
@@ -1241,6 +1242,7 @@ export default function CandidatesTable({
   }
   const [ready, setReady] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const claimedSelected = [...selected].filter((id) => claimsByCandidate[id]?.claims.some((c) => !c.mine));
   const [waOpen, setWaOpen] = useState(false);
   const ratings = useProfileRatings();
   const [draggedKey, setDraggedKey] = useState<string | null>(null);
@@ -1601,6 +1603,7 @@ export default function CandidatesTable({
     recent: "asked in the last 30 days",
     no_template: "window closed and no template set up",
     no_email: "no email",
+    claimed: "claimed by a teammate",
   };
   const skippedText = (s?: Record<string, number>) =>
     Object.entries(s ?? {})
@@ -1822,6 +1825,12 @@ export default function CandidatesTable({
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-teal-50 border-b border-teal-100">
           <p className="text-[13px] font-semibold text-teal-800">{selected.size} selected</p>
+          {claimedSelected.length > 0 && (
+            <p className="order-last w-full text-[13px] font-medium text-amber-800 dark:text-amber-300">
+              {claimedSelected.length} of them {claimedSelected.length === 1 ? "is" : "are"} claimed by a teammate. Automatic WhatsApp skips them; emails and manual messages do not.{" "}
+              <button type="button" onClick={() => setSelected((prev) => new Set([...prev].filter((id) => !claimedSelected.includes(id))))} className="font-semibold underline">Untick them</button>
+            </p>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -2163,6 +2172,7 @@ export default function CandidatesTable({
                         {c.full_name}
                       </p>
                     </Link>
+                    <ClaimChips row={claimsByCandidate[c.id]} className="ml-1 max-w-[280px]" />
                     <ProfileRatingBadge row={ratings.get(c.id)} />
                     {paidCalls[c.id] && (
                       <span className="ml-1 inline-flex shrink-0">

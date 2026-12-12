@@ -5,6 +5,7 @@ import { MessageCircle, ChevronDown, Copy, Check } from "lucide-react";
 import { whatsappLink, type WhatsAppTemplate } from "@/lib/whatsapp-link";
 import { MANUAL_TEXT } from "@/components/whatsapp-mode";
 import WhatsAppComposer from "@/components/whatsapp-composer";
+import { confirmClaims, noteIntent } from "@/components/claims/contact-guard";
 import { useWhatsAppOpen, WhatsAppOpenSwitch } from "@/lib/use-whatsapp-open";
 
 // "WhatsApp" button with a short list of ready-made messages. Picking one
@@ -12,13 +13,18 @@ import { useWhatsAppOpen, WhatsAppOpenSwitch } from "@/lib/use-whatsapp-open";
 // recruiter can edit it there before sending.
 export default function WhatsAppMenu({
   phone,
+  candidateId,
+  mandateId,
   templates,
-  onSend,
+  onSend: onSent,
   onIntroduce,
   context,
   className,
 }: {
   phone: string | null | undefined;
+  // When the chat is with someone on file: warns if a teammate claimed them, and claims them when the role is clear.
+  candidateId?: string;
+  mandateId?: string | null;
   templates: WhatsAppTemplate[];
   onSend?: (templateKey: string) => void;
   // When given, the first entry is "Share an opportunity…" and opens the opportunity picker instead of a fixed message.
@@ -32,6 +38,15 @@ export default function WhatsAppMenu({
   const [composing, setComposing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const wa = useWhatsAppOpen();
+
+  function onSend(key: string) {
+    if (candidateId) void noteIntent(candidateId, mandateId);
+    onSent?.(key);
+  }
+  async function toggle() {
+    if (!open && candidateId && !(await confirmClaims(candidateId, context?.name ?? undefined))) return;
+    setOpen((o) => !o);
+  }
 
   async function copy(key: string, text: string) {
     let ok = false;
@@ -70,9 +85,9 @@ export default function WhatsAppMenu({
   if (!phone || !whatsappLink(phone, "x")) return null;
 
   return (
-    <div ref={ref} className="relative inline-block">
+    <div ref={ref} className="relative inline-block" data-claim-handled>
       {composing && <WhatsAppComposer phone={phone} name={context?.name} role={context?.role} onClose={() => setComposing(false)} onUsed={() => onSend?.("custom")} />}
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} className={className} title={MANUAL_TEXT}>
+      <button type="button" onClick={() => void toggle()} aria-haspopup="menu" aria-expanded={open} className={className} title={MANUAL_TEXT}>
         <MessageCircle className="w-3 h-3" /> WhatsApp <ChevronDown className="w-3 h-3 opacity-60" />
       </button>
       {open && (

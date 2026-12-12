@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight, MessageCircle, Phone } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import PaidCallBadge from "@/components/paid-call-badge";
+import ClaimScope from "@/components/claims/claim-scope";
 import { createClient } from "@/lib/supabase/client";
 import { MISSING_LABEL } from "@/lib/readiness";
 import type { PaidCall } from "@/lib/paid-calls";
@@ -105,6 +106,7 @@ export default function CandidatePanel({
 
   return (
     <Drawer open onClose={onClose} title={c.full_name} widthClassName="max-w-2xl">
+      <ClaimScope candidateId={c.id} name={c.full_name} version={`${links.length}-${saved ?? ""}`}>
       <div className="space-y-5">
         <div>
           <p className="text-[14px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer, c.current_location].filter(Boolean).join(" · ")}</p>
@@ -199,6 +201,7 @@ export default function CandidatePanel({
           )}
         </div>
       </div>
+      </ClaimScope>
     </Drawer>
   );
 }

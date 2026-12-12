@@ -43,7 +43,7 @@ export default function MandateBulkActionsBar({
   const [waOpen, setWaOpen] = useState(false);
   const templates = useWhatsAppTemplates();
   // "WhatsApp the opportunity" with the approved template: preview who gets it, then send.
-  const [oppPlan, setOppPlan] = useState<{ loading: boolean; error?: string; willSend?: number; noPhone?: number; optedOut?: number; alreadySent?: number; over?: number } | null>(null);
+  const [oppPlan, setOppPlan] = useState<{ loading: boolean; error?: string; willSend?: number; noPhone?: number; optedOut?: number; claimed?: number; alreadySent?: number; over?: number } | null>(null);
   const [oppSending, setOppSending] = useState(false);
 
   const selectedCandidateIds = () =>
@@ -61,7 +61,7 @@ export default function MandateBulkActionsBar({
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || d.ok === false) setOppPlan({ loading: false, error: d.error ?? "Could not check these candidates." });
-      else setOppPlan({ loading: false, willSend: d.willSend, noPhone: d.noPhone, optedOut: d.optedOut, alreadySent: d.alreadySent, over: d.over });
+      else setOppPlan({ loading: false, willSend: d.willSend, noPhone: d.noPhone, optedOut: d.optedOut, claimed: d.claimed, alreadySent: d.alreadySent, over: d.over });
     } catch {
       setOppPlan({ loading: false, error: "Network error. Try again." });
     }
@@ -79,7 +79,7 @@ export default function MandateBulkActionsBar({
       const d = await res.json().catch(() => ({}));
       if (!res.ok || d.ok === false) setMessage({ type: "error", text: d.error ?? "That didn't work. Try again." });
       else {
-        const skipped = (d.noPhone ?? 0) + (d.optedOut ?? 0) + (d.alreadySent ?? 0);
+        const skipped = (d.noPhone ?? 0) + (d.optedOut ?? 0) + (d.alreadySent ?? 0) + (d.claimed ?? 0);
         setMessage({
           type: d.failed && !d.sent ? "error" : "success",
           text: `WhatsApp: ${d.sent} sent${d.failed ? `, ${d.failed} failed${d.error ? ` (${d.error})` : ""}` : ""}${skipped ? `, ${skipped} skipped` : ""}${d.over ? `. ${d.over} more were not included (20 per click)` : ""}.`,
@@ -431,11 +431,11 @@ export default function MandateBulkActionsBar({
             <span className="text-rose-700">{oppPlan.error}</span>
           ) : (oppPlan.willSend ?? 0) === 0 ? (
             <span>
-              Nobody to send to: {oppPlan.noPhone ?? 0} without a mobile number, {oppPlan.optedOut ?? 0} opted out, {oppPlan.alreadySent ?? 0} already sent in the last 30 days.
+              Nobody to send to: {oppPlan.noPhone ?? 0} without a mobile number, {oppPlan.optedOut ?? 0} opted out, {oppPlan.alreadySent ?? 0} already sent in the last 30 days, {oppPlan.claimed ?? 0} claimed by a teammate.
             </span>
           ) : (
             <span>
-              Will send to <strong>{oppPlan.willSend}</strong> as an approved template message, charged per message by Meta. Skipped: {oppPlan.noPhone ?? 0} no mobile, {oppPlan.optedOut ?? 0} opted out, {oppPlan.alreadySent ?? 0} sent in the last 30 days.
+              Will send to <strong>{oppPlan.willSend}</strong> as an approved template message, charged per message by Meta. Skipped: {oppPlan.noPhone ?? 0} no mobile, {oppPlan.optedOut ?? 0} opted out, {oppPlan.alreadySent ?? 0} sent in the last 30 days, {oppPlan.claimed ?? 0} claimed by a teammate.
               {(oppPlan.over ?? 0) > 0 ? ` ${oppPlan.over} more selected are not included, 20 per click.` : ""} The client is never named.
             </span>
           )}

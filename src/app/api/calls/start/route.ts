@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { autoClaim } from "@/lib/claim-actions";
 
 export const runtime = "nodejs";
 
@@ -18,5 +19,6 @@ export async function POST(req: Request) {
   await supabase.from("call_logs").delete().eq("recruiter_id", user.id).is("finished_at", null).lt("started_at", new Date(Date.now() - 6 * 3_600_000).toISOString());
   const { data, error } = await supabase.from("call_logs").insert({ candidate_id: b.candidateId, mandate_id: mandateId, recruiter_id: user.id, source: b.source === "founder_queue" ? "founder_queue" : "click" }).select("id").single();
   if (error) return NextResponse.json({ error: "Couldn't note the call." }, { status: 500 });
+  await autoClaim(supabase, user.id, b.candidateId, mandateId);
   return NextResponse.json({ ok: true, id: data.id });
 }

@@ -581,7 +581,7 @@ export default function CallsDesk({ people: listed, history = [], callBacks = []
                 {last.outcome === "no_answer" && lastPhone && (
                   <p className="mt-1 flex flex-wrap items-center gap-2">
                     <span>Didn&apos;t pick up. A WhatsApp lets them reply with their CV and pay:</span>
-                    <WhatsAppMenu phone={lastPhone} templates={candidateTemplates(last.name, { me, candidateId: last.candidateId, missing: ["current_ctc", "cv"] }).filter((t) => ["tried", "cv", "details"].includes(t.key))} context={{ name: last.name }} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-emerald-700" />
+                    <WhatsAppMenu phone={lastPhone} candidateId={last.candidateId} templates={candidateTemplates(last.name, { me, candidateId: last.candidateId, missing: ["current_ctc", "cv"] }).filter((t) => ["tried", "cv", "details"].includes(t.key))} context={{ name: last.name }} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[13px] font-semibold text-white hover:bg-emerald-700" />
                   </p>
                 )}
                 {last.summary && <p className="mt-0.5">{last.summary}</p>}

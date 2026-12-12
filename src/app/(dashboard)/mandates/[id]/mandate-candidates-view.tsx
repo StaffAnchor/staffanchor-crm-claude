@@ -26,6 +26,7 @@ export default function MandateCandidatesView({
   voiceByCandidate = {},
   waVoiceByCandidate = {},
   claimsByCandidate = {},
+  isAdmin = false,
 }: {
   // Opened from Today with ?stage=shortlisted and similar, so the list lands
   // on the right pile instead of all 149 rows.
@@ -252,6 +253,7 @@ export default function MandateCandidatesView({
         voiceByCandidate={voiceByCandidate}
         waVoiceByCandidate={waVoiceByCandidate}
         claimsByCandidate={claimsByCandidate}
+        isAdmin={isAdmin}
       />
     </div>
   );
