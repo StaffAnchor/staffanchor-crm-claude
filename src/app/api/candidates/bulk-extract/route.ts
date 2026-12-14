@@ -1,3 +1,4 @@
+import { storeResume } from "@/lib/store-resume";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -108,8 +109,7 @@ async function processOne(
       .normalize("NFKD")
       .replace(/[^\w.\-]+/g, "_")
       .replace(/_+/g, "_");
-    const path = `${crypto.randomUUID()}-${safeName}`;
-    const { error: uploadError } = await admin.storage.from("resumes").upload(path, Buffer.from(buffer), {
+    const { path, reused, error: uploadError } = await storeResume(admin, `${crypto.randomUUID()}-${safeName}`, Buffer.from(buffer), {
       contentType: file.type || undefined,
     });
     if (uploadError) {
@@ -147,7 +147,8 @@ async function processOne(
 
     // Not a CV at all (offer letter, ID, job description...): don't keep it and don't offer it for review.
     if (!extracted.is_resume) {
-      await admin.storage.from("resumes").remove([path]);
+      // An earlier upload of the same file may be on a profile, so only a copy written just now is removed.
+      if (!reused) await admin.storage.from("resumes").remove([path]);
       return {
         fileName,
         ok: false,

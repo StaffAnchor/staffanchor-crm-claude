@@ -1,4 +1,5 @@
 "use client";
+import { storeResume } from "@/lib/store-resume";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -59,7 +60,7 @@ export default function SubmitCandidateForm({ mandateId }: { mandateId: string }
     if (resumeFile) {
       setUploadingResume(true);
       const path = `${crypto.randomUUID()}-${resumeFile.name}`;
-      const { error: uploadError } = await supabase.storage.from("resumes").upload(path, resumeFile, {
+      const { path: storedPath, error: uploadError } = await storeResume(supabase, path, resumeFile, {
         contentType: resumeFile.type || undefined,
       });
       setUploadingResume(false);
@@ -68,7 +69,7 @@ export default function SubmitCandidateForm({ mandateId }: { mandateId: string }
         setError(friendlyVendorError(uploadError.message, "resume-upload"));
         return;
       }
-      resumeFileUrl = path;
+      resumeFileUrl = storedPath;
     }
 
     const { error: rpcError } = await supabase.rpc("vendor_submit_candidate", {

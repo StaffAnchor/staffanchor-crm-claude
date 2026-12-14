@@ -1,3 +1,4 @@
+import { storeResume } from "@/lib/store-resume";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createClient } from "@/lib/supabase/server";
@@ -123,14 +124,14 @@ export async function POST(req: NextRequest) {
     const safeName = candidateName.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "referral";
     const path = `sales-circle-referrals/${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${safeName}.pdf`;
     const bytes = new Uint8Array(await resumeFile.arrayBuffer());
-    const { error: uploadError } = await admin.storage.from("resumes").upload(path, bytes, {
+    const { path: storedPath, error: uploadError } = await storeResume(admin, path, bytes, {
       contentType: "application/pdf",
       upsert: false,
     });
     if (uploadError) {
       return NextResponse.json({ error: `Resume upload failed: ${uploadError.message}` }, { status: 500 });
     }
-    resumeFilePath = path;
+    resumeFilePath = storedPath;
   }
 
   const { data: inserted, error: insertError } = await supabase

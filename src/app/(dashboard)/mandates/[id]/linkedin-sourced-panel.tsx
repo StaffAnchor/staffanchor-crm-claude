@@ -1,4 +1,5 @@
 "use client";
+import { storeResume } from "@/lib/store-resume";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -233,7 +234,7 @@ function SourcedRow({
     let resumeFileUrl: string | null = null;
     if (resumeFile) {
       const path = `${crypto.randomUUID()}-${resumeFile.name}`;
-      const { error: uploadError } = await supabase.storage.from("resumes").upload(path, resumeFile, {
+      const { path: storedPath, error: uploadError } = await storeResume(supabase, path, resumeFile, {
         contentType: resumeFile.type || undefined,
       });
       if (uploadError) {
@@ -241,7 +242,7 @@ function SourcedRow({
         setSaving(false);
         return;
       }
-      resumeFileUrl = path;
+      resumeFileUrl = storedPath;
     }
 
     const { data: newCandidate, error: candidateError } = await supabase

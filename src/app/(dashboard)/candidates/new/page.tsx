@@ -1,4 +1,5 @@
 "use client";
+import { storeResume } from "@/lib/store-resume";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -200,7 +201,7 @@ export default function NewCandidatePage() {
         .replace(/[^\w.\-]+/g, "_")
         .replace(/_+/g, "_");
       const path = `${crypto.randomUUID()}-${safeName}`;
-      const { error: uploadError } = await supabase.storage.from("resumes").upload(path, resumeFile, {
+      const { path: storedPath, error: uploadError } = await storeResume(supabase, path, resumeFile, {
         contentType: resumeFile.type || undefined,
       });
       if (uploadError) {
@@ -208,7 +209,7 @@ export default function NewCandidatePage() {
         setError(`Resume upload failed: ${uploadError.message}`);
         return;
       }
-      resumeFileUrl = path;
+      resumeFileUrl = storedPath;
     }
 
     const resolvedSubDomain = form.ask_candidate_later_subdomain

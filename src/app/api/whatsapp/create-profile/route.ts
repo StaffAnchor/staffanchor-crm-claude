@@ -1,3 +1,4 @@
+import { storeResume } from "@/lib/store-resume";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
@@ -86,8 +87,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 4. Keep the CV with the profile.
-  const path = `${crypto.randomUUID()}-${storedName}`;
-  const { error: upErr } = await admin.storage.from("resumes").upload(path, bytes, { contentType: mime ?? undefined });
+  const { path, error: upErr } = await storeResume(admin, `${crypto.randomUUID()}-${storedName}`, bytes, { contentType: mime ?? undefined });
   if (upErr) return NextResponse.json({ error: `Couldn't store the CV: ${upErr.message}` }, { status: 500 });
 
   const x = extracted;

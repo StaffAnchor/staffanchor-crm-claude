@@ -460,9 +460,9 @@ async function saveCv(store: Store, io: Io, candidateId: string, mediaId: string
     const base = (filename ?? "cv").normalize("NFKD").replace(/[^\w.\-]+/g, "_").replace(/_+/g, "_");
     const ext = /\.(pdf|docx?|rtf)$/i.test(base) ? "" : /pdf/i.test(media.mime ?? mime ?? "") ? ".pdf" : /word/i.test(media.mime ?? mime ?? "") ? ".docx" : "";
     const path = `${crypto.randomUUID()}-${base}${ext}`;
-    const err = await store.uploadResume(path, media.bytes, media.mime ?? mime);
-    if (err) return false;
-    await store.setCandidateResume(candidateId, path);
+    const stored = await store.uploadResume(path, media.bytes, media.mime ?? mime);
+    if (stored.error) return false;
+    await store.setCandidateResume(candidateId, stored.path);
     return true;
   } catch {
     return false;

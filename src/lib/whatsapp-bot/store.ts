@@ -1,3 +1,4 @@
+import { storeResume } from "@/lib/store-resume";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ContactKind } from "./classify";
 import type { Answers, BotState } from "./flow";
@@ -78,7 +79,8 @@ export interface Store {
   /** Fill blanks only; never overwrite what a candidate or recruiter already entered. */
   fillCandidate(id: string, a: Answers, phone: string): Promise<void>;
   setCandidateResume(id: string, path: string): Promise<void>;
-  uploadResume(path: string, bytes: Uint8Array, contentType: string | null): Promise<string | null>;
+  // Returns where the file is: the path asked for, or the earlier copy of the same file.
+  uploadResume(path: string, bytes: Uint8Array, contentType: string | null): Promise<{ path: string; error: string | null }>;
   logMessage(m: LoggedMessage): Promise<void>;
   countBotMessagesSince(key: string, sinceIso: string, template?: string): Promise<number>;
   getCandidate(id: string): Promise<CandidateLite | null>;
@@ -194,8 +196,8 @@ export function supabaseStore(admin: SupabaseClient): Store {
       await admin.from("candidates").update({ resume_file_url: path, updated_at: new Date().toISOString() }).eq("id", id).is("resume_file_url", null);
     },
     async uploadResume(path, bytes, contentType) {
-      const { error } = await admin.storage.from("resumes").upload(path, bytes, { contentType: contentType ?? undefined });
-      return error ? error.message : null;
+      const stored = await storeResume(admin, path, bytes, { contentType: contentType ?? undefined });
+      return { path: stored.path, error: stored.error?.message ?? null };
     },
     async logMessage(m) {
       await admin.from("whatsapp_messages").insert({

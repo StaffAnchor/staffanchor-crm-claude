@@ -1,4 +1,5 @@
 "use client";
+import { storeResume } from "@/lib/store-resume";
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -454,7 +455,7 @@ export default function EditProfileButton({
     let resumeFileUrl = candidate.resume_file_url;
     if (resumeFile) {
       const path = `${crypto.randomUUID()}-${resumeFile.name}`;
-      const { error: uploadError } = await supabase.storage.from("resumes").upload(path, resumeFile, {
+      const { path: storedPath, error: uploadError } = await storeResume(supabase, path, resumeFile, {
         contentType: resumeFile.type || undefined,
       });
       if (uploadError) {
@@ -462,7 +463,7 @@ export default function EditProfileButton({
         setSaving(false);
         return;
       }
-      resumeFileUrl = path;
+      resumeFileUrl = storedPath;
     }
 
     const resolvedCity =
