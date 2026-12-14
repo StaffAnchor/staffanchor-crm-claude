@@ -1,7 +1,8 @@
 "use client";
 
 import type { ClaimInfo } from "@/lib/claims";
-import { ClaimBar, ClaimChip } from "./claim-bar";
+import { ClaimChip } from "./claim-bar";
+import CandidateActions from "./candidate-actions";
 import { claimRowTint } from "@/components/claims/claim-chips";
 import PaidCallBadge from "@/components/paid-call-badge";
 import type { PaidCall } from "@/lib/paid-calls";
@@ -9,7 +10,7 @@ import ContactGuard from "@/components/claims/contact-guard";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Mic, ChevronDown, ChevronUp, GraduationCap, Mail, MessageCircle, MoreHorizontal, PanelRightClose, PanelRightOpen, Phone, PhoneCall, X } from "lucide-react";
+import { ArrowLeft, Check, Mic, ChevronDown, ChevronUp, GraduationCap, Mail, MessageCircle, MoreHorizontal, PanelRightClose, PanelRightOpen, Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { passReasonLabel } from "@/lib/pass-reasons";
 import { STAGES, applyStageChange, rejectionReasonLabel, type Stage, type StageSource } from "@/lib/mandate-stage";
@@ -402,17 +403,17 @@ export default function MandateCandidatesCards({
       : null;
     const toConfirm = blockerSummary(left ?? []);
     const payNote = payWarning(c.current_fixed_ctc, c.expected_fixed_ctc);
-    const next: { tone: "go" | "warn" | "stop" | "info"; title: string; detail?: string; actions?: React.ReactNode } | null = !canAct
+    const next: { tone: "go" | "warn" | "stop" | "info"; title: string; detail?: string } | null = !canAct
       ? null
       : l.in_shortlist
         ? { tone: "go", title: l.client_feedback ? `Client feedback: ${l.client_feedback.replace(/_/g, " ")}` : "With the client. Waiting for their feedback.", detail: l.client_feedback ? undefined : "Follow up if you hear nothing in a few days." }
         : rec === "Not a Fit" && !memory
-          ? { tone: "stop", title: "Not a fit", detail: a?.red_flags[0] ?? "The fit read says no. If you think the data is wrong, call and confirm.", actions: (<><button type="button" onClick={() => setRejectRow(l)} className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-rose-700">Reject</button><button type="button" onClick={() => setTab("details")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-700">Call anyway</button></>) }
+          ? { tone: "stop", title: "Not a fit", detail: a?.red_flags[0] ?? "The fit read says no. If you think the data is wrong, call and confirm." }
           : !logged
             ? { tone: "info", title: "Call them first", detail: toConfirm ? `Confirm ${toConfirm}.` : "No call on record yet." }
             : !ds.done
-              ? { tone: "warn", title: `${left?.length ?? "A few"} thing${left?.length === 1 ? "" : "s"} left before you can share`, detail: toConfirm ? `Still needed: ${toConfirm}.` : undefined, actions: <button type="button" onClick={() => setTab("details")} className="rounded-lg bg-amber-600 px-3 py-1.5 text-[13px] font-semibold text-white">Finish details</button> }
-              : { tone: "go", title: "Ready to share with the client", detail: "The call and every detail the client needs are done.", actions: <button type="button" onClick={() => void shortlist(l)} className="rounded-lg bg-teal-600 px-3 py-1.5 text-[13px] font-semibold text-white">Share with client</button> };
+              ? { tone: "warn", title: `${left?.length ?? "A few"} thing${left?.length === 1 ? "" : "s"} left before you can share`, detail: toConfirm ? `Still needed: ${toConfirm}.` : undefined }
+              : { tone: "go", title: "Ready to share with the client", detail: "The call and every detail the client needs are done." };
     return (
       <ContactGuard candidateId={c.id} mandateId={mandateId} name={c.full_name} claims={claimsByCandidate[c.id]?.claims}>
       <div className="flex min-h-0 flex-col">
@@ -428,28 +429,16 @@ export default function MandateCandidatesCards({
             <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className="h-8 min-w-[110px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] capitalize text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
               {STAGES.map((s) => (<option key={s} value={s}>{s.replace(/_/g, " ")}</option>))}
             </select>
-            {canAct && (l.in_shortlist ? (
-              followUp && !l.client_feedback ? (
-                <a href={followUp} data-claim-handled className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title={`Opens a draft to ${contact?.full_name} in your mail app. Nothing is sent until you send it.`}><Mail className="h-3.5 w-3.5" /> Follow up with client</a>
-              ) : null
-            ) : rec === "Not a Fit" ? (
-              <button type="button" onClick={() => setRejectRow(l)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-300 px-3 text-[13px] font-semibold text-rose-700 hover:bg-rose-50"><X className="h-3.5 w-3.5" /> Reject</button>
-            ) : logged ? (
-              <button type="button" onClick={() => void shortlist(l)} className="inline-flex h-8 items-center rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title="Show this person to the client and move them to submitted">Share with client</button>
-            ) : (
-              <button type="button" onClick={() => { setTab("details"); void markViewed(l); }} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title="Open the call form and the phone number"><PhoneCall className="h-3.5 w-3.5" /> Call now</button>
-            ))}
+            {canAct && l.in_shortlist && followUp && !l.client_feedback && (
+              <a href={followUp} data-claim-handled className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title={`Opens a draft to ${contact?.full_name} in your mail app. Nothing is sent until you send it.`}><Mail className="h-3.5 w-3.5" /> Follow up with client</a>
+            )}
             {canAct && (
               <PipelineWhatsApp candidateId={c.id} candidateName={c.full_name} phone={c.phone} missing={c.readiness_missing} stage={l.stage} roleTitle={mandateContext.role_title ?? null} cities={(mandateContext.cities as string[] | undefined) ?? null} workMode={(mandateContext.work_mode as string | null | undefined) ?? null} />
             )}
             {canAct && (
               <RowMenu label={`More actions for ${c.full_name}`}>
-                {!l.in_shortlist && rec === "Not a Fit" && <MenuItem onClick={() => void shortlist(l)}>Send to client anyway</MenuItem>}
-                {!l.in_shortlist && rec !== "Not a Fit" && <MenuItem onClick={() => setRejectRow(l)} danger>Reject</MenuItem>}
                 {!l.in_shortlist && <MenuItem onClick={async () => { try { await markSharedOffline(supabase, l.id); setMessage({ type: "success", text: `Recorded: you shared ${c.full_name}'s profile with the client yourself. You can now move their stage. They stay out of the client's portal.` }); } catch (e) { setMessage({ type: "error", text: errorText(e, "Couldn't save that.") }); } }}>I shared them myself (outside the portal)</MenuItem>}
                 {l.in_shortlist && CAN_PULL_BACK.includes(l.stage) && <MenuItem onClick={() => setPullRow(l)} danger>Pull back from the client</MenuItem>}
-                {l.in_shortlist && <MenuItem onClick={() => setRejectRow(l)} danger>Reject</MenuItem>}
-                {!l.in_shortlist && logged && <MenuItem onClick={() => setTab("details")}>Call &amp; details</MenuItem>}
                 {resumeUrl && <MenuItem href={resumeUrl} download onClick={() => void markViewed(l)}>Download CV</MenuItem>}
                 <MenuItem href={`/candidates/${c.id}`}>Full profile and timeline</MenuItem>
               </RowMenu>
@@ -467,16 +456,42 @@ export default function MandateCandidatesCards({
 
         </div>
         <div className="min-h-0 flex-1 space-y-4 p-5">
+          {canAct && (
+            <CandidateActions
+              key={l.id}
+              candidateId={c.id}
+              mandateId={mandateId}
+              name={c.full_name}
+              phone={c.phone ?? null}
+              stage={l.stage}
+              inShortlist={l.in_shortlist}
+              logged={logged}
+              detailsDone={ds.done}
+              itemsLeft={left?.length ?? 0}
+              notAFit={rec === "Not a Fit"}
+              paid={paidByCandidate[c.id]}
+              claim={claimsByCandidate[c.id]}
+              isAdmin={isAdmin}
+              busy={busy}
+              onShortlist={() => void move(l, "shortlisted")}
+              onDetails={() => { setTab("details"); void markViewed(l); }}
+              onShare={() => {
+                if (logged && ds.done) return void shortlist(l);
+                setTab("details");
+                setMessage({ type: "error", text: `Complete the call and details first, then share ${tidyName(c.full_name)}.${toConfirm ? ` Still needed: ${toConfirm}.` : ""}` });
+              }}
+              onReject={() => setRejectRow(l)}
+            />
+          )}
           {next && curTab !== "share" && (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <p className={`text-[16px] font-semibold ${next.tone === "stop" ? "text-rose-700" : next.tone === "warn" ? "text-amber-800 dark:text-amber-300" : "text-slate-900 dark:text-slate-100"}`}>{next.title}</p>
                 {next.detail && <p className="mt-0.5 text-[13px] text-slate-500">{next.detail}</p>}
               </div>
-              {next.actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{next.actions}</div>}
             </div>
           )}
-          <ClaimBar candidateId={c.id} mandateId={mandateId} name={c.full_name} info={claimsByCandidate[c.id]} isAdmin={isAdmin} />
+          {!canAct && claimsByCandidate[c.id]?.claims.length ? <p className="text-[13px] text-slate-500"><ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} /></p> : null}
           <KeyFacts l={l} voice={voice} wa={waVoiceByCandidate[c.id]} />
           {curTab === "overview" && (
             <div className="space-y-4">

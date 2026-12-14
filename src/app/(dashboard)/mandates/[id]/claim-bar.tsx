@@ -72,7 +72,7 @@ export function ClaimBar({ candidateId, mandateId, name, info, isAdmin = false }
       ) : taken ? (
         isAdmin ? <button type="button" onClick={() => call("takeover")} disabled={busy} className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-600 ring-1 ring-slate-300 hover:bg-white disabled:opacity-60 dark:text-slate-300 dark:ring-slate-600">Take over</button> : null
       ) : (
-        <button type="button" onClick={() => call("claim")} disabled={busy} className="shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-60">{busy ? "Saving…" : "I'll reach out"}</button>
+        <button type="button" onClick={() => call("claim")} disabled={busy} className="shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-60">{busy ? "Saving…" : "I'm taking this"}</button>
       )}
     </div>
   );
