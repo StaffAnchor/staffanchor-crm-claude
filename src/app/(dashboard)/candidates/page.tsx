@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SlidersHorizontal, AlertTriangle, Upload, FolderKanban, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { loadPaidCalls } from "@/lib/paid-calls";
+import { loadPaidCalls, loadOwedCallIds, owedFirst } from "@/lib/paid-calls";
 import { loadClaimInfo, myClaimedIds, type ClaimInfo } from "@/lib/claims";
 import type { RowClaims } from "@/components/claims/claim-chips";
 import { loadCallToday } from "@/lib/call-today";
@@ -255,6 +255,11 @@ type SearchParams = {
 const PAGE_SIZES = [25, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
 
+function owedFirstRows<T extends { id: string }>(rows: T[], owed: string[]): T[] {
+  const at = new Map(owed.map((id, i) => [id, i]));
+  return [...rows].sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0));
+}
+
 export default async function CandidatesPage({
   searchParams,
 }: {
@@ -465,7 +470,10 @@ export default async function CandidatesPage({
   } else if (queue === "claimed") {
     topIds = await myClaimedIds(supabase, currentUser?.id);
   }
-  if (queue === "call" || queue === "fits" || queue === "untouched" || queue === "claimed") topPageIds = (topIds ?? []).slice(rangeFrom, rangeTo + 1);
+  // Anyone still waiting for the call they paid for sits at the top of every list they belong to.
+  const owedIds = await loadOwedCallIds(supabase);
+  if (topIds) topIds = owedFirst(topIds, owedIds);
+  if (topIds) topPageIds = topIds.slice(rangeFrom, rangeTo + 1);
 
   // Applies every filter to a given query builder. Shared by the data query
   // (below) and the count query so page-of-rows and total-matching-count
@@ -623,13 +631,20 @@ export default async function CandidatesPage({
     return qq;
   }
 
-  const baseQuery = supabase
+  const baseQuery = () => supabase
     .from("candidates")
     .select(
       "id, candidate_number, full_name, email, phone, current_location, current_employer, current_job_title, category, profile_group, profile_subgroup, profile_group_also, profile_group_needs_review, profile_group_reason, city_canonical, employer_canonical, readiness_score, readiness_tier, readiness_missing, sub_domain, secondary_sub_domains, current_industry, industries, total_experience_years, current_fixed_ctc, expected_fixed_ctc, notice_period, current_employment_status, highest_qualification, work_mode, open_to_relocation, status, created_by, created_by_user, recruiter_assessment, segment_data, owner_id, verification_level, resume_file_url, ai_summary, stability_score, created_at, updated_at"
     )
     .order(params.sort === "updated" ? "updated_at" : "created_at", { ascending: false });
-  const query = applyFilters(topIds ? baseQuery : baseQuery.range(rangeFrom, rangeTo));
+  // Lists without their own order page as: owed calls first, then everyone else by date.
+  type Listed = { data: Array<Record<string, unknown> & { id: string; resume_file_url: string | null }> | null; error: { message: string } | null };
+  const pinned = !topIds && owedIds.length ? owedFirstRows(((await applyFilters(baseQuery().in("id", owedIds))) as Listed).data ?? [], owedIds) : [];
+  const pinnedHere = pinned.slice(rangeFrom, rangeTo + 1);
+  const restFrom = Math.max(0, rangeFrom - pinned.length);
+  const restTo = rangeTo - pinned.length;
+  const others = () => (pinned.length ? baseQuery().not("id", "in", `(${pinned.map((c) => c.id).join(",")})`) : baseQuery());
+  const query = topIds ? applyFilters(baseQuery()) : restTo >= restFrom ? applyFilters(others().range(restFrom, restTo)) : Promise.resolve({ data: [], error: null });
   const countQuery = topIds
     ? Promise.resolve({ count: topIds.length })
     : applyFilters(supabase.from("candidates").select("id", { count: "exact", head: true }));
@@ -644,6 +659,7 @@ export default async function CandidatesPage({
     },
     { count: number | null },
   ];
+  if (pinnedHere.length) candidates?.unshift(...pinnedHere);
   if (topIds && candidates) {
     const rank = new Map(topIds.map((id, i) => [id, i]));
     candidates.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));

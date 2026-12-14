@@ -1,3 +1,4 @@
+import { loadSpokenAt } from "@/lib/paid-calls";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CallPerson } from "@/app/(dashboard)/candidates/calls/calls-desk";
 import { loadUrgentRoleMatches } from "@/lib/urgent-role-calls";
@@ -28,7 +29,7 @@ export async function loadPriorityCalls(supabase: SupabaseClient, memoKey?: stri
 
   // Started now, read later: the call log lookup for paid people does not depend on the urgent-role work below.
   const paidList = (paidLinks ?? []) as unknown as PaidLink[];
-  const paidLoggedPromise = paidList.length ? supabase.from("call_log").select("candidate_id, created_at").in("candidate_id", paidList.map((l) => l.candidate_id)) : Promise.resolve({ data: [] as { candidate_id: string; created_at: string }[] });
+  const spokenPromise = loadSpokenAt(supabase, paidList.map((l) => l.candidate_id));
 
   // Call-backs are found straight from the call log (whoever asked to be called, whatever kind of profile), so none is lost.
   const dueBackIds = ((pendingBacks ?? []) as { candidate_id: string; call_back_at: string }[]).filter((b) => new Date(b.call_back_at).getTime() <= Date.now()).map((b) => b.candidate_id);
@@ -58,8 +59,8 @@ export async function loadPriorityCalls(supabase: SupabaseClient, memoKey?: stri
       .map((x) => x.p);
   }
 
-  const { data: paidLogged } = await paidLoggedPromise;
-  const calledAfter = (l: PaidLink) => ((paidLogged ?? []) as { candidate_id: string; created_at: string }[]).some((c) => c.candidate_id === l.candidate_id && c.created_at >= l.call_paid_at);
+  const spoken = await spokenPromise;
+  const calledAfter = (l: PaidLink) => spoken(l.candidate_id, l.call_paid_at);
   const paidPeople: CallPerson[] = paidList
     .filter((l) => !calledAfter(l))
     .map((l) => {

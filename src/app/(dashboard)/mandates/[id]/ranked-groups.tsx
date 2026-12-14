@@ -18,6 +18,8 @@ import { POOL_TIER_LABEL, type PoolTier } from "@/lib/talent-pool";
 import type { Ranked } from "@/lib/role-match";
 import ClaimScope from "@/components/claims/claim-scope";
 import ClaimChips, { claimRowTint, type RowClaims } from "@/components/claims/claim-chips";
+import PaidCallBadge from "@/components/paid-call-badge";
+import type { PaidCall } from "@/lib/paid-calls";
 import { FIT_WORDS, type FitVerdict } from "@/lib/fit-verdict";
 
 const GROUPS: { key: FitVerdict; label: string; blurb: string; tone: string }[] = [
@@ -62,7 +64,7 @@ const REACHED_LABEL: Record<string, string> = { sent: "Messaged", interested: "S
 type Where = "all" | "here" | "reloc" | "unknown";
 const RELOC_OK = new Set(["Yes", "Maybe", "Depends upon Option"]);
 
-export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {}, history = {}, claims = {}, fits }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }>; history?: Record<string, string[]>; claims?: Record<string, RowClaims>; fits: Record<string, FitVerdict> }) {
+export default function RankedGroups({ mandateId, roleTitle = null, roleCluster = null, ranked: allRanked, reached = {}, cities = [], memory = {}, extra = {}, history = {}, claims = {}, paid = {}, fits }: { mandateId: string; roleTitle?: string | null; roleCluster?: string | null; ranked: Ranked[]; reached?: Record<string, { status: string; at: string }>; cities?: string[]; memory?: Record<string, { at: string; summary: string; wants?: string[]; dealbreakers?: string[] }>; extra?: Record<string, { stability: number | null; voice: boolean; call: { outcome: string | null; at: string } | null }>; history?: Record<string, string[]>; claims?: Record<string, RowClaims>; paid?: Record<string, PaidCall>; fits: Record<string, FitVerdict> }) {
   const router = useRouter();
   const flags = useWhatsAppTemplates();
   const [reviewing, setReviewing] = useState(false);
@@ -104,9 +106,10 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
   }
 
   // Local people come first within a group when the role is tied to a city; otherwise the order is the score.
+  const owedCall = (id: string) => !!paid[id] && paid[id].state !== "called";
   const list = ranked
     .filter((r) => fits[r.row.candidate_id] === tab && !gone.has(r.row.candidate_id))
-    .sort((a, b) => (cities.length ? Number(placeOf(b) === "here") - Number(placeOf(a) === "here") : 0) || b.score - a.score);
+    .sort((a, b) => Number(owedCall(b.row.candidate_id)) - Number(owedCall(a.row.candidate_id)) || (cities.length ? Number(placeOf(b) === "here") - Number(placeOf(a) === "here") : 0) || b.score - a.score);
 
   const addPicked = () => addList(ranked.filter((r) => picked.has(r.row.candidate_id)));
   async function addList(chosen: Ranked[]) {
@@ -202,6 +205,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(r).join(" · ") || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
             <ClaimChips row={claims[c.candidate_id]} />
+            {owedCall(c.candidate_id) && <span className="mt-1 block"><PaidCallBadge call={paid[c.candidate_id]} /></span>}
           </button>
         </div>
       </li>

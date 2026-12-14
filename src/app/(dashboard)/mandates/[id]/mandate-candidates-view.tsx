@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
 import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
+import type { PaidCall } from "@/lib/paid-calls";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import { STAGES } from "@/lib/mandate-stage";
@@ -26,6 +27,7 @@ export default function MandateCandidatesView({
   voiceByCandidate = {},
   waVoiceByCandidate = {},
   claimsByCandidate = {},
+  paidByCandidate = {},
   isAdmin = false,
 }: {
   // Opened from Today with ?stage=shortlisted and similar, so the list lands
@@ -51,6 +53,7 @@ export default function MandateCandidatesView({
   // can render a persistent "Flagged to X" state instead of always
   // reverting to the static "Flag for call" label.
   claimsByCandidate?: Record<string, ClaimInfo>;
+  paidByCandidate?: Record<string, PaidCall>;
   flaggedCallByCandidate?: Record<string, { flagId: string; recruiterId: string; recruiterName: string; round: string | null }>;
 }) {
   // "all" plus every pipeline stage -- lets a recruiter narrow either view
@@ -253,6 +256,7 @@ export default function MandateCandidatesView({
         voiceByCandidate={voiceByCandidate}
         waVoiceByCandidate={waVoiceByCandidate}
         claimsByCandidate={claimsByCandidate}
+        paidByCandidate={paidByCandidate}
         isAdmin={isAdmin}
       />
     </div>

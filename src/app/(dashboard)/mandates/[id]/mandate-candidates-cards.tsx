@@ -3,6 +3,8 @@
 import type { ClaimInfo } from "@/lib/claims";
 import { ClaimBar, ClaimChip } from "./claim-bar";
 import { claimRowTint } from "@/components/claims/claim-chips";
+import PaidCallBadge from "@/components/paid-call-badge";
+import type { PaidCall } from "@/lib/paid-calls";
 import ContactGuard from "@/components/claims/contact-guard";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -106,6 +108,7 @@ export default function MandateCandidatesCards({
   voiceByCandidate = {},
   waVoiceByCandidate = {},
   claimsByCandidate = {},
+  paidByCandidate = {},
   isAdmin = false,
 }: {
   rows: MandateCandidateRow[];
@@ -116,6 +119,7 @@ export default function MandateCandidatesCards({
   voiceByCandidate?: Record<string, { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }>;
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
   claimsByCandidate?: Record<string, ClaimInfo>;
+  paidByCandidate?: Record<string, PaidCall>;
   isAdmin?: boolean;
 }) {
   const router = useRouter();
@@ -236,12 +240,18 @@ export default function MandateCandidatesCards({
   const searched = needle ? rows.filter((l) => [l.candidate.full_name, l.candidate.current_employer, l.candidate.current_job_title, l.candidate.current_location].filter(Boolean).join(" ").toLowerCase().includes(needle)) : rows;
   // Best fit groups people by the fit read. Newest and oldest are one list by the day they came onto this role.
   const addedAt = (l: MandateCandidateRow) => (l.created_at ? Date.parse(l.created_at) : 0);
-  const grouped =
+  // Whoever is still waiting for the call they paid for comes first, under every sort, until someone has spoken to them.
+  const owedCall = (l: MandateCandidateRow) => !!paidByCandidate[l.candidate.id] && paidByCandidate[l.candidate.id].state !== "called";
+  const dueAt = (l: MandateCandidateRow) => Date.parse(paidByCandidate[l.candidate.id]?.due ?? "") || 0;
+  const owed = searched.filter(owedCall).sort((a, b) => dueAt(a) - dueAt(b));
+  const others = searched.filter((l) => !owedCall(l));
+  const sorted =
     sort === "fit"
-      ? GROUPS.map((g) => ({ ...g, rows: searched.filter((l) => rankOf(l) === g.rank).sort((a, b) => (b.match_score ?? -1) - (a.match_score ?? -1)) })).filter((g) => g.rows.length > 0)
-      : searched.length
-        ? [{ rank: -1, key: "all", label: "Everyone", rows: [...searched].sort((a, b) => (sort === "new" ? addedAt(b) - addedAt(a) : addedAt(a) - addedAt(b))) }]
+      ? GROUPS.map((g) => ({ ...g, rows: others.filter((l) => rankOf(l) === g.rank).sort((a, b) => (b.match_score ?? -1) - (a.match_score ?? -1)) })).filter((g) => g.rows.length > 0)
+      : others.length
+        ? [{ rank: -1, key: "all", label: "Everyone", rows: [...others].sort((a, b) => (sort === "new" ? addedAt(b) - addedAt(a) : addedAt(a) - addedAt(b))) }]
         : [];
+  const grouped = owed.length ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...sorted] : sorted;
   const showHeaders = grouped.length > 1;
   const isCollapsed = (key: string) => (collapsedGroups.has(key) ? !collapsedGroups.has(`open:${key}`) || false : key === "notfit" && showHeaders && !collapsedGroups.has(`open:${key}`));
   const flipGroup = (key: string) =>
@@ -351,6 +361,7 @@ export default function MandateCandidatesCards({
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
             <span className="block truncate text-[12px] text-slate-400" title={sourceLine(l, src)}>{sourceLine(l, src)}</span>
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} />
+            {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
           </button>
         </div>
       </li>

@@ -49,6 +49,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs } from "@/components/ui/tabs";
 import { FillProbabilityTile } from "./fill-probability-tile";
 import { loadClaimInfo } from "@/lib/claims";
+import { loadPaidCalls } from "@/lib/paid-calls";
 import { computeFillProbability } from "@/lib/fill-probability";
 import { CLIENT_LINK_COLUMNS, CLIENT_WAIT_DAYS, clientPile, isOverdue, sharedAt, type ClientLink } from "@/lib/client-status";
 
@@ -302,6 +303,7 @@ export default async function MandateDetailPage({
   const {
     data: { user: claimUser },
   } = await supabase.auth.getUser();
+  const paidByCandidate = await loadPaidCalls(supabase, linkCandidateIds);
   const claimsByCandidate = await loadClaimInfo(
     supabase,
     (links ?? []).map((l) => (l.candidates as unknown as { id?: string } | null)?.id).filter((v): v is string => !!v),
@@ -612,6 +614,7 @@ export default async function MandateDetailPage({
           waVoiceByCandidate={waVoiceByCandidate}
           flaggedCallByCandidate={flaggedCallByCandidate}
           claimsByCandidate={claimsByCandidate}
+          paidByCandidate={paidByCandidate}
           mandateContext={{
             mandateId: id,
             role_title: mandate.role_title,

@@ -1,3 +1,4 @@
+import { loadSpokenAt } from "@/lib/paid-calls";
 import Link from "next/link";
 import {
   BarChart3,
@@ -864,15 +865,11 @@ export default async function ReportsPage({
     supabase.from("paid_call_orders").select("id", { count: "exact", head: true }).gte("created_at", rangeFromIso).lte("created_at", rangeToIso),
   ]);
   const paidTapSpots = ["list", "preview", "detail", "bar", "confirm"].map((k) => ({ k, n: paidTaps.filter((t) => t.spot === k).length }));
-  const { data: loggedCallRows } = paidCalls.length
-    ? await supabase.from("call_log").select("candidate_id, created_at").in("candidate_id", paidCalls.map((c) => c.candidate_id))
-    : { data: [] as { candidate_id: string; created_at: string }[] };
-  const callsByCandidate = new Map<string, string[]>();
-  for (const c of (loggedCallRows ?? []) as { candidate_id: string; created_at: string }[]) (callsByCandidate.get(c.candidate_id) ?? callsByCandidate.set(c.candidate_id, []).get(c.candidate_id)!).push(c.created_at);
+  const spokenTo = await loadSpokenAt(supabase, paidCalls.map((c) => c.candidate_id));
   const nowForCalls = Date.now();
   const paidCallState = (c: PaidCallRow): "refunded" | "called" | "overdue" | "waiting" => {
     if (c.call_refunded_at) return "refunded";
-    if ((callsByCandidate.get(c.candidate_id) ?? []).some((t) => t >= c.call_paid_at)) return "called";
+    if (spokenTo(c.candidate_id, c.call_paid_at)) return "called";
     return c.call_due_at && new Date(c.call_due_at).getTime() < nowForCalls ? "overdue" : "waiting";
   };
   const paidCallCount = paidCalls.length;
