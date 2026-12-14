@@ -17,7 +17,7 @@ import { useWhatsAppTemplates } from "@/lib/use-whatsapp-templates";
 import { POOL_TIER_LABEL, type PoolTier } from "@/lib/talent-pool";
 import type { Ranked } from "@/lib/role-match";
 import ClaimScope from "@/components/claims/claim-scope";
-import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
+import ClaimChips, { claimRowTint, type RowClaims } from "@/components/claims/claim-chips";
 import { FIT_WORDS, type FitVerdict } from "@/lib/fit-verdict";
 
 const GROUPS: { key: FitVerdict; label: string; blurb: string; tone: string }[] = [
@@ -193,7 +193,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
     const isActive = activeRowId === c.candidate_id;
     const where = standing(r);
     return (
-      <li key={c.candidate_id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}>
+      <li key={c.candidate_id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${claimRowTint(claims[c.candidate_id]?.claims, isActive) ?? (isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50")}`}>
         <div className="group flex items-start gap-2.5 px-3 py-3">
           <input type="checkbox" checked={picked.has(c.candidate_id)} onChange={() => toggle(c.candidate_id)} aria-label={`Select ${c.full_name ?? "candidate"}`} className={`mt-1 h-3.5 w-3.5 shrink-0 accent-teal-600 ${picked.size ? "" : "opacity-40 group-hover:opacity-100"}`} />
           <button type="button" aria-current={isActive} onClick={() => { setActiveId(c.candidate_id); setMobileOpen(true); }} className="min-w-0 flex-1 text-left">

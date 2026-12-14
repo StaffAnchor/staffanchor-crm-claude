@@ -2,6 +2,7 @@
 
 import type { ClaimInfo } from "@/lib/claims";
 import { ClaimBar, ClaimChip } from "./claim-bar";
+import { claimRowTint } from "@/components/claims/claim-chips";
 import ContactGuard from "@/components/claims/contact-guard";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -327,7 +328,7 @@ export default function MandateCandidatesCards({
     const src = leadSourceOf(c, l.origin, l.origin_label, l.uploader_name);
     const isActive = activeRowId === l.id;
     return (
-      <li key={l.id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"} ${done ? "opacity-70" : ""}`}>
+      <li key={l.id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${claimRowTint(claimsByCandidate[c.id]?.claims, isActive) ?? (isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50")} ${done ? "opacity-70" : ""}`}>
         <div className="group flex items-start gap-2.5 px-3 py-3">
           <input type="checkbox" checked={selected.has(l.id)} onChange={() => setSelected((p) => toggle(p, l.id))} aria-label={`Select ${c.full_name}`} className={`mt-1 h-3.5 w-3.5 shrink-0 accent-teal-600 ${selected.size ? "" : "opacity-40 group-hover:opacity-100"}`} />
           <button

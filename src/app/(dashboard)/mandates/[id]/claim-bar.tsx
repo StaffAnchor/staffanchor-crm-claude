@@ -20,7 +20,8 @@ export function ClaimChip({ info, mandateId }: { info?: ClaimInfo; mandateId: st
     const sameRole = other.mandateId === mandateId;
     return <span className="mt-0.5 block truncate text-[12px] font-medium text-amber-700 dark:text-amber-400" title={sameRole ? "Another recruiter has said they will reach out to this person for this role" : "Another recruiter is reaching out to this person about a different role"}>{other.byName} is reaching out{sameRole ? "" : " (other role)"}</span>;
   }
-  if (mine) return <span className="mt-0.5 block truncate text-[12px] font-medium text-teal-700 dark:text-teal-300">You are reaching out</span>;
+  const mineElsewhere = !mine && info.claims.some((c) => c.mine);
+  if (mine || mineElsewhere) return <span className="mt-0.5 block truncate text-[12px] font-medium text-teal-700 dark:text-teal-300">You are reaching out{mineElsewhere ? " (other role)" : ""}</span>;
   if (info.unreachable) return <span className="mt-0.5 block truncate text-[12px] text-rose-600">{info.unreachable.wrongNumber ? "Wrong number" : `No answer, tried ${info.unreachable.tries} times`}</span>;
   if (info.lastTouch) return <span className="mt-0.5 block truncate text-[12px] text-slate-500">{info.lastTouch.byName} {verb(info.lastTouch.channel, info.lastTouch.kind)} {when(info.lastTouch.at)}</span>;
   return <span className="mt-0.5 block truncate text-[12px] text-slate-400">Nobody has contacted yet</span>;
