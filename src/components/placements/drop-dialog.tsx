@@ -35,7 +35,7 @@ export default function DropDialog({ linkId, candidateName, clientName, joined, 
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4" onClick={busy ? undefined : onCancel}>
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Mark as dropped">
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Mark as dropped">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">{candidateName} dropped</h3>
           <button type="button" onClick={onCancel} disabled={busy} aria-label="Close" className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>

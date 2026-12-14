@@ -79,10 +79,10 @@ export default function MandateRejectModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4" onClick={onCancel}>
       <div
-        className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden"
+        className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex shrink-0 items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
           <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             Reject {candidateName}
           </h3>
@@ -92,7 +92,7 @@ export default function MandateRejectModal({
         </div>
 
         {!source ? (
-          <div className="p-4 space-y-2">
+          <div className="min-h-0 overflow-y-auto p-4 space-y-2">
             <p className="text-[13px] text-slate-500 dark:text-slate-400 mb-2">
               Who&apos;s making this call? This decides which reason list you&apos;ll pick from, and how it&apos;s reported.
             </p>
@@ -118,7 +118,7 @@ export default function MandateRejectModal({
             </button>
           </div>
         ) : (
-          <div className="p-4 space-y-3">
+          <div className="min-h-0 overflow-y-auto p-4 space-y-3">
             <button onClick={() => setSource(null)} className="text-xs text-slate-400 hover:text-slate-600">
               ← Change who&apos;s rejecting
             </button>
@@ -222,7 +222,7 @@ export default function MandateRejectModal({
                 <RatingPicker draft={rating} onChange={setRating} strongLabel="Strong, wrong for this role" averageLabel="Average / skip" />
               </div>
             )}
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="sticky -bottom-4 -mx-4 -mb-4 flex items-center justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
               <button onClick={onCancel} className="text-[13px] font-medium text-slate-500 hover:text-slate-700 px-3 py-1.5">
                 Cancel
               </button>
