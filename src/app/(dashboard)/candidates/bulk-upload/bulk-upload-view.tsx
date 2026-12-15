@@ -66,15 +66,27 @@ type Row = {
   createError?: string;
   createdCandidateId?: string;
   linkError?: string;
+  // Inside a role: this person was already in the CRM and was added to the role as they are.
+  addedExisting?: boolean;
+  alreadyInRole?: boolean;
 };
 
-export default function BulkUploadView({ mandates }: { mandates: MandateOption[] }) {
+export default function BulkUploadView({
+  mandates,
+  fixedMandate,
+  defaultProfileType,
+}: {
+  mandates: MandateOption[];
+  // Set when the upload is started from inside one role: every CV goes into that role.
+  fixedMandate?: MandateOption;
+  defaultProfileType?: string;
+}) {
   const router = useRouter();
   const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   // "auto" = not sure: read the type (and what they sell) from each CV.
-  const [profileType, setProfileType] = useState("auto");
+  const [profileType, setProfileType] = useState(defaultProfileType && ["b2b_sales", "b2c_sales", "non_sales"].includes(defaultProfileType) ? defaultProfileType : "auto");
   // Optional, batch-level Function/Specialization -- previously bulk-uploaded
   // candidates got a Profile Type (B2B/B2C/Non-Sales) but no sub_domain at
   // all, since the AI extraction never inferred it and there was no field to
@@ -93,6 +105,7 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
   // On by default: each new profile is queued a "confirm your profile" email, sent gradually.
   const [emailThem, setEmailThem] = useState(true);
   const [bulkMandateId, setBulkMandateId] = useState("");
+  const pickable = fixedMandate ? [] : mandates;
 
   function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
     const picked = Array.from(e.target.files ?? []);
@@ -207,8 +220,9 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
           ctcFromFileName: ctcFromFileName(String(r.fileName)) !== null,
           expected_fixed_ctc: "",
           notice_period: (extracted.notice_period as string) ?? "",
-          mandate_id: "",
-          included: (r.ok as boolean) && !r.duplicate,
+          mandate_id: fixedMandate?.id ?? "",
+          // Inside a role, someone already in the CRM is added to the role instead of skipped.
+          included: (r.ok as boolean) && (!r.duplicate || !!fixedMandate),
           createState: "idle",
         };
       });
@@ -231,6 +245,26 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
     for (const row of toCreate) {
       updateRow(row.fileName, { createState: "saving" });
       try {
+        // Already in the CRM: no second profile, just put them in this role.
+        if (fixedMandate && row.duplicate) {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          const { error: linkErr } = await supabase.from("candidate_mandate_links").insert({
+            candidate_id: row.duplicate.candidateId,
+            mandate_id: fixedMandate.id,
+            added_by: user?.id ?? null,
+            match_source: "bulk_upload",
+            matched_at: new Date().toISOString(),
+          });
+          const already = linkErr?.code === "23505";
+          if (linkErr && !already) {
+            updateRow(row.fileName, { createState: "error", createError: "Couldn't add them to this role. Try again." });
+          } else {
+            updateRow(row.fileName, { createState: "saved", createdCandidateId: row.duplicate.candidateId, addedExisting: true, alreadyInRole: already });
+          }
+          continue;
+        }
         const res = await fetch("/api/candidate-create", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -302,6 +336,7 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
             candidate_id: data.candidateId,
             mandate_id: row.mandate_id,
             added_by: user?.id ?? null,
+            ...(fixedMandate ? { match_source: "bulk_upload", matched_at: new Date().toISOString() } : {}),
           });
           if (linkErr) updateRow(row.fileName, { linkError: "Created, but couldn't link to the mandate." });
         }
@@ -320,6 +355,12 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
     <div className="space-y-4">
       {!rows && (
         <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-ros-lg p-4 shadow-ros-sm space-y-4">
+          {fixedMandate && (
+            <p className="flex items-center gap-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/30 px-3 py-2 text-[13px] text-teal-800 dark:text-teal-200">
+              <Link2 className="w-3.5 h-3.5 shrink-0" />
+              Everyone you upload here is added to {fixedMandate.role_title} at {fixedMandate.client_name}. Nobody is shared with the client.
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -500,7 +541,7 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
             </button>
           </div>
 
-          {mandates.length > 0 && (
+          {pickable.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2">
               <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className="text-[13px] text-slate-500 dark:text-slate-400">
@@ -512,7 +553,7 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
                 className="rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-[13px] max-w-[16rem]"
               >
                 <option value="">No mandate -- general pipeline</option>
-                {mandates.map((m) => (
+                {pickable.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.role_title} — {m.client_name}
                   </option>
@@ -577,7 +618,7 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
                     target="_blank" rel="noopener noreferrer" href={`/candidates/${row.createdCandidateId}`}
                     className="flex items-center gap-1 text-[13px] font-medium text-emerald-700 bg-emerald-50 rounded-full px-2.5 py-1 shrink-0"
                   >
-                    <Check className="w-3 h-3" /> {row.mandate_id && !row.linkError ? "Created & linked" : "Created"}
+                    <Check className="w-3 h-3" /> {row.alreadyInRole ? "Already in this role" : row.addedExisting ? "Added to role" : row.mandate_id && !row.linkError ? "Created & linked" : "Created"}
                   </Link>
                 )}
               </div>
@@ -597,7 +638,17 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
                 </p>
               )}
 
-              {row.duplicate && (
+              {row.duplicate && fixedMandate && row.createState !== "saved" && (
+                <p className="flex items-center gap-1.5 text-[13px] text-teal-700 mb-2.5">
+                  <Check className="w-3.5 h-3.5" />
+                  Already in the CRM as{" "}
+                  <Link target="_blank" rel="noopener noreferrer" href={`/candidates/${row.duplicate.candidateId}`} className="underline font-medium">
+                    {row.duplicate.fullName}
+                  </Link>
+                  . No second profile is made. They are added to this role as they are, and the fields below are not used.
+                </p>
+              )}
+              {row.duplicate && !fixedMandate && (
                 <p className="flex items-center gap-1.5 text-[13px] text-amber-700 mb-2.5">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   Looks like this email already exists --{" "}
@@ -616,6 +667,8 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
                 // resume actually said. Always show the form; the error
                 // banner above already explains why it's blank/partial.
               }
+              {!(fixedMandate && row.duplicate) && (
+              <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <Field label="Full name" value={row.full_name} onChange={(v) => updateRow(row.fileName, { full_name: v })} />
                   <Field label="Email" value={row.email} onChange={(v) => updateRow(row.fileName, { email: v })} />
@@ -656,7 +709,7 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
                     invalid={!!row.expected_fixed_ctc.trim() && parseLakhs(row.expected_fixed_ctc) === null}
                     onChange={(v) => updateRow(row.fileName, { expected_fixed_ctc: v })}
                   />
-                  {mandates.length > 0 && (
+                  {pickable.length > 0 && (
                     <div>
                       <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-0.5">
                         Mandate (optional)
@@ -668,7 +721,7 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
                         className="w-full rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-[13px] disabled:opacity-60"
                       >
                         <option value="">Not linked</option>
-                        {mandates.map((m) => (
+                        {pickable.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.role_title} — {m.client_name}
                           </option>
@@ -763,6 +816,8 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
                 <ChipList label="Tools" items={row.tools} onRemove={(v) => updateRow(row.fileName, { tools: row.tools.filter((x) => x !== v) })} />
                 <ChipList label="Skills" items={row.skills} onRemove={(v) => updateRow(row.fileName, { skills: row.skills.filter((x) => x !== v) })} />
               </div>
+              </>
+              )}
 
               {row.createState === "error" && (
                 <p className="mt-2 text-[13px] text-rose-600">{row.createError}</p>
@@ -788,22 +843,30 @@ export default function BulkUploadView({ mandates }: { mandates: MandateOption[]
             >
               {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
               {creating
-                ? `Creating candidates (${savedCount}/${includedCount})...`
-                : `Create ${includedCount} candidate${includedCount === 1 ? "" : "s"}`}
+                ? `${fixedMandate ? "Adding to the role" : "Creating candidates"} (${savedCount}/${includedCount})...`
+                : fixedMandate
+                  ? `Add ${includedCount} to this role`
+                  : `Create ${includedCount} candidate${includedCount === 1 ? "" : "s"}`}
             </button>
             </>
           ) : (
             <div className="flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5">
               <p className="text-[14px] font-medium text-emerald-800">
-                {savedCount} candidate{savedCount === 1 ? "" : "s"} created.{" "}
-                {emailThem ? "Their confirmation emails are queued and go out gradually." : "No emails were queued."}
+                {fixedMandate
+                  ? `${savedCount} added to this role.`
+                  : `${savedCount} candidate${savedCount === 1 ? "" : "s"} created.`}{" "}
+                {rows && rows.every((r) => !r.included || r.addedExisting)
+                  ? ""
+                  : emailThem
+                    ? "Confirmation emails for the new profiles are queued and go out gradually."
+                    : "No emails were queued."}
               </p>
               <button
                 type="button"
-                onClick={() => router.push("/candidates?origin=bulk_resume_upload")}
+                onClick={() => router.push(fixedMandate ? `/mandates/${fixedMandate.id}` : "/candidates?origin=bulk_resume_upload")}
                 className="text-[13px] font-medium text-emerald-700 underline"
               >
-                View them
+                {fixedMandate ? "Back to the role" : "View them"}
               </button>
             </div>
           )}

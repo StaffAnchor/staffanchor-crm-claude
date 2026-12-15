@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
 import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
 import type { PaidCall } from "@/lib/paid-calls";
@@ -239,11 +239,16 @@ export default function MandateCandidatesView({
             />
           )}
         </div>
-        {newCount > 0 && (
-          <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="shrink-0 text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
-            Review {newCount} new
+        <div className="flex shrink-0 items-center gap-3">
+          {newCount > 0 && (
+            <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
+              Review {newCount} new
+            </Link>
+          )}
+          <Link href={`/mandates/${mandateContext.mandateId}/upload`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800" title="Upload many CVs at once. Everyone is added to this role">
+            <UploadCloud className="h-3.5 w-3.5" /> Upload CVs
           </Link>
-        )}
+        </div>
       </div>
 
       <MandateCandidatesCards

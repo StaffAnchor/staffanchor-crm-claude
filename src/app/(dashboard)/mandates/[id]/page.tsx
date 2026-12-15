@@ -317,7 +317,7 @@ export default async function MandateDetailPage({
     if (l.match_source === "ai_evidence") return { origin: "ai", label: adder ? `AI suggestion, added by ${adder.name}` : "AI suggestion, added" };
     if (l.added_by) {
       if (adder?.role === "freelancer") return { origin: "vendor", label: `Vendor: ${adder.name}` };
-      const via = ({ role_card: "Matches", shortlist: "a list", recommended: "Recommended", prompt_search: "Smart search" } as Record<string, string>)[l.match_source ?? ""];
+      const via = ({ role_card: "Matches", shortlist: "a list", recommended: "Recommended", prompt_search: "Smart search", bulk_upload: "a CV upload" } as Record<string, string>)[l.match_source ?? ""];
       return { origin: "team", label: `${adder ? `Added by ${adder.name}` : "Added by the team"}${via ? ` from ${via}` : ""}` };
     }
     const answered = !!(cand && (applicationAnswersByCandidate[cand.id]?.length ?? 0) > 0);
