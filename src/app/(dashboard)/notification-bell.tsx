@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { usePoll } from "@/lib/use-poll";
 
 type Notification = {
   id: string;
@@ -41,9 +42,11 @@ export default function NotificationBell() {
   const userIdRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
+    // Read from the browser's own session: the database checks access itself on the query below.
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user) return;
     userIdRef.current = user.id;
     const { data } = await supabase
@@ -55,11 +58,7 @@ export default function NotificationBell() {
     setLoaded(true);
   }, [supabase]);
 
-  useEffect(() => {
-    load();
-    const interval = setInterval(load, 30000);
-    return () => clearInterval(interval);
-  }, [load]);
+  usePoll(load, 120_000);
 
   const unreadCount = notifications.filter((n) => !n.read_at).length;
 

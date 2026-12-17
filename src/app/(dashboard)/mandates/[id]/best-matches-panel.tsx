@@ -16,7 +16,7 @@ import { applyCallMemory, loadCallMemory } from "@/lib/call-memory";
 import { loadClaimInfo, staffNames, type ClaimInfo } from "@/lib/claims";
 import { loadPaidCalls } from "@/lib/paid-calls";
 import type { RowClaims } from "@/components/claims/claim-chips";
-import { matchPool } from "@/lib/match-pool";
+import { keptMatchPool } from "@/lib/match-pool";
 import { fitVerdict, spokenIds } from "@/lib/fit-verdict";
 
 // The best people in the whole database for this role, found and ranked automatically: write the role card from the
@@ -58,7 +58,10 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
   // Everything in the same family as an ideal world is the same space (all the software worlds, say).
   for (const ex of card.exact_worlds) { const f = families.get(ex); if (f) for (const [slug, fm] of families) if (fm === f) want.add(slug); }
 
-  const { data: rows } = await matchPool(supabase, clustersFor(card, also), Array.from(want));
+  const {
+    data: { user: viewer },
+  } = await supabase.auth.getUser();
+  const { data: rows } = await keptMatchPool(viewer?.id, supabase, clustersFor(card, also), Array.from(want));
   const links = (linkRows ?? []) as { candidate_id: string; match_source: string | null; match_score_breakdown: { ver?: number } | null; matched_at: string | null }[];
   const inPipeline = new Set(links.map((l) => l.candidate_id));
   // A read is a snapshot. When the person's profile changed, or they were called, after it was made, it is made again.
@@ -132,9 +135,6 @@ export default async function BestMatchesPanel({ mandateId }: { mandateId: strin
   const shownIds = shownRanked.map((r) => r.row.candidate_id);
   const spoken = await spokenIds(supabase);
   const fits = Object.fromEntries(shownRanked.map((r) => [r.row.candidate_id, fitVerdict(r, spoken.has(r.row.candidate_id))]));
-  const {
-    data: { user: viewer },
-  } = await supabase.auth.getUser();
   const claimInfo = await loadClaimInfo(supabase, shownIds, viewer?.id, await staffNames(supabase)).catch((): Record<string, ClaimInfo> => ({}));
   const paid = await loadPaidCalls(supabase, shownIds);
   const claims: Record<string, RowClaims> = {};

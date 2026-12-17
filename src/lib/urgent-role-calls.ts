@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RoleCard } from "@/lib/role-card";
 import { clustersFor, rankCandidates, type MatchRow } from "@/lib/role-match";
 import { applyRoleInterest, interestForRole } from "@/lib/role-interest";
-import { matchPool } from "@/lib/match-pool";
+import { keptMatchPool } from "@/lib/match-pool";
 import { fitVerdict, spokenIds, type FitVerdict } from "@/lib/fit-verdict";
 
 // For roles marked urgent: the people who match the role best (Perfect, then Close), in order, so Calls today can put the
@@ -14,7 +14,7 @@ export type UrgentMatch = { candidateId: string; roleId: string; roleTitle: stri
 const PER_ROLE = 80;
 const MAX_ROLES = 3;
 
-async function computeUrgentRoleMatches(supabase: SupabaseClient): Promise<{ roles: UrgentRole[]; matches: UrgentMatch[] }> {
+async function computeUrgentRoleMatches(supabase: SupabaseClient, viewerId?: string): Promise<{ roles: UrgentRole[]; matches: UrgentMatch[] }> {
   const { data: mandates } = await supabase
     .from("mandates")
     .select("id, role_title, client_name, role_cluster, also_clusters")
@@ -47,7 +47,7 @@ async function computeUrgentRoleMatches(supabase: SupabaseClient): Promise<{ rol
       const want = new Set<string>([...card.exact_worlds, ...card.adjacent_worlds.map((a) => a.slug)]);
       for (const ex of card.exact_worlds) for (const [w, v] of edges.get(ex) ?? []) if (v >= 0.5) want.add(w);
       const [{ data: pool }, { data: dismissed }, roleInterest] = await Promise.all([
-        matchPool(supabase, clustersFor(card, also), Array.from(want)),
+        keptMatchPool(viewerId, supabase, clustersFor(card, also), Array.from(want)),
         supabase.from("match_dismissals").select("candidate_id").eq("mandate_id", m.id),
         interestForRole(supabase, m.id),
       ]);
@@ -74,7 +74,7 @@ export async function loadUrgentRoleMatches(supabase: SupabaseClient, memoKey?: 
     const hit = memo.get(memoKey);
     if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
   }
-  const value = await computeUrgentRoleMatches(supabase);
+  const value = await computeUrgentRoleMatches(supabase, memoKey);
   if (memoKey) memo.set(memoKey, { at: Date.now(), value });
   return value;
 }

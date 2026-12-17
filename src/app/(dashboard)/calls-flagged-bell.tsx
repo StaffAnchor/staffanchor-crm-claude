@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PhoneCall, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { usePoll } from "@/lib/use-poll";
 import { STAGE_COLOR, stageLabel } from "@/lib/mandate-stage";
 
 type FlaggedCall = {
@@ -76,9 +77,11 @@ export default function CallsFlaggedBell() {
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
+    // Read from the browser's own session: the database checks access itself on the query below.
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user) return;
     const { data } = await supabase.rpc("get_my_inbox");
     const mine = ((data ?? []) as { task_type: string; recruiter_id: string | null }[])
@@ -88,11 +91,7 @@ export default function CallsFlaggedBell() {
     setLoaded(true);
   }, [supabase]);
 
-  useEffect(() => {
-    load();
-    const interval = setInterval(load, 30000);
-    return () => clearInterval(interval);
-  }, [load]);
+  usePoll(load, 120_000);
 
   async function handleOpen() {
     setOpen((v) => !v);
