@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
+import NeedsOkSwitch from "./needs-ok-switch";
 import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
 import type { PaidCall } from "@/lib/paid-calls";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
@@ -29,7 +30,14 @@ export default function MandateCandidatesView({
   claimsByCandidate = {},
   paidByCandidate = {},
   isAdmin = false,
+  initialPerson,
+  needsOk = false,
+  approver = "your admin",
 }: {
+  // Opened from an approval notice: the person to show.
+  initialPerson?: string;
+  needsOk?: boolean;
+  approver?: string;
   // Opened from Today with ?stage=shortlisted and similar, so the list lands
   // on the right pile instead of all 149 rows.
   initialStage?: string;
@@ -178,6 +186,15 @@ export default function MandateCandidatesView({
 
   const pipelineView = (
     <div>
+      <NeedsOkSwitch
+        mandateId={mandateContext.mandateId}
+        on={needsOk}
+        isAdmin={isAdmin}
+        approver={approver}
+        ok={rows.filter((r) => r.ok_status === "ok").length}
+        no={rows.filter((r) => r.ok_status === "no").length}
+        waiting={rows.filter((r) => r.ok_status === "waiting" && !["rejected", "pulled_back"].includes(r.stage)).length}
+      />
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <QuietSelect
@@ -263,6 +280,9 @@ export default function MandateCandidatesView({
         claimsByCandidate={claimsByCandidate}
         paidByCandidate={paidByCandidate}
         isAdmin={isAdmin}
+        initialPerson={initialPerson}
+        needsOk={needsOk}
+        approver={approver}
       />
     </div>
   );

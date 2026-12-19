@@ -18,6 +18,8 @@ import type { MandateCandidateRow } from "./candidate-row";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
+import OkPanel from "./ok-panel";
+import { okChip } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { errorText, isNotClientReady, markSharedOffline } from "@/lib/shared-offline";
@@ -111,7 +113,13 @@ export default function MandateCandidatesCards({
   claimsByCandidate = {},
   paidByCandidate = {},
   isAdmin = false,
+  initialPerson,
+  needsOk = false,
+  approver = "your admin",
 }: {
+  initialPerson?: string;
+  needsOk?: boolean;
+  approver?: string;
   rows: MandateCandidateRow[];
   sort?: PipelineSort;
   mandateContext: MandateScreeningContext & { [key: string]: unknown };
@@ -135,9 +143,9 @@ export default function MandateCandidatesCards({
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [now] = useState(() => Date.now());
   const [q, setQ] = useState("");
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(initialPerson ?? null);
   const [tab, setTab] = useState<"overview" | "details" | "share" | "answers">("overview");
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(!!initialPerson);
   const [moreFacts, setMoreFacts] = useState(false);
   const [wide, setWide] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -214,7 +222,7 @@ export default function MandateCandidatesCards({
         setMobileOpen(true);
         setMessage({ type: "error", text: `${row.candidate.full_name}: finish the call and details first, then share.` });
       } else {
-        setMessage({ type: "error", text: error.message });
+        setMessage({ type: "error", text: error.message.replace(/^NEEDS_OK:\s*/, "") });
       }
       return false;
     }
@@ -360,6 +368,7 @@ export default function MandateCandidatesCards({
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category || ""}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
+            {l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okChip[l.ok_status].cls}`}>{okChip[l.ok_status].text}</span>}
             <span className="block truncate text-[12px] text-slate-400" title={sourceLine(l, src)}>{sourceLine(l, src)}</span>
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} />
             {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
@@ -368,6 +377,8 @@ export default function MandateCandidatesCards({
       </li>
     );
   }
+  // The database enforces this; saying it here first is kinder than an error after the press.
+  const okLocked = (l: MandateCandidateRow) => !isAdmin && l.ok_status !== "ok" && (needsOk || !!l.ok_status);
   const canActRow = (l: MandateCandidateRow) => !["rejected", "pulled_back", "placed"].includes(l.stage);
 
   function renderPane(l: MandateCandidateRow) {
@@ -456,6 +467,18 @@ export default function MandateCandidatesCards({
 
         </div>
         <div className="min-h-0 flex-1 space-y-4 p-5">
+          <OkPanel
+            key={`ok-${l.id}`}
+            linkId={l.id}
+            status={l.ok_status ?? null}
+            thread={l.ok_thread ?? []}
+            roleNeedsOk={needsOk}
+            shared={l.in_shortlist || !canAct}
+            isAdmin={isAdmin}
+            approver={approver}
+            onNo={() => setRejectRow(l)}
+            onChange={(ok_status, ok_thread) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ok_status, ok_thread } : r)))}
+          />
           {canAct && (
             <CandidateActions
               key={l.id}
@@ -476,6 +499,7 @@ export default function MandateCandidatesCards({
               onShortlist={() => void move(l, "shortlisted")}
               onDetails={() => { setTab("details"); void markViewed(l); }}
               onShare={() => {
+                if (okLocked(l)) return setMessage({ type: "error", text: `${tidyName(c.full_name)} needs ${approver}'s OK before sharing.` });
                 if (logged && ds.done) return void shortlist(l);
                 setTab("details");
                 setMessage({ type: "error", text: `Complete the call and details first, then share ${tidyName(c.full_name)}.${toConfirm ? ` Still needed: ${toConfirm}.` : ""}` });

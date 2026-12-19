@@ -72,6 +72,13 @@ export default async function HomePage() {
     isAdmin && admin ? loadUninvoiced(admin).catch(() => []) : Promise.resolve([]),
     myClaims(supabase, user.id).catch((): { id: string; expiresAt: string }[] => []),
   ]);
+  // Approvals: an admin sees who is waiting on them; everyone else sees what was sent back to check.
+  const { count: approvals } = await supabase
+    .from("candidate_mandate_links")
+    .select("id", { count: "exact", head: true })
+    .eq("ok_status", isAdmin ? "waiting" : "check")
+    .eq("in_shortlist", false)
+    .not("stage", "in", "(rejected,pulled_back)");
   const now = new Date().getTime();
   const lapsing = claimed.filter((c) => lapsesSoon(c.expiresAt, now)).length;
 
@@ -95,6 +102,12 @@ export default async function HomePage() {
           </p>
         </div>
       </header>
+
+      {!!approvals && (
+        <a href="/waiting-ok" className="block border-b border-slate-200/80 bg-amber-50/60 px-4 py-3 text-[15px] text-amber-900 hover:bg-amber-50 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-100">
+          <b>{isAdmin ? `${approvals} ${approvals === 1 ? "person is" : "people are"} waiting for your OK.` : `${approvals} ${approvals === 1 ? "person" : "people"} to check before sharing.`}</b> See them →
+        </a>
+      )}
 
       {claimed.length > 0 && (
         <a href="/candidates?queue=claimed" className="block border-b border-slate-200/80 px-4 py-3 text-[15px] text-slate-800 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/50">
