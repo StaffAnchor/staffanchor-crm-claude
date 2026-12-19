@@ -273,6 +273,7 @@ export default function MandateCandidatesCards({
   const dueAt = (l: MandateCandidateRow) => Date.parse(paidByCandidate[l.candidate.id]?.due ?? "") || 0;
   const owed = searched.filter(owedCall).sort((a, b) => dueAt(a) - dueAt(b));
   const others = searched.filter((l) => !owedCall(l));
+  const isReviewer = isAdmin || reviewers.some((r) => r.id === viewerId);
   const sorted =
     sort === "fit"
       ? GROUPS.map((g) => ({ ...g, rows: others.filter((l) => rankOf(l) === g.rank).sort((a, b) => (b.match_score ?? -1) - (a.match_score ?? -1)) })).filter((g) => g.rows.length > 0)
@@ -447,7 +448,6 @@ export default function MandateCandidatesCards({
     );
   }
   // The database enforces this; saying it here first is kinder than an error after the press.
-  const isReviewer = isAdmin || reviewers.some((r) => r.id === viewerId);
   const okLocked = (l: MandateCandidateRow) => !isAdmin && l.ok_status !== "ok" && (l.ok_status ? !(isReviewer && l.ok_reviewer === viewerId) : needsOk && !isReviewer);
   // The person's own reviewer once asked; before that, the role's.
   const reviewerName = (id: string | null | undefined) => (reviewers.find((r) => r.id === id) ?? reviewers.find((r) => r.id === roleReviewer) ?? reviewers[0])?.name ?? "your admin";
