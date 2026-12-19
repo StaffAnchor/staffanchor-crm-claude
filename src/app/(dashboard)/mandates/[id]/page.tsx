@@ -49,10 +49,8 @@ import { Phone, Sparkles, AlertTriangle, CalendarDays, Users, ClipboardCheck, Sh
 import { StatTile } from "@/components/ui/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Tabs } from "@/components/ui/tabs";
-import { FillProbabilityTile } from "./fill-probability-tile";
 import { loadClaimInfo } from "@/lib/claims";
 import { loadPaidCalls } from "@/lib/paid-calls";
-import { computeFillProbability } from "@/lib/fill-probability";
 import { CLIENT_LINK_COLUMNS, CLIENT_WAIT_DAYS, clientPile, isOverdue, sharedAt, type ClientLink } from "@/lib/client-status";
 
 function daysOpen(createdAt: string) {
@@ -361,7 +359,6 @@ export default async function MandateDetailPage({
   // we actually filled" (see mandates.headcount / basic-details-panel.tsx).
   const placedCount = (links ?? []).filter((l) => l.stage === "placed").length;
   const daysOpenNum = daysOpen(mandate.created_at);
-  const screenedCount = screenedCandidateIds.length;
 
   const blockers: { label: string; tone: "warning" | "danger" }[] = [];
   if (assignedStaff.length === 0 && mandate.status !== "closed") {
@@ -374,22 +371,25 @@ export default async function MandateDetailPage({
     blockers.push({ label: "Aging, no submissions", tone: "warning" });
   }
 
-  // Fill probability -- only meaningful while a mandate is actually being
-  // worked (open); a draft has no activity to score yet, and a
-  // closed/placed mandate's outcome is already known.
-  const topMatchScore = (mandate.auto_match_results as { score: number }[] | null)?.[0]?.score ?? null;
-  const fillProbability =
-    mandate.status === "open"
-      ? computeFillProbability({
-          daysOpen: daysOpenNum,
-          staffCount: assignedStaff.length,
-          pipelineCount,
-          submittedCount,
-          screenedCount,
-          staleFeedbackCount: staleLinks?.length ?? 0,
-          topMatchScore,
-        })
-      : null;
+  // Where the role stands, in facts: the furthest step anyone has reached with the client.
+  const atStage = (stage: string) => (links ?? []).filter((l) => l.stage === stage).length;
+  const offers = atStage("offer");
+  const interviewing = atStage("client_interview");
+  const clientPicked = atStage("client_shortlisted");
+  const waitingOnClient = atStage("submitted");
+  const roleStand =
+    mandate.status !== "open" || pipelineCount === 0
+      ? null
+      : offers > 0
+        ? `${offers} at offer stage`
+        : interviewing > 0
+          ? `${interviewing} at interview, no offer yet`
+          : clientPicked > 0
+            ? `${clientPicked} picked by the client, no interview yet`
+            : waitingOnClient > 0
+              ? `${waitingOnClient} with the client, no interview yet`
+              : "nothing with the client yet";
+  const overdueReplies = staleLinks?.length ?? 0;
 
   recordTiming("mandate", renderStart);
 
@@ -452,7 +452,8 @@ export default async function MandateDetailPage({
             {mandate.city ?? "—"}
             {" · "}
             {mandate.headcount > 1 ? `${placedCount} of ${mandate.headcount} positions filled` : `${daysOpenNum} day${daysOpenNum === 1 ? "" : "s"} open`}
-            {fillProbability && daysOpenNum >= 7 && pipelineCount >= 3 && <span title={`Main driver: ${fillProbability.driver}`}>{` · ${fillProbability.score}% chance of filling`}</span>}
+            {roleStand && ` · ${roleStand}`}
+            {roleStand && overdueReplies > 0 && <span className="font-medium text-amber-700 dark:text-amber-400">{` · no reply on ${overdueReplies} for ${CLIENT_WAIT_DAYS}+ days`}</span>}
           </p>
           <div id="staffing"><MandateStaffingControl mandateId={id} initialAssigned={assignedStaff} allProfiles={allStaffProfiles ?? []} /></div>
           </div>
