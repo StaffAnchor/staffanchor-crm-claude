@@ -214,18 +214,38 @@ export default function MandateCandidatesView({
       />
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
+          {/* What needs doing, kept apart from where people are: these people are already counted in the stages. */}
+          {(["yourturn", "reviews"] as const).map((view) => {
+            const n = rows.filter((r) => (view === "yourturn" ? isYourTurn(r, me) : r.ok_thread?.length)).length;
+            const on = stageFilter === view;
+            if (!n && !on) return null;
+            return (
+              <button
+                key={view}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setStageFilter(on ? "active" : view)}
+                title={view === "yourturn" ? "People waiting for something from you" : "Everyone sent between you for review, with the answer"}
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${on ? "bg-teal-600 text-white" : view === "yourturn" ? "bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-950/50 dark:text-amber-200" : "ring-1 ring-slate-300 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:ring-slate-600 dark:hover:bg-slate-800"}`}
+              >
+                {view === "yourturn" ? "Your turn" : "Sent for review"} <span className="tabular-nums">{n}</span>
+                {on && <span aria-hidden>×</span>}
+              </button>
+            );
+          })}
+          {rows.some((r) => r.ok_thread?.length) && <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />}
           <QuietSelect
-            label="Which people to show"
-            on={stageFilter !== "active"}
+            label="Which stage to show"
+            on={!["active", "yourturn", "reviews"].includes(stageFilter)}
             value={stageFilter}
             onChange={setStageFilter}
-            className="font-medium capitalize"
+            className="font-medium"
             options={[
+              ...(stageFilter === "yourturn" || stageFilter === "reviews" ? [{ value: stageFilter, label: "Stages" }] : []),
               { value: "active", label: `Active (${activeCount})` },
-              { value: "all", label: `All (${rows.length})` },
-              { value: "yourturn", label: `Your turn (${rows.filter((r) => isYourTurn(r, me)).length})` },
-              { value: "reviews", label: `Reviews (${rows.filter((r) => r.ok_thread?.length).length})` },
-              ...STAGES.filter((s) => stageCounts[s] || s === stageFilter).map((s) => ({ value: s, label: `${s.replace(/_/g, " ")} (${stageCounts[s] ?? 0})` })),
+              ...STAGES.filter((s) => !["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => ({ value: s, group: `Active ${activeCount}, by stage`, label: stageName(s, stageCounts[s] ?? 0) })),
+              ...STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => ({ value: s, group: `Closed ${rows.length - activeCount}`, label: stageName(s, stageCounts[s] ?? 0) })),
+              { value: "all", group: "Total", label: `All (${rows.length}) = ${activeCount} active + ${rows.length - activeCount} closed` },
             ]}
           />
           <QuietSelect
@@ -320,14 +340,18 @@ export default function MandateCandidatesView({
   return pipelineView;
 }
 
+const stageName = (stage: string, n: number) => `${stage.charAt(0).toUpperCase()}${stage.slice(1).replace(/_/g, " ")} (${n})`;
+
 // A filter shown as plain text, only as wide as what is picked. The real select sits invisibly on top, so it behaves as usual.
-function QuietSelect({ label, value, onChange, options, title, className = "", on = false }: { on?: boolean; label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; title?: string; className?: string }) {
+function QuietSelect({ label, value, onChange, options, title, className = "", on = false }: { on?: boolean; label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; group?: string }[]; title?: string; className?: string }) {
+  const groups = [...new Set(options.map((o) => o.group ?? ""))];
+  const item = (o: { value: string; label: string }) => <option key={o.value} value={o.value}>{o.label}</option>;
   return (
     <span className={`relative inline-flex h-8 shrink-0 items-center gap-1 rounded-lg text-[13px] focus-within:ring-2 focus-within:ring-teal-500 ${on ? "bg-teal-600 px-2.5 font-semibold text-white hover:bg-teal-700" : "px-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${className}`}>
       <span className="max-w-[11rem] truncate">{options.find((o) => o.value === value)?.label}</span>
       <ChevronDown className={`h-3.5 w-3.5 ${on ? "text-white" : "text-slate-400"}`} />
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} title={title} className="absolute inset-0 w-full cursor-pointer opacity-0">
-        {options.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
+        {groups.map((g) => (g ? <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map(item)}</optgroup> : options.filter((o) => !o.group).map(item)))}
       </select>
     </span>
   );
