@@ -1,3 +1,4 @@
+import TurnBar from "./turn-bar";
 import ViewAsBar from "@/components/view-as-bar";
 import { getViewer } from "@/lib/viewer";
 import { redirect } from "next/navigation";
@@ -104,6 +105,7 @@ export default async function DashboardLayout({
         email={profile?.email ?? user.email ?? ""}
         role={profile?.role ?? "recruiter"}
         initials={initials}
+        banner={profile && ["admin", "recruiter", "partner"].includes(profile.role) ? <TurnBar viewerId={profile.id} isAdmin={profile.role === "admin"} isReviewer={profile.role === "admin" || !!profile.can_review} /> : null}
       />
       <CopilotPalette role={profile?.role ?? "recruiter"} />
       <main id="main-content" className="md:pl-20 xl:pl-64">{children}</main>

@@ -158,6 +158,11 @@ export default function MandateCandidatesCards({
   const [now] = useState(() => Date.now());
   const [q, setQ] = useState("");
   const [activeId, setActiveId] = useState<string | null>(initialPerson ?? null);
+  const [askedFor, setAskedFor] = useState(initialPerson ?? null);
+  if ((initialPerson ?? null) !== askedFor) {
+    setAskedFor(initialPerson ?? null);
+    if (initialPerson) setActiveId(initialPerson);
+  }
   const [tab, setTab] = useState<"overview" | "details" | "share" | "answers">("overview");
   const [mobileOpen, setMobileOpen] = useState(!!initialPerson);
   const [moreFacts, setMoreFacts] = useState(false);

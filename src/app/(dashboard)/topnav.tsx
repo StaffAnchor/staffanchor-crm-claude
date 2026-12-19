@@ -166,6 +166,7 @@ export default function TopNav({
   email,
   role,
   initials,
+  banner,
 }: {
   navLinks: NavLink[];
   /** Admin-only tools, kept out of the main bar and shown in the account menu. */
@@ -174,6 +175,7 @@ export default function TopNav({
   email: string;
   role: string;
   initials: string;
+  banner?: React.ReactNode;
 }) {
   const pathname = usePathname();
   // Five places, not ten: related pages live together under one heading, and the pages inside show as a quiet row below.
@@ -363,6 +365,7 @@ export default function TopNav({
           {subTabs}
         </div>
       )}
+      {banner}
     </header>
     </>
   );
