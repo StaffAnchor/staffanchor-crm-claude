@@ -18,6 +18,7 @@ import type { MandateCandidateRow } from "./candidate-row";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
+import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { errorText, isNotClientReady, markSharedOffline } from "@/lib/shared-offline";
@@ -90,7 +91,7 @@ function KeyFacts({ l, voice, wa }: { l: MandateCandidateRow; voice?: { url: str
       {voice && (
         <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-900 dark:bg-teal-950/30">
           <p className="flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-teal-800 dark:text-teal-200"><Mic className="h-3.5 w-3.5" /> {voice.thisRole ? "Why they say they suit this role" : `Voice note from another role${voice.role ? `: ${voice.role}` : ""}`}{voice.seconds ? ` · ${voice.seconds}s` : ""}</p>
-          <audio controls preload="none" src={voice.url} className="mt-2 h-10 w-full" />
+          <audio data-voice controls preload="none" src={voice.url} className="mt-2 h-10 w-full" />
           {voice.transcript ? <p className="mt-2 text-[14px] leading-relaxed text-slate-700 dark:text-slate-200">&ldquo;{voice.transcript}&rdquo; <span className="text-[12px] text-slate-400">English text, translated if needed</span></p> : <p className="mt-2 text-[13px] text-slate-400">Written version still being prepared.</p>}
         </div>
       )}
@@ -353,7 +354,7 @@ export default function MandateCandidatesCards({
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{tidyName(c.full_name)}</span>
                 {!l.viewed_at && ["sourced", "screened"].includes(l.stage) && <span className="h-2 w-2 shrink-0 self-center rounded-full bg-teal-600" title="Not opened yet" aria-label="Not opened yet" />}
-                {voiceByCandidate[c.id] && <span className="shrink-0 text-slate-400" title="Added a voice note with the application"><Mic className="h-3.5 w-3.5" /></span>}
+                {(voiceByCandidate[c.id] || waVoiceByCandidate[c.id]) && <span className="shrink-0 self-center"><VoiceChip title={voiceByCandidate[c.id] ? "Added a voice note with an application" : "Sent a voice note on WhatsApp"} /></span>}
               </span>
               <span className="shrink-0 text-[12px] text-slate-400">{ago(l.created_at)}</span>
             </span>
@@ -416,7 +417,7 @@ export default function MandateCandidatesCards({
               : { tone: "go", title: "Ready to share with the client", detail: "The call and every detail the client needs are done." };
     return (
       <ContactGuard candidateId={c.id} mandateId={mandateId} name={c.full_name} claims={claimsByCandidate[c.id]?.claims}>
-      <div className="flex min-h-0 flex-col">
+      <div data-pane className="flex min-h-0 flex-col">
         <div className="sticky top-0 z-10 bg-white dark:bg-slate-900">
         <div className="flex flex-wrap items-start gap-4 border-b border-slate-100 p-5 dark:border-slate-800">
           <button type="button" onClick={() => setMobileOpen(false)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[13px] lg:hidden"><ArrowLeft className="h-3.5 w-3.5" /> List</button>
@@ -424,6 +425,24 @@ export default function MandateCandidatesCards({
             <Link href={`/candidates/${c.id}`} target="_blank" rel="noopener noreferrer" onClick={() => void markViewed(l)} className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{shownName}</Link>
             <p className="truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" at ") || c.category || ""}</p>
             <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{factsOf(c)}</p>
+            {voice ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  const audio = e.currentTarget.closest("[data-pane]")?.querySelector<HTMLAudioElement>("audio[data-voice]");
+                  if (!audio) return;
+                  audio.scrollIntoView({ behavior: "smooth", block: "center" });
+                  void audio.play().catch(() => {});
+                }}
+                className={`${voiceChipClass} mt-2 px-3 py-1.5 text-[13px] hover:bg-teal-700`}
+              >
+                <Mic className="h-3.5 w-3.5" /> Play voice note{voice.seconds ? ` · ${voice.seconds}s` : ""}
+              </button>
+            ) : waVoiceByCandidate[c.id] ? (
+              <Link href={`/candidates/${c.id}`} target="_blank" rel="noopener noreferrer" className={`${voiceChipClass} mt-2 px-3 py-1.5 text-[13px] hover:bg-teal-700`}>
+                <Mic className="h-3.5 w-3.5" /> Voice note on the profile
+              </Link>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className="h-8 min-w-[110px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] capitalize text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">

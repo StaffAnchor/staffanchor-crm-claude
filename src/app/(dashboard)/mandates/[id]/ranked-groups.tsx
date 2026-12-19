@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronDown, Loader2, MessageCircle, Mic, Phone, Send, UserPlus, X } from "lucide-react";
+import { voiceChipClass } from "@/components/voice-chip";
 import { createClient } from "@/lib/supabase/client";
 import { applyStageChange } from "@/lib/mandate-stage";
 import { CvButtons } from "@/components/candidate-card-layout";
@@ -269,7 +270,7 @@ export default function RankedGroups({ mandateId, roleTitle = null, roleCluster 
             <div className="space-y-4">
               <p className="text-[13px] leading-6 text-slate-500">
                 {quietLine}
-                {ex?.voice && <> · <a href={`/candidates/${c.candidate_id}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline"><Mic className="h-3.5 w-3.5" /> Voice note on the profile</a></>}
+                {ex?.voice && <> · <a href={`/candidates/${c.candidate_id}`} target="_blank" rel="noopener noreferrer" className={`${voiceChipClass} hover:bg-teal-700`}><Mic className="h-3 w-3" /> Voice note</a></>}
               </p>
               {payWarning(c.current_fixed_ctc, c.expected_fixed_ctc) && <p className="text-[14px] font-medium text-amber-700">{payWarning(c.current_fixed_ctc, c.expected_fixed_ctc)} Check it on a call.</p>}
               <div className="border-t border-slate-100 pt-4 dark:border-slate-800">

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FileUp, MessageCircle, Mic, Phone, Layers, Star, ClipboardList } from "lucide-react";
+import { FileUp, MessageCircle, Phone, Layers, Star, ClipboardList } from "lucide-react";
+import { VoiceChip } from "@/components/voice-chip";
 import PaidCallBadge from "@/components/paid-call-badge";
 import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
 import ContactGuard, { noteIntent, okToContact } from "@/components/claims/contact-guard";
@@ -174,7 +175,7 @@ export default function CandidateList({
                         {c.full_name}
                       </Link>
                       {paid && <PaidCallBadge call={paid} compact />}
-                      {voiceIds.includes(c.id) && <Mic className="h-3.5 w-3.5 shrink-0 text-teal-600" aria-label="Has a voice note" />}
+                      {voiceIds.includes(c.id) && <VoiceChip />}
                       {poolLabels[c.id] && (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 text-[13px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                           <Star className="h-3 w-3" /> {poolLabels[c.id]}
