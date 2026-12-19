@@ -46,7 +46,6 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, revie
   }
 
   const counts = [waiting > 0 ? `${waiting} waiting` : null, ok + no > 0 ? `${ok} OK, ${no} No` : null].filter(Boolean).join(" · ");
-  if (!isAdmin && !value && !counts) return null;
   return (
     <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300">
       {isAdmin ? (

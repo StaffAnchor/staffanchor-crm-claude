@@ -413,6 +413,20 @@ export default function MandateCandidatesCards({
   const reviewerName = (id: string | null | undefined) => (reviewers.find((r) => r.id === id) ?? reviewers.find((r) => r.id === roleReviewer) ?? reviewers[0])?.name ?? "your admin";
   const canActRow = (l: MandateCandidateRow) => !["rejected", "pulled_back", "placed"].includes(l.stage);
 
+  function verdictOf(l: MandateCandidateRow) {
+    const a = l.match_assessment;
+    if (!a) return null;
+    const rec = recOf(l);
+    const decided = ["placed", "offer"].includes(l.stage) || l.client_feedback === "interested";
+    const unknown = musts.length > 0 ? checksFor(l).filter((x) => x.status === "ask").length : 0;
+    const title = decided
+      ? `${l.stage === "placed" ? "Placed" : l.stage === "offer" ? "Offer made" : "Client shortlisted"} (early read: ${rec})`
+      : rec === "Needs a call" ? "Can't tell yet: needs a call" : rec === "Strong Fit" ? (unknown ? `Strong fit on paper · ${unknown} must-have${unknown === 1 ? "" : "s"} to confirm` : "Strong fit") : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "Fit with reservations" : null;
+    if (!title) return null;
+    const tone = decided || rec === "Strong Fit" ? ("good" as const) : rec === "Not a Fit" ? ("bad" as const) : ("plain" as const);
+    return { title, tone, checks: [...a.red_flags.map(plainGap), ...profileConcerns(l.candidate).map((x) => x.detail), ...a.missing.map(plainGap)].slice(0, 6), good: a.positives.slice(0, 4) };
+  }
+
   function renderPane(l: MandateCandidateRow) {
     const c = l.candidate;
     const rec = recOf(l);
@@ -477,6 +491,11 @@ export default function MandateCandidatesCards({
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {resumeUrl ? (
+              <span className="inline-flex [&>button]:h-8 [&>button]:rounded-lg [&>button]:border [&>button]:border-teal-600 [&>button]:bg-white [&>button]:px-3 [&>button]:text-[13px] dark:[&>button]:bg-slate-900">
+                <ResumePreview signedUrl={resumeUrl} fileName={(c.resume_file_url ?? `${c.full_name}-resume`).replace(/^resumes\//, "")} label="Preview CV" candidateId={c.id} onOpen={() => void markViewed(l)} />
+              </span>
+            ) : <span className="text-[13px] text-slate-400">No CV</span>}
             <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className="h-8 min-w-[110px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] capitalize text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
               {STAGES.map((s) => (<option key={s} value={s}>{s.replace(/_/g, " ")}</option>))}
             </select>
@@ -518,8 +537,6 @@ export default function MandateCandidatesCards({
               detailsDone={ds.done}
               itemsLeft={left?.length ?? 0}
               toConfirm={toConfirm ?? ""}
-              notAFit={rec === "Not a Fit" && !memory}
-              redFlag={a?.red_flags[0]}
               clientFeedback={l.client_feedback ?? null}
               followUp={followUp}
               paid={paidByCandidate[c.id]}
@@ -546,6 +563,8 @@ export default function MandateCandidatesCards({
                 setMessage({ type: "error", text: `Complete the call and details first, then share ${tidyName(c.full_name)}.${toConfirm ? ` Still needed: ${toConfirm}.` : ""}` });
               }}
               onReject={() => setRejectRow(l)}
+              onDecided={(said) => openNext(l.id, said)}
+              verdict={verdictOf(l)}
               onChange={(next) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ...next } : r)))}
             />
           )}
@@ -580,13 +599,13 @@ export default function MandateCandidatesCards({
                   <details key={l.id} open={!allMet} className="border-t border-slate-100 pt-4 dark:border-slate-800">
                     <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 [&::-webkit-details-marker]:hidden">
                       <span className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{allMet ? `All ${checks.length} must-haves met` : "Must-haves"}</span>
-                      <span className="text-[13px] text-slate-500">{allMet ? "Show" : (["met", "partial", "not_met", "ask"] as const).filter((s) => count(s) > 0).map((s) => `${count(s)} ${MUST_MARK[s].word.toLowerCase()}`).join(" · ")}</span>
+                      <span className="text-[13px] text-slate-500">{allMet ? "Show" : (["met", "partial", "not_met", "ask"] as const).filter((s) => count(s) > 0).map((s) => `${count(s)} ${s === "ask" ? "to ask on the call" : MUST_MARK[s].word.toLowerCase()}`).join(" · ")}</span>
                     </summary>
                     <ul className="mt-2.5 space-y-2">
                       {checks.map((x) => (
                         <li key={x.requirement} className="flex items-start gap-2.5">
                           <span title={MUST_MARK[x.status].word} aria-label={MUST_MARK[x.status].word} className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${MUST_MARK[x.status].cls}`}>{MUST_MARK[x.status].mark}</span>
-                          <span className="min-w-0 text-[14px]"><span className="text-slate-800 dark:text-slate-200">{x.requirement}</span> <span className="text-[13px] text-slate-400">{x.note}</span></span>
+                          <span className="min-w-0 text-[14px]"><span className="text-slate-800 dark:text-slate-200">{x.requirement}</span> {x.status !== "ask" && <span className="text-[13px] text-slate-400">{x.note}</span>}</span>
                         </li>
                       ))}
                     </ul>
@@ -594,6 +613,7 @@ export default function MandateCandidatesCards({
                 );
               })()}
 
+              {!canAct && (
               <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                 {(() => {
                   const decided = ["placed", "offer"].includes(l.stage) || l.client_feedback === "interested";
@@ -626,6 +646,7 @@ export default function MandateCandidatesCards({
                   <p className="text-[14px] text-slate-400">Not read yet.</p>
                 )}
               </div>
+              )}
 
               <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                 <p className="mb-1.5 text-[14px] font-semibold text-slate-900 dark:text-slate-100">What we remember from calls</p>
@@ -661,7 +682,7 @@ export default function MandateCandidatesCards({
                   {edu.length === 0 ? <p className="text-slate-400">Education not read yet.</p> : edu.map((e, i) => (
                     <div key={i} className="flex gap-1.5"><GraduationCap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" /><div className="min-w-0"><p className="truncate font-semibold text-slate-900 dark:text-slate-100">{e.institution || e.degree}</p><p className="truncate text-slate-500">{e.institution ? e.degree : ""}</p>{e.year && <p className="text-slate-400">{e.year}</p>}</div></div>
                   ))}
-                  {(c.stability_score != null || c.sub_domain) && <p className="text-[13px] text-slate-500">{[c.sub_domain, c.stability_score != null ? `Stability ${c.stability_score}` : null].filter(Boolean).join(" · ")}</p>}
+                  {c.sub_domain && <p className="text-[13px] text-slate-500">{c.sub_domain}</p>}
                 </div>
               </div>
               <SkillsStrip candidateId={c.id} roleText={roleText} />
@@ -670,11 +691,6 @@ export default function MandateCandidatesCards({
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-slate-50 px-3 py-2 text-[14px] dark:bg-slate-800/60">
                 {c.phone ? <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1.5 font-medium text-teal-700"><Phone className="h-3.5 w-3.5" /> {c.phone}</a> : <span className="text-slate-400">No phone</span>}
                 {c.email ? <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1.5 font-medium text-teal-700"><Mail className="h-3.5 w-3.5" /> {c.email}</a> : <span className="text-slate-400">No email</span>}
-                {resumeUrl ? (
-                  <span className="inline-flex [&>button]:h-8 [&>button]:rounded-lg [&>button]:border [&>button]:border-teal-600 [&>button]:bg-white [&>button]:px-3 [&>button]:text-[13px]">
-                    <ResumePreview signedUrl={resumeUrl} fileName={(c.resume_file_url ?? `${c.full_name}-resume`).replace(/^resumes\//, "")} label="Preview CV" candidateId={c.id} onOpen={() => void markViewed(l)} />
-                  </span>
-                ) : <span className="text-slate-400">No resume on file</span>}
               </div>
             </div>
           )}
@@ -763,6 +779,17 @@ export default function MandateCandidatesCards({
 
   const visible = grouped.filter((g) => !isCollapsed(g.key)).flatMap((g) => g.rows);
   const activeRow = rows.find((r) => r.id === activeId) ?? visible[0] ?? null;
+
+  // After a decision, move on to the next person in the list as it is shown now.
+  const nextAfter = (id: string) => {
+    const i = visible.findIndex((r) => r.id === id);
+    return (i < 0 ? null : (visible[i + 1] ?? visible[i - 1]))?.id ?? null;
+  };
+  const openNext = (id: string, said: string) => {
+    const next = nextAfter(id);
+    if (next) setActiveId(next);
+    setMessage({ type: "success", text: next ? `${said} Showing the next person.` : said });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -895,7 +922,9 @@ export default function MandateCandidatesCards({
           onCancel={() => setRejectRow(null)}
           onConfirm={async (result) => {
             const row = rejectRow;
+            const next = nextAfter(row.id);
             await move(row, "rejected", result.source, { rejectionCategory: result.category, rejectionReason: result.note || undefined });
+            if (next) setActiveId(next);
             setRejectRow(null);
           }}
         />

@@ -210,6 +210,7 @@ export default function MandateCandidatesView({
         <div className="flex flex-wrap items-center gap-1.5">
           <QuietSelect
             label="Which people to show"
+            on={stageFilter !== "active"}
             value={stageFilter}
             onChange={setStageFilter}
             className="font-medium capitalize"
@@ -221,6 +222,7 @@ export default function MandateCandidatesView({
           />
           <QuietSelect
             label="Sort the list"
+            on
             value={sort}
             onChange={(v) => pickSort(v as PipelineSort)}
             title="Newest and oldest go by the day the person applied or was added to this role"
@@ -233,6 +235,7 @@ export default function MandateCandidatesView({
           {Object.keys(claimsByCandidate).length > 0 && (
             <QuietSelect
               label="Who has been in touch"
+              on={touchFilter !== "all"}
               value={touchFilter}
               onChange={setTouchFilter}
               title="Nobody means no recruiter has messaged, emailed or logged a call with this person, and no one has said they will"
@@ -248,6 +251,7 @@ export default function MandateCandidatesView({
           {sourceOptions.length > 0 && (
             <QuietSelect
               label="Source"
+              on={sourceFilter !== "all"}
               value={sourceFilter}
               onChange={(v) => {
                 setSourceFilter(v);
@@ -260,6 +264,7 @@ export default function MandateCandidatesView({
           {recruiterOptions.length > 0 && (
             <QuietSelect
               label="Added by"
+              on={recruiterFilter !== "all"}
               value={recruiterFilter}
               onChange={setRecruiterFilter}
               title="Drill down to which recruiter added these candidates"
@@ -307,11 +312,11 @@ export default function MandateCandidatesView({
 }
 
 // A filter shown as plain text, only as wide as what is picked. The real select sits invisibly on top, so it behaves as usual.
-function QuietSelect({ label, value, onChange, options, title, className = "" }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; title?: string; className?: string }) {
+function QuietSelect({ label, value, onChange, options, title, className = "", on = false }: { on?: boolean; label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; title?: string; className?: string }) {
   return (
-    <span className={`relative inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-1.5 text-[13px] text-slate-600 focus-within:ring-2 focus-within:ring-teal-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${className}`}>
+    <span className={`relative inline-flex h-8 shrink-0 items-center gap-1 rounded-lg text-[13px] focus-within:ring-2 focus-within:ring-teal-500 ${on ? "bg-teal-600 px-2.5 font-semibold text-white hover:bg-teal-700" : "px-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"} ${className}`}>
       <span className="max-w-[11rem] truncate">{options.find((o) => o.value === value)?.label}</span>
-      <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+      <ChevronDown className={`h-3.5 w-3.5 ${on ? "text-white" : "text-slate-400"}`} />
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} title={title} className="absolute inset-0 w-full cursor-pointer opacity-0">
         {options.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
       </select>

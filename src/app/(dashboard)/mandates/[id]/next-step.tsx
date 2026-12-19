@@ -12,10 +12,11 @@ import { ClaimBar } from "./claim-bar";
 
 // One box per person that answers two questions: whose turn is it, and what do I press.
 // One filled button at most; everything that is not the next step sits under "More".
-const base = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-[14px] font-semibold disabled:opacity-60";
+const base = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 const main = `${base} bg-teal-600 text-white hover:bg-teal-700`;
 const plain = `${base} bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-600`;
 const danger = `${base} bg-white text-rose-700 ring-1 ring-rose-300 hover:bg-rose-50 dark:bg-slate-900 dark:ring-rose-800`;
+const solidRed = `${base} bg-rose-600 text-white hover:bg-rose-700`;
 const field = "rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900";
 const DAY = 86_400_000;
 
@@ -26,12 +27,14 @@ function callBackAt(days: number): string {
   return new Date(ist.getTime() - 5.5 * 3_600_000).toISOString();
 }
 
+export type Verdict = { title: string; tone: "good" | "bad" | "plain"; checks: string[]; good: string[] };
+
 export type OkChange = { ok_status: OkStatus; ok_thread: OkEntry[]; ok_reviewer: string | null; ok_asked_by: string | null };
 
 export default function NextStep({
-  linkId, candidateId, mandateId, name, phone, stage, inShortlist, logged, detailsDone, itemsLeft, toConfirm, notAFit, redFlag, clientFeedback, followUp,
+  linkId, candidateId, mandateId, name, phone, stage, inShortlist, logged, detailsDone, itemsLeft, toConfirm, clientFeedback, followUp,
   paid, claim, isAdmin, busy, status, thread, reviewerId, askedById, names, roleNeedsOk, isReviewer, canDecide, choices, recruiters, defaultChoice,
-  onShortlist, onDetails, onShare, onReject, onChange,
+  verdict, onShortlist, onDetails, onShare, onReject, onChange, onDecided,
 }: {
   linkId: string;
   candidateId: string;
@@ -44,8 +47,6 @@ export default function NextStep({
   detailsDone: boolean;
   itemsLeft: number;
   toConfirm: string;
-  notAFit: boolean;
-  redFlag?: string;
   clientFeedback: string | null;
   followUp: string | null;
   paid?: PaidCall;
@@ -68,11 +69,12 @@ export default function NextStep({
   onShare: () => void;
   onReject: () => void;
   onChange: (next: OkChange) => void;
+  verdict: Verdict | null;
+  onDecided: (said: string) => void;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [writing, setWriting] = useState<null | "check" | "ask" | "later" | "paid">(null);
-  const [more, setMore] = useState(false);
   const [history, setHistory] = useState(false);
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -104,6 +106,7 @@ export default function NextStep({
     // Sending someone for review is also the internal shortlist.
     if (action === "ask" && early) onShortlist();
     router.refresh();
+    onDecided(action === "ask" ? `${first} sent to ${reviewer?.name}.` : action === "answer" ? `Your answer on ${first} is sent.` : action === "check" ? `${first} sent to ${toName} to check.` : `${first}: go ahead sent to ${toName}.`);
   }
 
   async function logCall(body: Record<string, unknown>, saved: string) {
@@ -147,18 +150,19 @@ export default function NextStep({
       </label>
     );
   const detailsBtn = (cls: string) => <button type="button" onClick={onDetails} className={cls}>{ready ? "Call & details" : `Call & fill details${itemsLeft > 0 ? ` · ${itemsLeft} left` : ""}`}</button>;
-  const shareBtn = (cls: string) => <button type="button" disabled={off} onClick={onShare} className={cls}>Share with client</button>;
-  const rejectBtn = (label: string) => <button type="button" disabled={off} onClick={onReject} className={danger}>{label}</button>;
-  const checkBtn = (cls: string) => <button type="button" disabled={off || !recruiter} onClick={() => setWriting("check")} className={cls}>Check first</button>;
-  const goBtn = <button type="button" disabled={off || !recruiter} onClick={() => void review("ok")} className={main}>Go ahead</button>;
-  const askBtn = (label: string, cls: string) => reviewer && <button type="button" disabled={off} onClick={() => setWriting("ask")} className={cls}>{label}</button>;
+  const shareBtn = (cls: string, locked = false) => <button type="button" disabled={off || locked} title={locked ? `Needs ${approver}'s OK first` : undefined} onClick={onShare} className={cls}>Share with client</button>;
+  const rejectBtn = (cls: string) => <button type="button" disabled={off} onClick={onReject} className={cls}>Reject</button>;
+  const checkBtn = <button type="button" disabled={off || !recruiter} onClick={() => setWriting("check")} className={plain}>Check first</button>;
+  const bad = verdict?.tone === "bad";
+  const goBtn = <button type="button" disabled={off || !recruiter} onClick={() => void review("ok")} className={bad ? plain : main}>{bad ? "Go ahead anyway" : "Go ahead"}</button>;
+  const askBtn = (cls: string) => reviewer && <button type="button" disabled={off} onClick={() => setWriting("ask")} className={cls}>Send to {reviewer.name}</button>;
 
-  // Decide the one headline, the one line under it, and the buttons.
+  // Decide the one headline, the one line under it, and the buttons. The buttons keep the same order everywhere;
+  // only which one is filled changes, so a recruiter learns one screen whether or not a role needs an OK.
   let title = "";
   let detail: string | null = null;
   let actions: React.ReactNode = null;
   let tone = "text-slate-900 dark:text-slate-100";
-  const moreItems: React.ReactNode[] = [];
   const note = (e: OkEntry | undefined) => (e?.note ? `“${e.note}”` : null);
 
   if (inShortlist) {
@@ -169,67 +173,58 @@ export default function NextStep({
     title = `${first} paid for a call`;
     detail = "Call them, then note what you discussed.";
     actions = <button type="button" disabled={off} onClick={() => setWriting("paid")} className={main}>Paid call done</button>;
-    moreItems.push(callRow);
   } else if (canDecide) {
     if (status === "waiting") {
       title = `${names[askedById ?? ""] ?? "Your recruiter"} is waiting for your answer`;
       detail = note(last);
-      actions = <>{goBtn}{checkBtn(plain)}{rejectBtn("Reject")}</>;
     } else if (status === "check") {
       title = `With ${withName} to check`;
       detail = note(last);
-      actions = <>{goBtn}{rejectBtn("Reject")}</>;
-      moreItems.push(checkBtn(plain));
     } else if (status === "ok") {
       title = `With ${withName} to call and share`;
-      actions = <>{checkBtn(plain)}{rejectBtn("Reject")}</>;
     } else {
       title = `Send ${first} to ${toName}?`;
       detail = `Go ahead: ${toName} calls and shares. Check first: ${toName} confirms and comes back to you.`;
-      actions = <>{goBtn}{checkBtn(plain)}{rejectBtn("Reject")}</>;
     }
-    moreItems.push(callRow, <div key="own" className="flex flex-wrap gap-2">{detailsBtn(plain)}{shareBtn(plain)}{early && <button type="button" disabled={off} onClick={onShortlist} className={plain}>Shortlist</button>}</div>);
-  } else if (status === "check") {
-    title = `${approver} wants you to check`;
-    detail = note([...thread].reverse().find((e) => e.action === "check"));
-    tone = "text-violet-800 dark:text-violet-300";
-    actions = null;
-    moreItems.push(callRow, <div key="c" className="flex flex-wrap gap-2">{detailsBtn(plain)}{rejectBtn("Reject")}</div>);
-  } else if (status === "waiting") {
-    title = `Waiting for ${approver}`;
-    detail = "Nothing to do until they answer.";
-    tone = "text-amber-800 dark:text-amber-300";
-    moreItems.push(callRow, <div key="w" className="flex flex-wrap gap-2">{detailsBtn(plain)}{rejectBtn("Reject")}</div>);
-  } else if (status !== "ok" && roleNeedsOk && !isReviewer) {
-    title = `Send to ${reviewer?.name ?? "a reviewer"} first`;
-    detail = `This role needs ${approver}'s OK before sharing.`;
-    actions = <>{askBtn(`Send to ${reviewer?.name}`, main)}{rejectBtn("Reject")}</>;
-    moreItems.push(callRow, <div key="s" className="flex flex-wrap gap-2">{detailsBtn(plain)}</div>);
-  } else if (notAFit && !logged && status !== "ok") {
-    title = "Not a fit";
-    detail = redFlag ?? "If the data looks wrong, call and confirm.";
-    tone = "text-rose-700";
-    actions = <>{rejectBtn("Reject")}{detailsBtn(plain)}</>;
-    moreItems.push(callRow, <div key="n" className="flex flex-wrap gap-2">{askBtn(`Ask ${reviewer?.name}`, plain)}{shareBtn(plain)}</div>);
+    actions = <>{status !== "ok" && goBtn}{checkBtn}{rejectBtn(bad && status !== "ok" ? solidRed : danger)}{shareBtn(plain)}{detailsBtn(plain)}</>;
   } else {
-    const go = status === "ok" ? `${approver} said go ahead. ` : "";
-    title = ready ? "Ready to share" : logged ? "Finish the details" : `Call ${first}`;
-    detail = `${go}${ready ? "Call and details are done." : toConfirm ? `Confirm ${toConfirm}.` : ""}`.trim() || null;
-    actions = <>{ready ? shareBtn(main) : detailsBtn(main)}{rejectBtn("Reject")}</>;
-    moreItems.push(
-      <div key="r" className="flex flex-wrap gap-2">
-        {ready ? detailsBtn(plain) : shareBtn(plain)}
-        {!isReviewer && status !== "ok" && askBtn(`Ask ${reviewer?.name}`, plain)}
-        {early && <button type="button" disabled={off} onClick={onShortlist} className={plain}>Shortlist</button>}
-      </div>
-    );
-    if (ready) moreItems.push(callRow);
+    // The recruiter's view.
+    const needsAsk = status === null && roleNeedsOk && !isReviewer;
+    const locked = !isReviewer && (status === "waiting" || status === "check" || needsAsk);
+    const canAsk = !isReviewer && status === null;
+    const dropIt = bad && !logged && status === null;
+    const filled = status === "waiting" || status === "check" ? null : needsAsk ? "ask" : dropIt ? "reject" : ready ? "share" : "details";
+    if (status === "check") {
+      title = `${approver} wants you to check`;
+      detail = note([...thread].reverse().find((e) => e.action === "check"));
+      tone = "text-violet-800 dark:text-violet-300";
+    } else if (status === "waiting") {
+      title = `Waiting for ${approver}`;
+      detail = "Nothing to do until they answer.";
+      tone = "text-amber-800 dark:text-amber-300";
+    } else if (needsAsk) {
+      title = `Send to ${reviewer?.name ?? "a reviewer"} first`;
+      detail = `This role needs ${approver}'s OK before sharing.`;
+    } else if (dropIt) {
+      title = "Reject, or confirm on a call";
+      detail = "If the data looks wrong, call before deciding.";
+    } else {
+      title = ready ? "Ready to share" : logged ? "Finish the details" : `Call ${first}`;
+      detail = `${status === "ok" ? `${approver} said go ahead. ` : ""}${ready ? "Call and details are done." : toConfirm ? `Confirm ${toConfirm}.` : ""}`.trim() || null;
+    }
+    actions = <>{detailsBtn(filled === "details" ? main : plain)}{shareBtn(filled === "share" ? main : plain, locked)}{canAsk && askBtn(filled === "ask" ? main : plain)}{rejectBtn(filled === "reject" ? solidRed : danger)}</>;
   }
-  // Calling is the next step, so the call buttons are in view, not under More.
-  const callingNow = !inShortlist && !canDecide && !owed && !ready && (status === null || status === "ok") && !(roleNeedsOk && !isReviewer && status !== "ok") && !(notAFit && !logged && status !== "ok");
+  const verdictTone = verdict?.tone === "bad" ? "text-rose-700 dark:text-rose-400" : verdict?.tone === "good" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100";
 
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+      {verdict && (
+        <div className="space-y-0.5 border-b border-slate-100 pb-3 text-[13px] leading-snug dark:border-slate-800">
+          <p className={`text-[15px] font-semibold ${verdictTone}`}>{verdict.title}</p>
+          {verdict.checks.length > 0 && <p className="text-slate-700 dark:text-slate-300"><span className="font-semibold text-amber-700 dark:text-amber-400">Check:</span> {verdict.checks.join(" · ")}</p>}
+          {verdict.good.length > 0 && <p className="text-slate-500"><span className="font-semibold text-emerald-700 dark:text-emerald-400">For:</span> {verdict.good.join(" · ")}</p>}
+        </div>
+      )}
       <div>
         <p className={`text-[17px] font-semibold ${tone}`}>{title}</p>
         {detail && <p className="mt-0.5 text-[14px] text-slate-600 dark:text-slate-300">{detail}</p>}
@@ -264,8 +259,8 @@ export default function NextStep({
         </div>
       ) : (
         <>
-          {callingNow && callRow}
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {!inShortlist && callRow}
           {!canDecide && !inShortlist && status === "check" && (
             <div className="space-y-2">
               <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="What did you find?" className={`w-full text-[14px] ${field}`} />
@@ -277,13 +272,9 @@ export default function NextStep({
 
       {said && <p role="status" className={`text-[13px] font-medium ${said.ok ? "text-emerald-700" : "text-rose-600"}`}>{said.text}</p>}
 
-      {(moreItems.length > 0 || thread.length > 0) && (
-        <div className="flex gap-4 text-[13px] font-medium text-slate-500">
-          {moreItems.length > 0 && <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="hover:text-slate-800 dark:hover:text-slate-200">{more ? "Less" : "More"}</button>}
-          {thread.length > 0 && <button type="button" aria-expanded={history} onClick={() => setHistory((v) => !v)} className="hover:text-slate-800 dark:hover:text-slate-200">{history ? "Hide history" : `History (${thread.length})`}</button>}
-        </div>
+      {thread.length > 0 && (
+        <button type="button" aria-expanded={history} onClick={() => setHistory((v) => !v)} className="text-[13px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">{history ? "Hide history" : `History (${thread.length})`}</button>
       )}
-      {more && <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">{moreItems.map((m, i) => <div key={i}>{m}</div>)}</div>}
       {history && (
         <ul className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
           {thread.map((e, i) => (
