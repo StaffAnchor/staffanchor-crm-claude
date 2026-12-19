@@ -37,6 +37,8 @@ import { FactTile } from "@/components/pipeline-ui";
 import { blockerSummary, blockerWord, payWarning, plainGap, tidyName, tidyNotice, tidyPlace } from "@/lib/display";
 import { readMemory } from "@/lib/call-memory";
 import { allConcerns, mustChecks, profileConcerns, type MustStatus } from "@/lib/role-checks";
+import MustTicks from "./must-ticks";
+import ClientWhatsApp from "./client-whatsapp";
 
 const STAGE_ORDER = STAGES.reduce<Record<string, number>>((acc, s, i) => ({ ...acc, [s]: i }), {});
 const DONE = ["rejected", "pulled_back"];
@@ -104,7 +106,7 @@ function KeyFacts({ l, voice, wa }: { l: MandateCandidateRow; voice?: { url: str
   );
 }
 
-export type PipelineSort = "fit" | "new" | "old";
+export type PipelineSort = "next" | "fit" | "new" | "old";
 
 export default function MandateCandidatesCards({
   rows: initialRows,
@@ -116,6 +118,7 @@ export default function MandateCandidatesCards({
   waVoiceByCandidate = {},
   claimsByCandidate = {},
   paidByCandidate = {},
+  callBackByCandidate = {},
   isAdmin = false,
   initialPerson,
   needsOk = false,
@@ -148,6 +151,8 @@ export default function MandateCandidatesCards({
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
   claimsByCandidate?: Record<string, ClaimInfo>;
   paidByCandidate?: Record<string, PaidCall>;
+  // When the last call ended in "call later", the time promised.
+  callBackByCandidate?: Record<string, string>;
   isAdmin?: boolean;
 }) {
   const router = useRouter();
@@ -279,8 +284,42 @@ export default function MandateCandidatesCards({
   const owed = searched.filter(owedCall).sort((a, b) => dueAt(a) - dueAt(b));
   const others = searched.filter((l) => !owedCall(l));
   const isReviewer = isAdmin || reviewers.some((r) => r.id === viewerId);
+  // Next action: who to deal with first, read from the calls, messages and replies already recorded.
+  const nextGroups = () => {
+    const at = now;
+    const buckets = [
+      { rank: 30, key: "callback", label: "Call back now" },
+      { rank: 31, key: "chase", label: "Client silent for 3 days" },
+      { rank: 32, key: "strongnew", label: "Strong fit, not contacted" },
+      { rank: 33, key: "tocall", label: "Not contacted yet" },
+      { rank: 34, key: "touched", label: "In touch" },
+      { rank: 35, key: "waitingok", label: "Waiting for an answer" },
+      { rank: 36, key: "client", label: "With client" },
+      { rank: 37, key: "notfit", label: "Not a fit" },
+      { rank: 38, key: "closed", label: "Closed" },
+    ];
+    const bucketOf = (l: MandateCandidateRow) => {
+      if (DONE.includes(l.stage)) return "closed";
+      if (l.in_shortlist || (STAGE_ORDER[l.stage] ?? 0) >= STAGE_ORDER["submitted"]) {
+        const silent = l.stage === "submitted" && !l.client_feedback && !!l.stage_updated_at && at - Date.parse(l.stage_updated_at) > 3 * 86_400_000;
+        return silent ? "chase" : "client";
+      }
+      const back = callBackByCandidate[l.candidate.id];
+      if (back && Date.parse(back) <= at) return "callback";
+      if (l.ok_status === "waiting") return "waitingok";
+      const touched = !!claimsByCandidate[l.candidate.id]?.touchedByAnyone;
+      if (recOf(l) === "Not a Fit" && !touched) return "notfit";
+      if (touched) return "touched";
+      return recOf(l) === "Strong Fit" ? "strongnew" : "tocall";
+    };
+    return buckets
+      .map((b) => ({ ...b, rows: others.filter((l) => bucketOf(l) === b.key).sort((x, y) => (y.match_score ?? -1) - (x.match_score ?? -1) || addedAt(y) - addedAt(x)) }))
+      .filter((b) => b.rows.length > 0);
+  };
   const sorted =
-    sort === "fit"
+    sort === "next"
+      ? nextGroups()
+      : sort === "fit"
       ? GROUPS.map((g) => ({ ...g, rows: others.filter((l) => rankOf(l) === g.rank).sort((a, b) => (b.match_score ?? -1) - (a.match_score ?? -1)) })).filter((g) => g.rows.length > 0)
       : others.length
         ? [{ rank: -1, key: "all", label: "Everyone", rows: [...others].sort((a, b) => (sort === "new" ? addedAt(b) - addedAt(a) : addedAt(a) - addedAt(b))) }]
@@ -328,7 +367,8 @@ export default function MandateCandidatesCards({
   const inYourTurn = new Set(yourTurn.map((l) => l.id));
   const rest = (reviews ? reviewGroups() : byTurn ? turnGroups() : sorted).map((g) => ({ ...g, rows: g.rows.filter((l) => !inYourTurn.has(l.id)) })).filter((g) => g.rows.length > 0);
   const base = yourTurn.length ? [{ rank: -3, key: "yourturn", label: "Your turn", rows: yourTurn }, ...rest] : rest;
-  const grouped = owed.length && !reviews ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...base] : base;
+  const paidGroup = { rank: -2, key: "paid", label: "Paid call waiting", rows: owed };
+  const grouped = owed.length && !reviews ? (sort === "next" && yourTurn.length ? [base[0], paidGroup, ...base.slice(1)] : [paidGroup, ...base]) : base;
   const showHeaders = reviews || byTurn || grouped.length > 1;
   const isCollapsed = (key: string) => (collapsedGroups.has(key) ? !collapsedGroups.has(`open:${key}`) || false : key === "notfit" && showHeaders && !collapsedGroups.has(`open:${key}`));
   const flipGroup = (key: string) =>
@@ -613,6 +653,7 @@ export default function MandateCandidatesCards({
               onShortlist={() => void move(l, "shortlisted")}
               onDetails={() => { setTab("details"); void markViewed(l); }}
               onShare={() => {
+                if (l.in_shortlist) return setTab("share");
                 if (okLocked(l)) return setMessage({ type: "error", text: `${tidyName(c.full_name)} needs ${reviewerName(l.ok_reviewer)}'s OK before sharing.` });
                 if (logged && ds.done) return void shortlist(l);
                 setTab("details");
@@ -653,7 +694,19 @@ export default function MandateCandidatesCards({
               </p>
               {payNote && !(canAct && a) && <p className="text-[14px] font-medium text-amber-700 dark:text-amber-400">{payNote} Check it on a call.</p>}
 
-              {musts.length > 0 && (() => {
+              {musts.length > 0 && canAct && !l.in_shortlist && (
+                <MustTicks
+                  key={l.id}
+                  linkId={l.id}
+                  checks={checksFor(l)}
+                  review={l.share_review}
+                  onSaved={(next) => {
+                    setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, share_review: next } : r)));
+                    void refreshReadiness([l.id]);
+                  }}
+                />
+              )}
+              {musts.length > 0 && !(canAct && !l.in_shortlist) && (() => {
                 const checks = checksFor(l);
                 const count = (s: MustStatus) => checks.filter((x) => x.status === s).length;
                 const allMet = checks.length > 0 && count("met") === checks.length;
@@ -779,10 +832,15 @@ export default function MandateCandidatesCards({
           {curTab === "share" && canAct && (
             <div className="space-y-4">
               {l.in_shortlist ? (
+                <>
+                {l.client_feedback && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-[14px] text-emerald-900">
                   <p className="font-semibold">With the client</p>
                   <p className="mt-0.5">{l.client_feedback ? `Their feedback: ${l.client_feedback.replace(/_/g, " ")}${l.client_note ? `. "${l.client_note}"` : ""}` : "No feedback yet. Follow up if it has been a few days."}</p>
                 </div>
+                )}
+                <ClientWhatsApp key={l.id} link={l} role={mandateContext.role_title as string} me={(staff[viewerId ?? ""] ?? "").split(" ")[0]} />
+                </>
               ) : (
                 <>
                   <div className="rounded-2xl bg-slate-50/70 p-4 dark:bg-slate-800/40">
@@ -908,7 +966,7 @@ export default function MandateCandidatesCards({
               <section key={g.key}>
                 {showHeaders && (
                   <button type="button" onClick={() => flipGroup(g.key)} aria-expanded={!closed} className="sticky top-[49px] z-[1] flex w-full items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-left text-[12px] font-medium uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:bg-slate-900">
-                    <span className="inline-flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${g.key === "strong" ? "bg-emerald-500" : g.key === "reservations" ? "bg-amber-500" : g.key === "notfit" ? "bg-rose-400" : "bg-slate-300"}`} />{g.label}</span>
+                    <span className="inline-flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${["strong", "strongnew"].includes(g.key) ? "bg-emerald-500" : ["reservations", "chase"].includes(g.key) ? "bg-amber-500" : ["notfit", "callback"].includes(g.key) ? "bg-rose-400" : g.key === "yourturn" ? "bg-amber-400" : "bg-slate-300"}`} />{g.label}</span>
                     <span className="inline-flex items-center gap-1 tabular-nums">{g.rows.length} {closed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}</span>
                   </button>
                 )}

@@ -182,7 +182,7 @@ export default function NextStep({
   if (inShortlist) {
     title = clientFeedback ? `Client said: ${clientFeedback.replace(/_/g, " ")}` : "With the client";
     detail = clientFeedback ? null : "Waiting for their feedback.";
-    actions = followUp && !clientFeedback ? <a href={followUp} data-claim-handled className={main}><Mail className="h-4 w-4" /> Follow up with client</a> : null;
+    actions = <><button type="button" onClick={onShare} className={main}>WhatsApp summary for client</button>{followUp && !clientFeedback && <a href={followUp} data-claim-handled className={plain}><Mail className="h-4 w-4" /> Follow up with client</a>}</>;
   } else if (owed) {
     title = `${first} paid for a call`;
     detail = "Call them, then note what you discussed.";

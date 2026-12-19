@@ -303,6 +303,20 @@ export default async function MandateDetailPage({
   const staffName = new Map((allStaffProfiles ?? []).map((p) => [p.id as string, { name: (p.full_name as string | null) || (p.email as string), role: p.role as string }]));
   // Who is already reaching out to whom, and who has been contacted at all, for everyone on this role.
   const paidByCandidate = await loadPaidCalls(supabase, linkCandidateIds);
+  // Whoever's last call ended in "call later", and when it was promised for.
+  const callBackByCandidate: Record<string, string> = {};
+  {
+    const ids = (links ?? []).map((l) => (l.candidates as unknown as { id: string } | null)?.id).filter((x): x is string => !!x);
+    const seen = new Set<string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data: calls } = await supabase.from("call_log").select("candidate_id, outcome, call_back_at").in("candidate_id", ids.slice(i, i + 100)).order("created_at", { ascending: false });
+      for (const c of (calls ?? []) as { candidate_id: string; outcome: string; call_back_at: string | null }[]) {
+        if (seen.has(c.candidate_id)) continue;
+        seen.add(c.candidate_id);
+        if (c.outcome === "call_later" && c.call_back_at) callBackByCandidate[c.candidate_id] = c.call_back_at;
+      }
+    }
+  }
   const claimsByCandidate = await loadClaimInfo(
     supabase,
     (links ?? []).map((l) => (l.candidates as unknown as { id?: string } | null)?.id).filter((v): v is string => !!v),
@@ -626,6 +640,7 @@ export default async function MandateDetailPage({
           flaggedCallByCandidate={flaggedCallByCandidate}
           claimsByCandidate={claimsByCandidate}
           paidByCandidate={paidByCandidate}
+          callBackByCandidate={callBackByCandidate}
           mandateContext={{
             mandateId: id,
             role_title: mandate.role_title,

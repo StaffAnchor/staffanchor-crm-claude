@@ -32,6 +32,7 @@ export default function MandateCandidatesView({
   waVoiceByCandidate = {},
   claimsByCandidate = {},
   paidByCandidate = {},
+  callBackByCandidate = {},
   isAdmin = false,
   initialPerson,
   needsOk = false,
@@ -73,6 +74,7 @@ export default function MandateCandidatesView({
   // reverting to the static "Flag for call" label.
   claimsByCandidate?: Record<string, ClaimInfo>;
   paidByCandidate?: Record<string, PaidCall>;
+  callBackByCandidate?: Record<string, string>;
   flaggedCallByCandidate?: Record<string, { flagId: string; recruiterId: string; recruiterName: string; round: string | null }>;
 }) {
   // "all" plus every pipeline stage -- lets a recruiter narrow either view
@@ -184,21 +186,21 @@ export default function MandateCandidatesView({
   }, [addedByRows, touchFilter, claimsByCandidate]);
 
   // The order of the list. Remembered in this browser, so someone who works newest first does not pick it every time.
-  const [sort, setSort] = useState<PipelineSort>("fit");
+  const [sort, setSort] = useState<PipelineSort>("next");
   const [showFilters, setShowFilters] = useState(false);
   const activeFilters = [touchFilter, sourceFilter, recruiterFilter].filter((v) => v !== "all").length;
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem("pipeline-sort");
+      const saved = window.localStorage.getItem("pipeline-order");
       // Read after mount: the server has no access to this browser's choice.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (saved === "new" || saved === "old") setSort(saved);
+      if (saved === "fit" || saved === "new" || saved === "old") setSort(saved);
     } catch {}
   }, []);
   const pickSort = (next: PipelineSort) => {
     setSort(next);
     try {
-      window.localStorage.setItem("pipeline-sort", next);
+      window.localStorage.setItem("pipeline-order", next);
     } catch {}
   };
 
@@ -283,6 +285,7 @@ export default function MandateCandidatesView({
             onChange={(v) => pickSort(v as PipelineSort)}
             title="Newest and oldest go by the day the person applied or was added to this role"
             options={[
+              { value: "next", label: "Next action" },
               { value: "fit", label: "Best fit" },
               { value: "new", label: "Newest first" },
               { value: "old", label: "Oldest first" },
@@ -353,6 +356,7 @@ export default function MandateCandidatesView({
         waVoiceByCandidate={waVoiceByCandidate}
         claimsByCandidate={claimsByCandidate}
         paidByCandidate={paidByCandidate}
+        callBackByCandidate={callBackByCandidate}
         isAdmin={isAdmin}
         initialPerson={initialPerson}
         needsOk={needsOk}
