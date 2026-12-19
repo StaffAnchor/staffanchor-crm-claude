@@ -2,7 +2,6 @@
 
 import type { ClaimInfo } from "@/lib/claims";
 import { ClaimChip } from "./claim-bar";
-import CandidateActions from "./candidate-actions";
 import { claimRowTint } from "@/components/claims/claim-chips";
 import PaidCallBadge from "@/components/paid-call-badge";
 import type { PaidCall } from "@/lib/paid-calls";
@@ -19,7 +18,7 @@ import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
 import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
-import OkPanel from "./ok-panel";
+import NextStep from "./next-step";
 import { okCls, turnText, type Reviewer } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
@@ -399,7 +398,6 @@ export default function MandateCandidatesCards({
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
             {l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>}
-            <span className="block truncate text-[12px] text-slate-400" title={sourceLine(l, src)}>{sourceLine(l, src)}</span>
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} />
             {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
           </button>
@@ -447,17 +445,6 @@ export default function MandateCandidatesCards({
       : null;
     const toConfirm = blockerSummary(left ?? []);
     const payNote = payWarning(c.current_fixed_ctc, c.expected_fixed_ctc);
-    const next: { tone: "go" | "warn" | "stop" | "info"; title: string; detail?: string } | null = !canAct
-      ? null
-      : l.in_shortlist
-        ? { tone: "go", title: l.client_feedback ? `Client feedback: ${l.client_feedback.replace(/_/g, " ")}` : "With the client. Waiting for their feedback.", detail: l.client_feedback ? undefined : "Follow up if you hear nothing in a few days." }
-        : rec === "Not a Fit" && !memory
-          ? { tone: "stop", title: "Not a fit", detail: a?.red_flags[0] ?? "The fit read says no. If you think the data is wrong, call and confirm." }
-          : !logged
-            ? { tone: "info", title: "Call them first", detail: toConfirm ? `Confirm ${toConfirm}.` : "No call on record yet." }
-            : !ds.done
-              ? { tone: "warn", title: `${left?.length ?? "A few"} thing${left?.length === 1 ? "" : "s"} left before you can share`, detail: toConfirm ? `Still needed: ${toConfirm}.` : undefined }
-              : { tone: "go", title: "Ready to share with the client", detail: "The call and every detail the client needs are done." };
     return (
       <ContactGuard candidateId={c.id} mandateId={mandateId} name={c.full_name} claims={claimsByCandidate[c.id]?.claims}>
       <div data-pane className="flex min-h-0 flex-col">
@@ -491,9 +478,6 @@ export default function MandateCandidatesCards({
             <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className="h-8 min-w-[110px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] capitalize text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
               {STAGES.map((s) => (<option key={s} value={s}>{s.replace(/_/g, " ")}</option>))}
             </select>
-            {canAct && l.in_shortlist && followUp && !l.client_feedback && (
-              <a href={followUp} data-claim-handled className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700" title={`Opens a draft to ${contact?.full_name} in your mail app. Nothing is sent until you send it.`}><Mail className="h-3.5 w-3.5" /> Follow up with client</a>
-            )}
             {canAct && (
               <PipelineWhatsApp candidateId={c.id} candidateName={c.full_name} phone={c.phone} missing={c.readiness_missing} stage={l.stage} roleTitle={mandateContext.role_title ?? null} cities={(mandateContext.cities as string[] | undefined) ?? null} workMode={(mandateContext.work_mode as string | null | undefined) ?? null} />
             )}
@@ -518,41 +502,39 @@ export default function MandateCandidatesCards({
 
         </div>
         <div className="min-h-0 flex-1 space-y-4 p-5">
-          <OkPanel
-            key={`ok-${l.id}`}
-            linkId={l.id}
-            status={l.ok_status ?? null}
-            thread={l.ok_thread ?? []}
-            reviewerId={l.ok_reviewer}
-            askedById={l.ok_asked_by}
-            names={staff}
-            roleNeedsOk={needsOk}
-            shared={l.in_shortlist || !canAct || (STAGE_ORDER[l.stage] ?? 0) >= STAGE_ORDER["submitted"]}
-            isReviewer={isReviewer}
-            canDecide={isAdmin || (isReviewer && (!l.ok_status || l.ok_reviewer === viewerId))}
-            choices={reviewers.filter((r) => r.id !== viewerId)}
-            recruiters={recruiters.filter((r) => r.id !== viewerId)}
-            defaultChoice={roleReviewer}
-            onNo={() => setRejectRow(l)}
-            onChange={(next) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ...next } : r)))}
-          />
           {canAct && (
-            <CandidateActions
+            <NextStep
               key={l.id}
+              linkId={l.id}
               candidateId={c.id}
               mandateId={mandateId}
-              name={c.full_name}
+              name={shownName}
               phone={c.phone ?? null}
               stage={l.stage}
-              inShortlist={l.in_shortlist}
+              inShortlist={l.in_shortlist || (STAGE_ORDER[l.stage] ?? 0) >= STAGE_ORDER["submitted"]}
               logged={logged}
               detailsDone={ds.done}
               itemsLeft={left?.length ?? 0}
-              notAFit={rec === "Not a Fit"}
+              toConfirm={toConfirm ?? ""}
+              notAFit={rec === "Not a Fit" && !memory}
+              redFlag={a?.red_flags[0]}
+              clientFeedback={l.client_feedback ?? null}
+              followUp={followUp}
               paid={paidByCandidate[c.id]}
               claim={claimsByCandidate[c.id]}
               isAdmin={isAdmin}
               busy={busy}
+              status={l.ok_status ?? null}
+              thread={l.ok_thread ?? []}
+              reviewerId={l.ok_reviewer}
+              askedById={l.ok_asked_by}
+              names={staff}
+              roleNeedsOk={needsOk}
+              isReviewer={isReviewer}
+              canDecide={isAdmin || (isReviewer && (!l.ok_status || l.ok_reviewer === viewerId))}
+              choices={reviewers.filter((r) => r.id !== viewerId)}
+              recruiters={recruiters.filter((r) => r.id !== viewerId)}
+              defaultChoice={roleReviewer}
               onShortlist={() => void move(l, "shortlisted")}
               onDetails={() => { setTab("details"); void markViewed(l); }}
               onShare={() => {
@@ -562,15 +544,8 @@ export default function MandateCandidatesCards({
                 setMessage({ type: "error", text: `Complete the call and details first, then share ${tidyName(c.full_name)}.${toConfirm ? ` Still needed: ${toConfirm}.` : ""}` });
               }}
               onReject={() => setRejectRow(l)}
+              onChange={(next) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ...next } : r)))}
             />
-          )}
-          {next && curTab !== "share" && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <p className={`text-[16px] font-semibold ${next.tone === "stop" ? "text-rose-700" : next.tone === "warn" ? "text-amber-800 dark:text-amber-300" : "text-slate-900 dark:text-slate-100"}`}>{next.title}</p>
-                {next.detail && <p className="mt-0.5 text-[13px] text-slate-500">{next.detail}</p>}
-              </div>
-            </div>
           )}
           {!canAct && claimsByCandidate[c.id]?.claims.length ? <p className="text-[13px] text-slate-500"><ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} /></p> : null}
           <KeyFacts l={l} voice={voice} wa={waVoiceByCandidate[c.id]} />

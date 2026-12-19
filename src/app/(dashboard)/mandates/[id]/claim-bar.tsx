@@ -52,7 +52,7 @@ export function ClaimBar({ candidateId, mandateId, name, info, isAdmin = false }
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
       <div className="min-w-0 text-[13px] text-slate-600 dark:text-slate-300">
         {mine ? (
           <span>You are reaching out. It lapses on {new Date(mine.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} if you do not contact them.</span>
@@ -72,7 +72,7 @@ export function ClaimBar({ candidateId, mandateId, name, info, isAdmin = false }
       ) : taken ? (
         isAdmin ? <button type="button" onClick={() => call("takeover")} disabled={busy} className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-600 ring-1 ring-slate-300 hover:bg-white disabled:opacity-60 dark:text-slate-300 dark:ring-slate-600">Take over</button> : null
       ) : (
-        <button type="button" onClick={() => call("claim")} disabled={busy} className="shrink-0 rounded-lg bg-teal-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-60">{busy ? "Saving…" : "I'm taking this"}</button>
+        <button type="button" onClick={() => call("claim")} disabled={busy} className="shrink-0 text-[13px] font-semibold text-teal-700 hover:underline disabled:opacity-60 dark:text-teal-300">{busy ? "Saving…" : "I'm taking this"}</button>
       )}
     </div>
   );
