@@ -1,4 +1,4 @@
-import { reviewersFrom } from "@/lib/needs-ok";
+import { recruitersFrom, reviewersFrom, staffNames } from "@/lib/needs-ok";
 import { passPatternsFor, type PassRef } from "@/lib/client-pass-patterns";
 import { lastTwoRoles } from "@/lib/last-roles";
 import CopyShareLinkButton from "./copy-share-link-button";
@@ -96,7 +96,7 @@ export default async function MandateDetailPage({
       supabase
         .from("candidate_mandate_links")
         .select(
-          "id, added_by, match_source, stage, in_shortlist, stage_source, stage_updated_at, client_decision_at, shortlisted_at, rejected_from_stage, rejection_reason, rejection_category, date_of_joining, call_disposition, call_disposition_note, vendor_update_note, vendor_update_note_at, created_at, call_paid_at, call_due_at, match_score, match_score_breakdown, match_assessment, viewed_at, client_feedback, client_pass_reason, client_pass_note, client_note, share_review, ok_status, ok_thread, ok_reviewer, candidates(id, full_name, email, phone, current_location, expected_fixed_ctc, source_channel, acquisition_source, readiness_missing, category, sub_domain, total_experience_years, current_fixed_ctc, recruiter_assessment, work_mode, open_to_relocation, notice_period, segment_data, current_employer, current_job_title, career_timeline_resume, career_timeline_profile, owner_id, resume_file_url, stability_score, talent_micro_index, ai_summary, created_by, created_by_user, source)"
+          "id, added_by, match_source, stage, in_shortlist, stage_source, stage_updated_at, client_decision_at, shortlisted_at, rejected_from_stage, rejection_reason, rejection_category, date_of_joining, call_disposition, call_disposition_note, vendor_update_note, vendor_update_note_at, created_at, call_paid_at, call_due_at, match_score, match_score_breakdown, match_assessment, viewed_at, client_feedback, client_pass_reason, client_pass_note, client_note, share_review, ok_status, ok_thread, ok_reviewer, ok_asked_by, shortlisted_by, candidates(id, full_name, email, phone, current_location, expected_fixed_ctc, source_channel, acquisition_source, readiness_missing, category, sub_domain, total_experience_years, current_fixed_ctc, recruiter_assessment, work_mode, open_to_relocation, notice_period, segment_data, current_employer, current_job_title, career_timeline_resume, career_timeline_profile, owner_id, resume_file_url, stability_score, talent_micro_index, ai_summary, created_by, created_by_user, source)"
         )
         .eq("mandate_id", id)
     ),
@@ -557,6 +557,8 @@ export default async function MandateDetailPage({
           initialPerson={person}
           needsOk={!!mandate.needs_ok}
           reviewers={reviewersFrom(allStaffProfiles ?? [])}
+          recruiters={recruitersFrom(allStaffProfiles ?? [])}
+          staff={staffNames(allStaffProfiles ?? [])}
           roleReviewer={mandate.ok_reviewer ?? null}
           viewerId={viewerProfile?.id ?? null}
           rows={(links ?? [])
@@ -570,6 +572,8 @@ export default async function MandateDetailPage({
                 ok_status: l.ok_status as MandateCandidateRow["ok_status"],
                 ok_thread: l.ok_thread as MandateCandidateRow["ok_thread"],
                 ok_reviewer: l.ok_reviewer as string | null,
+                ok_asked_by: l.ok_asked_by as string | null,
+                shortlisted_by: l.shortlisted_by as string | null,
                 stage_source: l.stage_source,
                 stage_updated_at: l.stage_updated_at,
                 client_decision_at: l.client_decision_at,

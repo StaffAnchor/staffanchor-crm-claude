@@ -34,6 +34,8 @@ export default function MandateCandidatesView({
   initialPerson,
   needsOk = false,
   reviewers = [],
+  recruiters = [],
+  staff = {},
   roleReviewer = null,
   viewerId = null,
 }: {
@@ -41,6 +43,8 @@ export default function MandateCandidatesView({
   initialPerson?: string;
   needsOk?: boolean;
   reviewers?: Reviewer[];
+  recruiters?: Reviewer[];
+  staff?: Record<string, string>;
   roleReviewer?: string | null;
   viewerId?: string | null;
   // Opened from Today with ?stage=shortlisted and similar, so the list lands
@@ -199,6 +203,7 @@ export default function MandateCandidatesView({
         reviewerId={roleReviewer}
         ok={rows.filter((r) => r.ok_status === "ok").length}
         no={rows.filter((r) => r.ok_status === "no").length}
+        unsent={rows.filter((r) => r.stage === "shortlisted" && !r.in_shortlist && !r.ok_status).length}
         waiting={rows.filter((r) => r.ok_status === "waiting" && !["rejected", "pulled_back"].includes(r.stage)).length}
       />
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -291,6 +296,9 @@ export default function MandateCandidatesView({
         reviewers={reviewers}
         roleReviewer={roleReviewer}
         viewerId={viewerId}
+        recruiters={recruiters}
+        staff={staff}
+        byTurn={stageFilter === "shortlisted"}
       />
     </div>
   );

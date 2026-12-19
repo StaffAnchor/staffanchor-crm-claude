@@ -35,6 +35,7 @@ export default async function DashboardLayout({
     // boxes on this page (Mandate Tasks/Build Pipeline/Profile Completion),
     // so the tab needed a name covering all three, not just the first.
     { href: "/home", label: "Home", enabled: true },
+    { href: "/waiting-ok", label: "To do", enabled: true },
     { href: "/candidates", label: "Candidates", enabled: true },
     // Candidates colleagues have recommended to you for a role: your own space, see (dashboard)/recommended.
     { href: "/mandates", label: "Mandates", enabled: true },

@@ -20,7 +20,7 @@ import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
 import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
 import OkPanel from "./ok-panel";
-import { okChip, type Reviewer } from "@/lib/needs-ok";
+import { okCls, turnText, type Reviewer } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { errorText, isNotClientReady, markSharedOffline } from "@/lib/shared-offline";
@@ -117,12 +117,19 @@ export default function MandateCandidatesCards({
   initialPerson,
   needsOk = false,
   reviewers = [],
+  recruiters = [],
+  staff = {},
+  byTurn = false,
   roleReviewer = null,
   viewerId = null,
 }: {
   initialPerson?: string;
   needsOk?: boolean;
   reviewers?: Reviewer[];
+  recruiters?: Reviewer[];
+  staff?: Record<string, string>;
+  // The shortlist is grouped by whose turn it is, not by fit.
+  byTurn?: boolean;
   roleReviewer?: string | null;
   viewerId?: string | null;
   rows: MandateCandidateRow[];
@@ -265,8 +272,26 @@ export default function MandateCandidatesCards({
       : others.length
         ? [{ rank: -1, key: "all", label: "Everyone", rows: [...others].sort((a, b) => (sort === "new" ? addedAt(b) - addedAt(a) : addedAt(a) - addedAt(b))) }]
         : [];
-  const grouped = owed.length ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...sorted] : sorted;
-  const showHeaders = grouped.length > 1;
+  const isOwnPick = (l: MandateCandidateRow) => !l.ok_status && reviewers.some((r) => r.id === l.shortlisted_by);
+  const onlyName = (ids: (string | null)[], many: string) => {
+    const set = [...new Set(ids.map((id) => staff[id ?? ""]).filter(Boolean))];
+    return set.length === 1 ? set[0] : many;
+  };
+  const turnGroups = () => {
+    const waiting = others.filter((l) => l.ok_status === "waiting" && !l.in_shortlist);
+    const withRecruiter = others.filter((l) => (l.ok_status === "check" || l.ok_status === "ok") && !l.in_shortlist);
+    const own = others.filter((l) => isOwnPick(l) && !l.in_shortlist);
+    const placed = new Set([...waiting, ...withRecruiter, ...own].map((l) => l.id));
+    return [
+      { rank: 10, key: "review", label: `Waiting for ${onlyName(waiting.map((l) => l.ok_reviewer), "a reviewer")}`, rows: waiting },
+      { rank: 11, key: "recruiter", label: `With ${onlyName(withRecruiter.map((l) => l.ok_asked_by), "recruiters")}`, rows: withRecruiter },
+      { rank: 12, key: "own", label: `${onlyName(own.map((l) => l.shortlisted_by), "Reviewers")}'s own picks`, rows: own },
+      { rank: 13, key: "rest", label: "Not reviewed", rows: others.filter((l) => !placed.has(l.id)) },
+    ].filter((g) => g.rows.length > 0);
+  };
+  const base = byTurn ? turnGroups() : sorted;
+  const grouped = owed.length ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...base] : base;
+  const showHeaders = byTurn || grouped.length > 1;
   const isCollapsed = (key: string) => (collapsedGroups.has(key) ? !collapsedGroups.has(`open:${key}`) || false : key === "notfit" && showHeaders && !collapsedGroups.has(`open:${key}`));
   const flipGroup = (key: string) =>
     setCollapsedGroups((prev) => {
@@ -373,7 +398,7 @@ export default function MandateCandidatesCards({
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category || ""}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
-            {l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okChip[l.ok_status].cls}`}>{okChip[l.ok_status].text}</span>}
+            {l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>}
             <span className="block truncate text-[12px] text-slate-400" title={sourceLine(l, src)}>{sourceLine(l, src)}</span>
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} />
             {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
@@ -498,15 +523,18 @@ export default function MandateCandidatesCards({
             linkId={l.id}
             status={l.ok_status ?? null}
             thread={l.ok_thread ?? []}
+            reviewerId={l.ok_reviewer}
+            askedById={l.ok_asked_by}
+            names={staff}
             roleNeedsOk={needsOk}
-            shared={l.in_shortlist || !canAct}
+            shared={l.in_shortlist || !canAct || (STAGE_ORDER[l.stage] ?? 0) >= STAGE_ORDER["submitted"]}
             isReviewer={isReviewer}
-            canDecide={isAdmin || (isReviewer && l.ok_reviewer === viewerId)}
-            approver={reviewerName(l.ok_reviewer)}
+            canDecide={isAdmin || (isReviewer && (!l.ok_status || l.ok_reviewer === viewerId))}
             choices={reviewers.filter((r) => r.id !== viewerId)}
+            recruiters={recruiters.filter((r) => r.id !== viewerId)}
             defaultChoice={roleReviewer}
             onNo={() => setRejectRow(l)}
-            onChange={(ok_status, ok_thread, ok_reviewer) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ok_status, ok_thread, ok_reviewer } : r)))}
+            onChange={(next) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ...next } : r)))}
           />
           {canAct && (
             <CandidateActions

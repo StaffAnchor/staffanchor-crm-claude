@@ -6,11 +6,12 @@ import { createClient } from "@/lib/supabase/client";
 import type { Reviewer } from "@/lib/needs-ok";
 
 // The role's own rule. Only an admin can change it; everyone else sees what it is.
-export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, reviewerId, ok, no, waiting }: { mandateId: string; on: boolean; isAdmin: boolean; reviewers: Reviewer[]; reviewerId: string | null; ok: number; no: number; waiting: number }) {
+export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, reviewerId, ok, no, waiting, unsent }: { mandateId: string; on: boolean; isAdmin: boolean; reviewers: Reviewer[]; reviewerId: string | null; ok: number; no: number; waiting: number; unsent: number }) {
   const router = useRouter();
   const [value, setValue] = useState(on);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offer, setOffer] = useState(false);
 
   const reviewer = reviewers.find((r) => r.id === reviewerId) ?? reviewers[0];
   const approver = reviewer?.name ?? "your admin";
@@ -22,6 +23,16 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, revie
     router.refresh();
   }
 
+  async function sendShortlisted() {
+    setBusy(true);
+    setError(null);
+    const { error: err } = await createClient().rpc("role_send_shortlisted", { p_mandate: mandateId });
+    setBusy(false);
+    if (err) return setError(err.message);
+    setOffer(false);
+    router.refresh();
+  }
+
   async function flip() {
     setBusy(true);
     setError(null);
@@ -30,6 +41,7 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, revie
     setBusy(false);
     if (err) return setError(err.message);
     setValue(next);
+    setOffer(next && unsent > 0);
     router.refresh();
   }
 
@@ -54,6 +66,13 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, revie
             {reviewers.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </label>
+      )}
+      {offer && (
+        <span className="inline-flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-2 py-1 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          Also review the {unsent} already shortlisted?
+          <button type="button" disabled={busy} onClick={() => void sendShortlisted()} className="font-semibold underline">Yes, add them</button>
+          <button type="button" onClick={() => setOffer(false)} className="underline">No</button>
+        </span>
       )}
       {counts && <span className="text-slate-500">{counts}</span>}
       {error && <span className="text-rose-600">{error}</span>}

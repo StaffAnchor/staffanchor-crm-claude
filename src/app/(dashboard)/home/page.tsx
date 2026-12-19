@@ -1,3 +1,4 @@
+import { TURN_STAGES_DONE, splitTurns, type TurnRow } from "@/lib/needs-ok";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Briefcase, CalendarClock, Hourglass, IndianRupee, MessageCircle, Reply, Trophy, type LucideIcon } from "lucide-react";
@@ -72,15 +73,16 @@ export default async function HomePage() {
     isAdmin && admin ? loadUninvoiced(admin).catch(() => []) : Promise.resolve([]),
     myClaims(supabase, user.id).catch((): { id: string; expiresAt: string }[] => []),
   ]);
-  // Approvals: a reviewer sees who is waiting on them (an admin sees everyone); others see what was sent back to check.
-  const isReviewer = isAdmin || !!profile?.can_review;
-  const approvalsQuery = supabase
+  // Review before sharing: how many are this person's turn.
+  const { data: turnRows } = await supabase
     .from("candidate_mandate_links")
-    .select("id", { count: "exact", head: true })
-    .eq("ok_status", isReviewer ? "waiting" : "check")
+    .select("ok_status, ok_reviewer, ok_asked_by, mandates!inner(status, is_archived)")
+    .in("ok_status", ["waiting", "check", "ok"])
     .eq("in_shortlist", false)
-    .not("stage", "in", "(rejected,pulled_back)");
-  const { count: approvals } = await (isReviewer && !isAdmin ? approvalsQuery.eq("ok_reviewer", user.id) : approvalsQuery);
+    .not("stage", "in", TURN_STAGES_DONE)
+    .neq("mandates.status", "closed")
+    .eq("mandates.is_archived", false);
+  const turns = splitTurns((turnRows ?? []) as unknown as TurnRow[], { id: user.id, isAdmin, isReviewer: isAdmin || !!profile?.can_review }).count;
   const now = new Date().getTime();
   const lapsing = claimed.filter((c) => lapsesSoon(c.expiresAt, now)).length;
 
@@ -105,10 +107,10 @@ export default async function HomePage() {
         </div>
       </header>
 
-      {!!approvals && (
-        <a href="/waiting-ok" className="block border-b border-slate-200/80 bg-amber-50/60 px-4 py-3 text-[15px] text-amber-900 hover:bg-amber-50 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-100">
-          <b>{isReviewer ? `${approvals} ${approvals === 1 ? "person is" : "people are"} waiting for your OK.` : `${approvals} ${approvals === 1 ? "person" : "people"} to check before sharing.`}</b> See them →
-        </a>
+      {turns > 0 && (
+        <Link href="/waiting-ok" className="block border-b border-slate-200/80 bg-amber-50/60 px-4 py-3 text-[15px] text-amber-900 hover:bg-amber-50 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-100">
+          <b>Your turn on {turns} {turns === 1 ? "profile" : "profiles"}.</b> Open To do →
+        </Link>
       )}
 
       {claimed.length > 0 && (

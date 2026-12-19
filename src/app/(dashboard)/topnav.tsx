@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Plus, ChevronDown, Home, Briefcase, Building2, Users, BadgeCheck, MessageCircle } from "lucide-react";
+import { Plus, ChevronDown, Home, Briefcase, Building2, Users, BadgeCheck, MessageCircle, ListChecks } from "lucide-react";
 import SignOutButton from "./sign-out-button";
 import ThemeToggle from "@/components/theme-toggle";
 import NotificationBell from "./notification-bell";
@@ -19,6 +19,7 @@ type NavLink = { href: string; label: string; enabled: boolean };
 const NAV_GROUPS: { id: string; label: string; items: string[]; also?: string[] }[] = [
   // Each heading is its own place. Pages that belong to one but have no tab of their own (`also`) keep the right heading lit.
   { id: "home", label: "Home", items: ["/home"], also: ["/today", "/tasks"] },
+  { id: "todo", label: "To do", items: ["/waiting-ok"] },
   { id: "roles", label: "Roles", items: ["/mandates"], also: ["/interviews", "/hiring", "/sales", "/retention"] },
   { id: "clients", label: "Clients", items: ["/clients"], also: ["/client-acquisition", "/employer-inquiries"] },
   { id: "people", label: "People", items: ["/candidates"], also: ["/saas-practice", "/referrals", "/recommended"] },
@@ -28,6 +29,7 @@ const NAV_GROUPS: { id: string; label: string; items: string[]; also?: string[] 
 
 const GROUP_ICON: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   home: Home,
+  todo: ListChecks,
   roles: Briefcase,
   clients: Building2,
   people: Users,
