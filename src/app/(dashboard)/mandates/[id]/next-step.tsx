@@ -6,6 +6,7 @@ import { Mail, Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ClaimInfo } from "@/lib/claims";
 import type { PaidCall } from "@/lib/paid-calls";
+import { callName } from "@/lib/display";
 import { OK_SAYS, type OkEntry, type OkStatus, type Reviewer } from "@/lib/needs-ok";
 import { ClaimBar } from "./claim-bar";
 
@@ -83,7 +84,7 @@ export default function NextStep({
   const approver = names[reviewerId ?? ""] ?? reviewer?.name ?? "your admin";
   const toName = recruiter?.name ?? "the recruiter";
   const withName = names[askedById ?? ""] ?? toName;
-  const first = name.split(" ")[0];
+  const first = callName(name);
   const off = busy || saving;
   const owed = !!paid && paid.state !== "called";
   const ready = logged && detailsDone;
@@ -183,7 +184,8 @@ export default function NextStep({
       title = `With ${withName} to call and share`;
       actions = <>{checkBtn(plain)}{rejectBtn("No")}</>;
     } else {
-      title = `What should happen with ${first}?`;
+      title = `Send ${first} to ${toName}?`;
+      detail = `Go ahead: ${toName} calls and shares. Check first: ${toName} confirms and comes back to you.`;
       actions = <>{goBtn}{checkBtn(plain)}{rejectBtn("No")}</>;
     }
     moreItems.push(callRow, <div key="own" className="flex flex-wrap gap-2">{detailsBtn(plain)}{shareBtn(plain)}{early && <button type="button" disabled={off} onClick={onShortlist} className={plain}>Shortlist</button>}</div>);
@@ -279,7 +281,6 @@ export default function NextStep({
         <div className="flex gap-4 text-[13px] font-medium text-slate-500">
           {moreItems.length > 0 && <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="hover:text-slate-800 dark:hover:text-slate-200">{more ? "Less" : "More"}</button>}
           {thread.length > 0 && <button type="button" aria-expanded={history} onClick={() => setHistory((v) => !v)} className="hover:text-slate-800 dark:hover:text-slate-200">{history ? "Hide history" : `History (${thread.length})`}</button>}
-          <span className="ml-auto font-normal capitalize text-slate-400">{stage.replace(/_/g, " ")}</span>
         </div>
       )}
       {more && <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">{moreItems.map((m, i) => <div key={i}>{m}</div>)}</div>}

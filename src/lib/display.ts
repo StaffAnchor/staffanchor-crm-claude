@@ -72,3 +72,6 @@ export function plainGap(gap: string): string {
   const m = gap.match(/^A step (above|below): (.+)$/);
   return m ? `Their level (${m[2]}) is a step ${m[1]} this role` : gap.replace(/ \(confirm on call\)$/, "");
 }
+
+// The name to call someone by: skips leading initials, so "Y. Vishal Kumar" is Vishal, not Y.
+export const callName = (name: string) => name.trim().split(/\s+/).find((w) => w.replace(/\./g, "").length > 1) ?? name.trim();

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ClaimInfo } from "@/lib/claims";
+import { callName } from "@/lib/display";
 import { okToContact } from "@/components/claims/contact-guard";
 
 const when = (iso: string) => {
@@ -12,7 +13,7 @@ const when = (iso: string) => {
 const verb = (c: string, k: string) => (c === "call" ? (k === "no_answer" ? "called, no answer" : k === "reached" ? "spoke to them" : "called") : c === "email" ? "emailed" : "messaged");
 
 // A small line on each row: who is reaching out, or who last got in touch.
-export function ClaimChip({ info, mandateId }: { info?: ClaimInfo; mandateId: string }) {
+export function ClaimChip({ info, mandateId, quiet = false }: { info?: ClaimInfo; mandateId: string; quiet?: boolean }) {
   if (!info) return null;
   const mine = info.claims.find((c) => c.mine && c.mandateId === mandateId);
   const other = info.claims.find((c) => !c.mine);
@@ -24,7 +25,8 @@ export function ClaimChip({ info, mandateId }: { info?: ClaimInfo; mandateId: st
   if (mine || mineElsewhere) return <span className="mt-0.5 block truncate text-[12px] font-medium text-teal-700 dark:text-teal-300">You are reaching out{mineElsewhere ? " (other role)" : ""}</span>;
   if (info.unreachable) return <span className="mt-0.5 block truncate text-[12px] text-rose-600">{info.unreachable.wrongNumber ? "Wrong number" : `No answer, tried ${info.unreachable.tries} times`}</span>;
   if (info.lastTouch) return <span className="mt-0.5 block truncate text-[12px] text-slate-500">{info.lastTouch.byName} {verb(info.lastTouch.channel, info.lastTouch.kind)} {when(info.lastTouch.at)}</span>;
-  return <span className="mt-0.5 block truncate text-[12px] text-slate-400">Nobody has contacted yet</span>;
+  // In a long list, saying it on every row is noise.
+  return quiet ? null : <span className="mt-0.5 block truncate text-[12px] text-slate-400">Nobody has contacted yet</span>;
 }
 
 // In the open profile: say who is on this person, and let the recruiter take or let go of them.
@@ -63,7 +65,7 @@ export function ClaimBar({ candidateId, mandateId, name, info, isAdmin = false }
         ) : info?.lastTouch ? (
           <span>{info.lastTouch.byName} {verb(info.lastTouch.channel, info.lastTouch.kind)} {when(info.lastTouch.at)}. No one has said they will reach out.</span>
         ) : (
-          <span>Nobody has contacted {name.split(" ")[0]} yet.</span>
+          <span>Nobody has contacted {callName(name)} yet.</span>
         )}
         {err && <span className="ml-2 text-rose-600">{err}</span>}
       </div>

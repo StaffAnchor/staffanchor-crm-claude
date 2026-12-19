@@ -58,6 +58,7 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
 // The same pipeline as the Table and Board, laid out one person per card: who they are on the left, last jobs and degree in the
 // middle, the fit read and the actions on the right. Every stage pill above the list works here as it does everywhere else.
 const stabilityRead = (n: number) => (n >= 70 ? { word: "Stable", cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" } : n >= 50 ? { word: "Some job hopping", cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" } : { word: "Frequent job changes", cls: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" });
+const stabilityText = (n: number) => (n >= 70 ? "text-emerald-700 dark:text-emerald-400" : n >= 50 ? "text-amber-700 dark:text-amber-400" : "text-rose-700 dark:text-rose-400");
 
 // The few things a recruiter must not miss on a card: who rejected and why, what the client said, stability, and any voice note.
 function KeyFacts({ l, voice, wa }: { l: MandateCandidateRow; voice?: { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }; wa?: { id: string; at: string; count: number } }) {
@@ -394,11 +395,11 @@ export default function MandateCandidatesCards({
               </span>
               <span className="shrink-0 text-[12px] text-slate-400">{ago(l.created_at)}</span>
             </span>
-            <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category || ""}</span>
-            <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
+            <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category?.replace(/_/g, " ") || ""}</span>
+            <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}{c.stability_score != null && <span className={`ml-1.5 font-medium ${stabilityText(Number(c.stability_score))}`}>· Stability {Math.round(Number(c.stability_score))}</span>}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
             {l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>}
-            <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} />
+            <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} quiet />
             {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
           </button>
         </div>
@@ -453,8 +454,9 @@ export default function MandateCandidatesCards({
           <button type="button" onClick={() => setMobileOpen(false)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[13px] lg:hidden"><ArrowLeft className="h-3.5 w-3.5" /> List</button>
           <div className="min-w-[180px] flex-1">
             <Link href={`/candidates/${c.id}`} target="_blank" rel="noopener noreferrer" onClick={() => void markViewed(l)} className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{shownName}</Link>
-            <p className="truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" at ") || c.category || ""}</p>
+            <p className="truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" at ") || c.category?.replace(/_/g, " ") || ""}</p>
             <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{factsOf(c)}</p>
+            {c.stability_score != null && <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${stabilityRead(Math.round(Number(c.stability_score))).cls}`} title="How long they tend to stay in a job, out of 100">Stability {Math.round(Number(c.stability_score))} · {stabilityRead(Math.round(Number(c.stability_score))).word}</span>}
             {voice ? (
               <button
                 type="button"
@@ -555,7 +557,6 @@ export default function MandateCandidatesCards({
                 {[
                   logged ? `Called${memory?.at ? ` ${fmtDate(memory.at)}` : ""}` : "Not called yet",
                   sourceLine(l, src),
-                  c.stability_score != null ? `Stability ${Math.round(Number(c.stability_score))} of 100, ${stabilityRead(Math.round(Number(c.stability_score))).word.toLowerCase()}` : null,
                   ...(moreFacts
                     ? [
                         l.match_score != null ? `Match ${Math.min(100, Math.round(l.match_score))} of 100` : null,
@@ -596,7 +597,8 @@ export default function MandateCandidatesCards({
               <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                 {(() => {
                   const decided = ["placed", "offer"].includes(l.stage) || l.client_feedback === "interested";
-                  const title = !a ? "Why this fit" : decided ? (l.stage === "placed" ? "Placed" : l.stage === "offer" ? "Offer made" : "Client shortlisted") : rec === "Needs a call" ? "Can't tell yet: needs a call" : rec === "Strong Fit" ? "Strong fit" : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "Fit with reservations" : "Why this fit";
+                  const unknownMusts = musts.length > 0 ? checksFor(l).filter((x) => x.status === "ask").length : 0;
+                  const title = !a ? "Why this fit" : decided ? (l.stage === "placed" ? "Placed" : l.stage === "offer" ? "Offer made" : "Client shortlisted") : rec === "Needs a call" ? "Can't tell yet: needs a call" : rec === "Strong Fit" ? (unknownMusts ? `Strong fit on paper · ${unknownMusts} must-have${unknownMusts === 1 ? "" : "s"} to confirm` : "Strong fit") : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "Fit with reservations" : "Why this fit";
                   const tone = decided || rec === "Strong Fit" ? "text-emerald-700 dark:text-emerald-400" : rec === "Not a Fit" ? "text-rose-700 dark:text-rose-400" : "text-slate-900 dark:text-slate-100";
                   return (
                     <p className={`mb-2 text-[14px] font-semibold ${a ? tone : "text-slate-900 dark:text-slate-100"}`}>
