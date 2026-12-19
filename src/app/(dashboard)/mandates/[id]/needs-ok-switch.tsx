@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Reviewer } from "@/lib/needs-ok";
 
 // The role's own rule. Only an admin can change it; everyone else sees what it is.
-export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, reviewerId, ok, no, waiting, unsent }: { mandateId: string; on: boolean; isAdmin: boolean; reviewers: Reviewer[]; reviewerId: string | null; ok: number; no: number; waiting: number; unsent: number }) {
+export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, reviewerId, unsent }: { mandateId: string; on: boolean; isAdmin: boolean; reviewers: Reviewer[]; reviewerId: string | null; unsent: number }) {
   const router = useRouter();
   const [value, setValue] = useState(on);
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,6 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, revie
     router.refresh();
   }
 
-  const counts = [waiting > 0 ? `${waiting} waiting` : null, ok + no > 0 ? `${ok} OK, ${no} No` : null].filter(Boolean).join(" · ");
   return (
     <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300">
       {isAdmin ? (
@@ -53,10 +52,10 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, revie
           <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${value ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-600"}`}>
             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${value ? "left-[18px]" : "left-0.5"}`} />
           </span>
-          Review before sharing
+          Review first
         </button>
       ) : (
-        <span className="font-medium">{value ? `This role needs ${approver}'s OK before sharing` : "You can share directly on this role"}</span>
+        <span className="font-medium">{value ? `Needs ${approver}'s OK to share` : "Share directly"}</span>
       )}
       {isAdmin && value && reviewers.length > 1 && (
         <label className="inline-flex items-center gap-1.5">
@@ -73,7 +72,6 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, revie
           <button type="button" onClick={() => setOffer(false)} className="underline">No</button>
         </span>
       )}
-      {counts && <span className="text-slate-500">{counts}</span>}
       {error && <span className="text-rose-600">{error}</span>}
     </div>
   );

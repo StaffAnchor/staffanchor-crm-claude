@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { isYourTurn, wasAsked, wasAssigned } from "@/lib/needs-ok";
 import { stageLook } from "@/lib/stage-look";
 import Link from "next/link";
-import { ChevronDown, UploadCloud } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
 import type { Reviewer } from "@/lib/needs-ok";
 import NeedsOkSwitch from "./needs-ok-switch";
@@ -185,6 +185,8 @@ export default function MandateCandidatesView({
 
   // The order of the list. Remembered in this browser, so someone who works newest first does not pick it every time.
   const [sort, setSort] = useState<PipelineSort>("fit");
+  const [showFilters, setShowFilters] = useState(false);
+  const activeFilters = [touchFilter, sourceFilter, recruiterFilter].filter((v) => v !== "all").length;
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("pipeline-sort");
@@ -238,46 +240,33 @@ export default function MandateCandidatesView({
 
   const pipelineView = (
     <div>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-2">
       {/* Where people are: one colour per stage. The stages add up to Active; Active and the closed ones add up to All. */}
       <div role="group" aria-label="Stages" className="flex flex-wrap items-center gap-1.5">
         {stageChip("active", "Active", activeCount, null)}
         <span className="text-[13px] text-slate-400" aria-hidden>=</span>
         {STAGES.filter((s) => !["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
-        <span className="mx-1 h-6 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
+        <span className="mx-1.5 h-7 w-0.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden />
         {STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
         {stageChip("all", "All", rows.length, null)}
       </div>
-        <div className="[&>div]:mb-0">
+        {(rows.some((r) => r.ok_thread?.length) || stageFilter === "yourturn") && (
+          <div role="group" aria-label="Team" className="flex flex-wrap items-center gap-1.5">
+            <span className="mx-1.5 h-7 w-0.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden />
+            {teamChip("yourturn", "Your turn", rows.filter((r) => isYourTurn(r, me)).length)}
+            {teamChip("assigned", me.isReviewer ? "Assigned by me" : "Assigned to me", rows.filter(wasAssigned).length)}
+            {teamChip("reviews", me.isReviewer ? "Asked for my OK" : "I asked for OK", rows.filter(wasAsked).length)}
+          </div>
+        )}
+        <div className="ml-auto [&>div]:mb-0">
       <NeedsOkSwitch
         mandateId={mandateContext.mandateId}
         on={needsOk}
         isAdmin={isAdmin}
         reviewers={reviewers}
         reviewerId={roleReviewer}
-        ok={rows.filter((r) => r.ok_status === "ok").length}
-        no={rows.filter((r) => r.ok_status === "no").length}
         unsent={rows.filter((r) => r.stage === "shortlisted" && !r.in_shortlist && !r.ok_status).length}
-        waiting={rows.filter((r) => r.ok_status === "waiting" && !["rejected", "pulled_back"].includes(r.stage)).length}
       />
-        </div>
-      </div>
-      {/* What needs doing. These people are already counted above. */}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label="Team" className="flex flex-wrap items-center gap-1.5">
-          {teamChip("yourturn", "Your turn", rows.filter((r) => isYourTurn(r, me)).length)}
-          {teamChip("assigned", me.isReviewer ? "Assigned by me" : "Assigned to me", rows.filter(wasAssigned).length)}
-          {teamChip("reviews", me.isReviewer ? "Asked for my OK" : "I asked for OK", rows.filter(wasAsked).length)}
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {newCount > 0 && (
-            <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
-              Review {newCount} new
-            </Link>
-          )}
-          <Link href={`/mandates/${mandateContext.mandateId}/upload`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800" title="Upload many CVs at once. Everyone is added to this role">
-            <UploadCloud className="h-3.5 w-3.5" /> Upload CVs
-          </Link>
         </div>
       </div>
 
@@ -299,6 +288,21 @@ export default function MandateCandidatesView({
               { value: "old", label: "Oldest first" },
             ]}
           />
+          <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] ${activeFilters ? "bg-teal-600 font-semibold text-white" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Filters{activeFilters ? ` · ${activeFilters}` : ""}
+          </button>
+          <span className="ml-auto inline-flex items-center gap-2.5">
+            {newCount > 0 && (
+              <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
+                Review {newCount} new
+              </Link>
+            )}
+            <Link href={`/mandates/${mandateContext.mandateId}/upload`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800" title="Upload many CVs at once. Everyone is added to this role">
+              <UploadCloud className="h-3.5 w-3.5" /> Upload CVs
+            </Link>
+          </span>
+          {showFilters && (
+            <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
           {Object.keys(claimsByCandidate).length > 0 && (
             <QuietSelect
               label="Who has been in touch"
@@ -337,6 +341,8 @@ export default function MandateCandidatesView({
               title="Drill down to which recruiter added these candidates"
               options={[{ value: "all", label: "Added by: anyone" }, ...recruiterOptions.map((o) => ({ value: o.id, label: o.label }))]}
             />
+          )}
+            </div>
           )}
           </div>
         }
