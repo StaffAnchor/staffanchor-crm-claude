@@ -27,7 +27,7 @@ function callBackAt(days: number): string {
   return new Date(ist.getTime() - 5.5 * 3_600_000).toISOString();
 }
 
-export type Verdict = { title: string; tone: "good" | "bad" | "plain"; checks: string[]; good: string[] };
+export type Verdict = { title: string; tone: "good" | "bad" | "plain"; alert?: string | null; checks: string[]; good: string[] };
 
 export function ReviewHistory({ thread }: { thread: OkEntry[] }) {
   return (
@@ -88,6 +88,7 @@ export default function NextStep({
   const router = useRouter();
   const [text, setText] = useState("");
   const [writing, setWriting] = useState<null | "check" | "ask" | "assign" | "later" | "paid">(null);
+  const [allGood, setAllGood] = useState(false);
   const [history, setHistory] = useState(false);
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -236,15 +237,18 @@ export default function NextStep({
       {verdict && (
         <div className={`space-y-2 rounded-xl p-3 ${verdict.tone === "bad" ? "bg-rose-50 dark:bg-rose-950/30" : verdict.tone === "good" ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-amber-50 dark:bg-amber-950/20"}`}>
           <p className={`text-[15px] font-bold ${verdictTone}`}>{verdict.title}</p>
-          {verdict.checks.length > 0 && (
+          {(verdict.alert || verdict.checks.length > 0) && (
             <ul aria-label="To check" className="flex flex-wrap gap-1.5">
+              {verdict.alert && <li className="w-full rounded-lg bg-rose-600 px-2.5 py-1.5 text-[13px] font-semibold leading-snug text-white">{verdict.alert}</li>}
               {verdict.checks.map((x) => <li key={x} className="rounded-lg bg-white px-2 py-1 text-[13px] leading-snug text-slate-800 ring-1 ring-amber-300 dark:bg-slate-900 dark:text-slate-200 dark:ring-amber-800"><span aria-hidden className="mr-1 font-bold text-amber-600">!</span>{x}</li>)}
             </ul>
           )}
           {verdict.good.length > 0 && (
-            <ul aria-label="Going for them" className="flex flex-wrap gap-1.5">
-              {verdict.good.map((x) => <li key={x} className="rounded-lg bg-white px-2 py-1 text-[13px] leading-snug text-slate-700 ring-1 ring-emerald-300 dark:bg-slate-900 dark:text-slate-300 dark:ring-emerald-800"><span aria-hidden className="mr-1 font-bold text-emerald-600">✓</span>{x}</li>)}
-            </ul>
+            <p className="text-[13px] leading-snug text-slate-700 dark:text-slate-300">
+              <span aria-hidden className="mr-1 font-bold text-emerald-600">✓</span>
+              {(allGood ? verdict.good : verdict.good.slice(0, 2)).join(" · ")}
+              {verdict.good.length > 2 && <button type="button" aria-expanded={allGood} onClick={() => setAllGood((v) => !v)} className="ml-1.5 font-semibold text-teal-700 hover:underline dark:text-teal-300">{allGood ? "Less" : `+${verdict.good.length - 2} more`}</button>}
+            </p>
           )}
         </div>
       )}

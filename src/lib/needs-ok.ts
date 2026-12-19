@@ -31,7 +31,10 @@ export const recruitersFrom = (people: Person[]): Reviewer[] =>
 export const staffNames = (people: Person[]): Record<string, string> => Object.fromEntries(people.filter((p) => ["admin", "recruiter", "partner"].includes(p.role)).map((p) => [p.id, named(p).name]));
 
 // The short tag that says whose turn it is.
-export function turnText(l: { ok_status: OkStatus | null; ok_reviewer: string | null; ok_asked_by: string | null; ok_thread?: OkEntry[] | null }, names: Record<string, string>) {
+export function turnText(l: { ok_status: OkStatus | null; ok_reviewer: string | null; ok_asked_by: string | null; ok_thread?: OkEntry[] | null }, names: Record<string, string>, meId?: string) {
+  if (meId && l.ok_status === "waiting" && l.ok_reviewer === meId) return "Needs your review";
+  if (meId && l.ok_status === "check" && l.ok_asked_by === meId) return "You to check";
+  if (meId && l.ok_status === "ok" && l.ok_asked_by === meId) return l.ok_thread?.length && !l.ok_thread.some((e) => e.action === "ask") ? "Assigned to you" : `${names[l.ok_reviewer ?? ""] ?? "Reviewer"} said go ahead`;
   if (l.ok_status === "waiting") return `With ${names[l.ok_reviewer ?? ""] ?? "reviewer"}: review`;
   if (l.ok_status === "check") return `With ${names[l.ok_asked_by ?? ""] ?? "recruiter"}: check`;
   // Nobody asked: a reviewer picked this person and handed them over.

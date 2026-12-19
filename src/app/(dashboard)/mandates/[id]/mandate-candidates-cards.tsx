@@ -124,6 +124,7 @@ export default function MandateCandidatesCards({
   staff = {},
   byTurn = false,
   reviews = false,
+  tools,
   roleReviewer = null,
   viewerId = null,
 }: {
@@ -135,6 +136,7 @@ export default function MandateCandidatesCards({
   // The shortlist is grouped by whose turn it is, not by fit.
   byTurn?: boolean;
   reviews?: boolean;
+  tools?: React.ReactNode;
   roleReviewer?: string | null;
   viewerId?: string | null;
   rows: MandateCandidateRow[];
@@ -327,7 +329,7 @@ export default function MandateCandidatesCards({
   const rest = (reviews ? reviewGroups() : byTurn ? turnGroups() : sorted).map((g) => ({ ...g, rows: g.rows.filter((l) => !inYourTurn.has(l.id)) })).filter((g) => g.rows.length > 0);
   const base = yourTurn.length ? [{ rank: -3, key: "yourturn", label: "Your turn", rows: yourTurn }, ...rest] : rest;
   const grouped = owed.length && !reviews ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...base] : base;
-  const showHeaders = reviews || byTurn || yourTurn.length > 0 || grouped.length > 1;
+  const showHeaders = reviews || byTurn || grouped.length > 1;
   const isCollapsed = (key: string) => (collapsedGroups.has(key) ? !collapsedGroups.has(`open:${key}`) || false : key === "notfit" && showHeaders && !collapsedGroups.has(`open:${key}`));
   const flipGroup = (key: string) =>
     setCollapsedGroups((prev) => {
@@ -433,12 +435,12 @@ export default function MandateCandidatesCards({
               </span>
               <span className="shrink-0 text-[12px] text-slate-400">{c.stability_score != null && <span className={`mr-1.5 font-semibold ${stabilityText(Number(c.stability_score))}`}>Stability {Math.round(Number(c.stability_score))} ·</span>}{ago(l.created_at)}</span>
             </span>
-            <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category?.replace(/_/g, " ") || ""}</span>
+            <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || "Current title not known"}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
             <span className="mt-1 flex flex-wrap items-center gap-1">
               <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${stageLook(l.stage).soft}`}>{stageLook(l.stage).label}</span>
-              {reviews ? <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${answerOf(l).cls}`}>{answerOf(l).label}</span> : l.ok_status && !l.in_shortlist && !done && <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>}
+              {!reviews && l.ok_status && !l.in_shortlist && !done && <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff, viewerId ?? undefined)}</span>}
             </span>
             {reviews && lastNote(l) && <span className="mt-0.5 line-clamp-2 text-[13px] text-slate-700 dark:text-slate-300">{lastNote(l)}</span>}
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} quiet />
@@ -466,7 +468,7 @@ export default function MandateCandidatesCards({
       : rec === "Needs a call" ? "Can't tell yet: needs a call" : rec === "Strong Fit" ? (unknown ? `Strong fit on paper · ${unknown} must-have${unknown === 1 ? "" : "s"} to confirm` : "Strong fit") : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "Fit with reservations" : null;
     if (!title) return null;
     const tone = decided || rec === "Strong Fit" ? ("good" as const) : rec === "Not a Fit" ? ("bad" as const) : ("plain" as const);
-    return { title, tone, checks: [...a.red_flags.map(plainGap), ...profileConcerns(l.candidate).map((x) => x.detail), ...a.missing.map(plainGap)].slice(0, 6), good: a.positives.slice(0, 4) };
+    return { title, tone, alert: payWarning(l.candidate.current_fixed_ctc, l.candidate.expected_fixed_ctc), checks: [...a.red_flags.map(plainGap), ...profileConcerns(l.candidate).map((x) => x.detail), ...a.missing.map(plainGap)].slice(0, 6), good: a.positives.slice(0, 4) };
   }
 
   function renderPane(l: MandateCandidateRow) {
@@ -510,7 +512,7 @@ export default function MandateCandidatesCards({
           <button type="button" onClick={() => setMobileOpen(false)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[13px] lg:hidden"><ArrowLeft className="h-3.5 w-3.5" /> List</button>
           <div className="min-w-[180px] flex-1">
             <Link href={`/candidates/${c.id}`} target="_blank" rel="noopener noreferrer" onClick={() => void markViewed(l)} className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{shownName}</Link>
-            <p className="truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" at ") || c.category?.replace(/_/g, " ") || ""}</p>
+            <p className="truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" at ") || "Current title not known"}</p>
             <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{factsOf(c)}</p>
             {c.stability_score != null && <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${stabilityRead(Math.round(Number(c.stability_score))).cls}`} title="How long they tend to stay in a job, out of 100">Stability {Math.round(Number(c.stability_score))} · {stabilityRead(Math.round(Number(c.stability_score))).word}</span>}
             {voice ? (
@@ -538,20 +540,19 @@ export default function MandateCandidatesCards({
                 <ResumePreview signedUrl={resumeUrl} fileName={(c.resume_file_url ?? `${c.full_name}-resume`).replace(/^resumes\//, "")} label="Preview CV" candidateId={c.id} onOpen={() => void markViewed(l)} />
               </span>
             ) : <span className="text-[13px] text-slate-400">No CV</span>}
-            <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className={`h-8 min-w-[110px] cursor-pointer rounded-lg border-0 px-2 text-[13px] font-semibold capitalize ${stageLook(l.stage).soft}`}>
-              {STAGES.map((s) => (<option key={s} value={s}>{s.replace(/_/g, " ")}</option>))}
-            </select>
             {canAct && (
               <PipelineWhatsApp candidateId={c.id} candidateName={c.full_name} phone={c.phone} missing={c.readiness_missing} stage={l.stage} roleTitle={mandateContext.role_title ?? null} cities={(mandateContext.cities as string[] | undefined) ?? null} workMode={(mandateContext.work_mode as string | null | undefined) ?? null} />
             )}
-            {canAct && (
               <RowMenu label={`More actions for ${c.full_name}`}>
-                {!l.in_shortlist && <MenuItem onClick={async () => { try { await markSharedOffline(supabase, l.id); setMessage({ type: "success", text: `Recorded: you shared ${c.full_name}'s profile with the client yourself. You can now move their stage. They stay out of the client's portal.` }); } catch (e) { setMessage({ type: "error", text: errorText(e, "Couldn't save that.") }); } }}>I shared them myself (outside the portal)</MenuItem>}
+                {canAct && !l.in_shortlist && <MenuItem onClick={async () => { try { await markSharedOffline(supabase, l.id); setMessage({ type: "success", text: `Recorded: you shared ${c.full_name}'s profile with the client yourself. You can now move their stage. They stay out of the client's portal.` }); } catch (e) { setMessage({ type: "error", text: errorText(e, "Couldn't save that.") }); } }}>I shared them myself (outside the portal)</MenuItem>}
                 {l.in_shortlist && CAN_PULL_BACK.includes(l.stage) && <MenuItem onClick={() => setPullRow(l)} danger>Pull back from the client</MenuItem>}
                 {resumeUrl && <MenuItem href={resumeUrl} download onClick={() => void markViewed(l)}>Download CV</MenuItem>}
                 <MenuItem href={`/candidates/${c.id}`}>Full profile and timeline</MenuItem>
+                <p className="mt-1 border-t border-slate-100 px-3 pb-1 pt-2 text-[12px] font-semibold uppercase tracking-wide text-slate-400 dark:border-slate-800">Move to stage</p>
+                <div className="max-h-52 overflow-y-auto">
+                  {STAGES.filter((x) => x !== l.stage).map((x) => <MenuItem key={x} onClick={() => { if (!busy) void pickStage(l, x); }}>{stageLook(x).label}</MenuItem>)}
+                </div>
               </RowMenu>
-            )}
           </div>
         </div>
 
@@ -562,7 +563,7 @@ export default function MandateCandidatesCards({
             return (
               <li key={step} aria-current={i === at ? "step" : undefined} className="min-w-0 flex-1">
                 <span className={`block h-1.5 rounded-full ${i > at ? "bg-slate-200 dark:bg-slate-700" : closed ? "bg-rose-400" : stageLook(l.stage).dot}`} />
-                <span className={`mt-1 block truncate text-[11px] ${i === at ? "font-bold text-slate-900 dark:text-slate-100" : "text-slate-400"}`}>{i === at && closed ? stageLook(l.stage).label : stageLook(step).label}</span>
+                <span className={`mt-1 block truncate text-[11px] ${i === at ? "font-bold text-slate-900 dark:text-slate-100" : "text-slate-400"}`}>{i === at ? stageLook(l.stage).label : stageLook(step).label}</span>
               </li>
             );
           })}
@@ -650,7 +651,7 @@ export default function MandateCandidatesCards({
                   .join(" · ")}
                 <button type="button" onClick={() => setMoreFacts((v) => !v)} aria-expanded={moreFacts} className="ml-2 font-medium text-teal-700 hover:underline dark:text-teal-300">{moreFacts ? "Less" : "More"}</button>
               </p>
-              {payNote && <p className="text-[14px] font-medium text-amber-700 dark:text-amber-400">{payNote} Check it on a call.</p>}
+              {payNote && !(canAct && a) && <p className="text-[14px] font-medium text-amber-700 dark:text-amber-400">{payNote} Check it on a call.</p>}
 
               {musts.length > 0 && (() => {
                 const checks = checksFor(l);
@@ -871,7 +872,7 @@ export default function MandateCandidatesCards({
     window.dispatchEvent(new CustomEvent("mandate-panel-collapse", { detail: { collapsed: next } }));
   }
 
-  if (rows.length === 0) return <p className="rounded-ros-xl border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">No candidates in this stage.</p>;
+  if (rows.length === 0) return <div>{tools && <div className="mb-2">{tools}</div>}<p className="rounded-ros-xl border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">No candidates in this stage.</p></div>;
 
   return (
     <div>
@@ -899,6 +900,7 @@ export default function MandateCandidatesCards({
               {wide ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
             </button>
           </div>
+          {tools && <div className="border-b border-slate-100 px-3 py-2 dark:border-slate-800">{tools}</div>}
           {grouped.length === 0 && <p className="p-6 text-center text-[14px] text-slate-400">No one matches that search.</p>}
           {grouped.map((g) => {
             const closed = isCollapsed(g.key);

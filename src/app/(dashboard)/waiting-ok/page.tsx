@@ -48,7 +48,7 @@ export default async function ToDoPage() {
             <Link href={`/mandates/${r.mandate_id}?person=${r.id}`} className="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50">
               <span className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">{r.candidates?.full_name ?? "Candidate"}</span>
-                <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${okCls[r.ok_status]}`}>{turnText(r, names)}</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${okCls[r.ok_status]}`}>{turnText(r, names, me.id)}</span>
               </span>
               <span className="block text-[13px] text-slate-500">{[r.mandates?.role_title, r.mandates?.client_name].filter(Boolean).join(" at ")}</span>
               {last && <span className="mt-1 block text-[13px] text-slate-700 dark:text-slate-300">{last.name?.split(" ")[0]} {OK_SAYS[last.action]}{last.note ? `: ${last.note}` : ""} · {new Date(last.at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}</span>}

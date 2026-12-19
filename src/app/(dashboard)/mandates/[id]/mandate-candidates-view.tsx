@@ -238,6 +238,17 @@ export default function MandateCandidatesView({
 
   const pipelineView = (
     <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {/* Where people are: one colour per stage. The stages add up to Active; Active and the closed ones add up to All. */}
+      <div role="group" aria-label="Stages" className="flex flex-wrap items-center gap-1.5">
+        {stageChip("active", "Active", activeCount, null)}
+        <span className="text-[13px] text-slate-400" aria-hidden>=</span>
+        {STAGES.filter((s) => !["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
+        <span className="mx-1 h-6 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
+        {STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
+        {stageChip("all", "All", rows.length, null)}
+      </div>
+        <div className="[&>div]:mb-0">
       <NeedsOkSwitch
         mandateId={mandateContext.mandateId}
         on={needsOk}
@@ -249,25 +260,33 @@ export default function MandateCandidatesView({
         unsent={rows.filter((r) => r.stage === "shortlisted" && !r.in_shortlist && !r.ok_status).length}
         waiting={rows.filter((r) => r.ok_status === "waiting" && !["rejected", "pulled_back"].includes(r.stage)).length}
       />
-      {/* Where people are: one colour per stage. The stages add up to Active; Active and the closed ones add up to All. */}
-      <div role="group" aria-label="Stages" className="mb-2 flex flex-wrap items-center gap-1.5">
-        {stageChip("active", "Active", activeCount, null)}
-        <span className="text-[13px] text-slate-400" aria-hidden>=</span>
-        {STAGES.filter((s) => !["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
-        <span className="mx-1 h-6 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
-        {STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
-        {stageChip("all", "All", rows.length, null)}
+        </div>
       </div>
       {/* What needs doing. These people are already counted above. */}
-      {(rows.some((r) => r.ok_thread?.length) || stageFilter === "yourturn") && (
-        <div role="group" aria-label="Team" className="mb-2 flex flex-wrap items-center gap-1.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Team" className="flex flex-wrap items-center gap-1.5">
           {teamChip("yourturn", "Your turn", rows.filter((r) => isYourTurn(r, me)).length)}
           {teamChip("assigned", me.isReviewer ? "Assigned by me" : "Assigned to me", rows.filter(wasAssigned).length)}
           {teamChip("reviews", me.isReviewer ? "Asked for my OK" : "I asked for OK", rows.filter(wasAsked).length)}
         </div>
-      )}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-3">
+          {newCount > 0 && (
+            <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
+              Review {newCount} new
+            </Link>
+          )}
+          <Link href={`/mandates/${mandateContext.mandateId}/upload`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800" title="Upload many CVs at once. Everyone is added to this role">
+            <UploadCloud className="h-3.5 w-3.5" /> Upload CVs
+          </Link>
+        </div>
+      </div>
+
+      <MandateCandidatesCards
+        key={`${stageFilter}-${sourceFilter}-${recruiterFilter}-${touchFilter}`}
+        rows={filteredRows}
+        sort={sort}
+        tools={
+          <div className="flex flex-wrap items-center gap-1.5">
           <QuietSelect
             label="Sort the list"
             on
@@ -319,23 +338,8 @@ export default function MandateCandidatesView({
               options={[{ value: "all", label: "Added by: anyone" }, ...recruiterOptions.map((o) => ({ value: o.id, label: o.label }))]}
             />
           )}
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {newCount > 0 && (
-            <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
-              Review {newCount} new
-            </Link>
-          )}
-          <Link href={`/mandates/${mandateContext.mandateId}/upload`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800" title="Upload many CVs at once. Everyone is added to this role">
-            <UploadCloud className="h-3.5 w-3.5" /> Upload CVs
-          </Link>
-        </div>
-      </div>
-
-      <MandateCandidatesCards
-        key={`${stageFilter}-${sourceFilter}-${recruiterFilter}-${touchFilter}`}
-        rows={filteredRows}
-        sort={sort}
+          </div>
+        }
         mandateContext={mandateContext}
         applicationAnswersByCandidate={applicationAnswersByCandidate}
         resumeSignedUrlByCandidate={resumeSignedUrlByCandidate}
