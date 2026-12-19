@@ -174,19 +174,19 @@ export default function NextStep({
     if (status === "waiting") {
       title = `${names[askedById ?? ""] ?? "Your recruiter"} is waiting for your answer`;
       detail = note(last);
-      actions = <>{goBtn}{checkBtn(plain)}{rejectBtn("No")}</>;
+      actions = <>{goBtn}{checkBtn(plain)}{rejectBtn("Reject")}</>;
     } else if (status === "check") {
       title = `With ${withName} to check`;
       detail = note(last);
-      actions = <>{goBtn}{rejectBtn("No")}</>;
+      actions = <>{goBtn}{rejectBtn("Reject")}</>;
       moreItems.push(checkBtn(plain));
     } else if (status === "ok") {
       title = `With ${withName} to call and share`;
-      actions = <>{checkBtn(plain)}{rejectBtn("No")}</>;
+      actions = <>{checkBtn(plain)}{rejectBtn("Reject")}</>;
     } else {
       title = `Send ${first} to ${toName}?`;
       detail = `Go ahead: ${toName} calls and shares. Check first: ${toName} confirms and comes back to you.`;
-      actions = <>{goBtn}{checkBtn(plain)}{rejectBtn("No")}</>;
+      actions = <>{goBtn}{checkBtn(plain)}{rejectBtn("Reject")}</>;
     }
     moreItems.push(callRow, <div key="own" className="flex flex-wrap gap-2">{detailsBtn(plain)}{shareBtn(plain)}{early && <button type="button" disabled={off} onClick={onShortlist} className={plain}>Shortlist</button>}</div>);
   } else if (status === "check") {

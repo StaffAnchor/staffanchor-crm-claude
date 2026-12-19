@@ -393,10 +393,10 @@ export default function MandateCandidatesCards({
                 {!l.viewed_at && ["sourced", "screened"].includes(l.stage) && <span className="h-2 w-2 shrink-0 self-center rounded-full bg-teal-600" title="Not opened yet" aria-label="Not opened yet" />}
                 {(voiceByCandidate[c.id] || waVoiceByCandidate[c.id]) && <span className="shrink-0 self-center"><VoiceChip title={voiceByCandidate[c.id] ? "Added a voice note with an application" : "Sent a voice note on WhatsApp"} /></span>}
               </span>
-              <span className="shrink-0 text-[12px] text-slate-400">{ago(l.created_at)}</span>
+              <span className="shrink-0 text-[12px] text-slate-400">{c.stability_score != null && <span className={`mr-1.5 font-semibold ${stabilityText(Number(c.stability_score))}`}>Stability {Math.round(Number(c.stability_score))} ·</span>}{ago(l.created_at)}</span>
             </span>
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category?.replace(/_/g, " ") || ""}</span>
-            <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}{c.stability_score != null && <span className={`ml-1.5 font-medium ${stabilityText(Number(c.stability_score))}`}>· Stability {Math.round(Number(c.stability_score))}</span>}</span>
+            <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
             {l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>}
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} quiet />
