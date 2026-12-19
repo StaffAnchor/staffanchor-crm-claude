@@ -19,7 +19,7 @@ import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
 import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
 import NextStep, { ReviewHistory } from "./next-step";
-import { OK_SAYS, okCls, turnText, type Reviewer } from "@/lib/needs-ok";
+import { OK_SAYS, isYourTurn, okCls, turnText, type Reviewer } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { errorText, isNotClientReady, markSharedOffline } from "@/lib/shared-offline";
@@ -308,13 +308,18 @@ export default function MandateCandidatesCards({
       .filter((g) => g.rows.length > 0);
   // The last thing somebody wrote, or else the last thing that happened.
   const lastWord = (l: MandateCandidateRow) => {
+    if (DONE.includes(l.stage) && l.rejection_reason) return `Rejected: ${l.rejection_reason}`;
     const thread = l.ok_thread ?? [];
     const e = [...thread].reverse().find((x) => x.note) ?? thread[thread.length - 1];
     return e ? `${e.name?.split(" ")[0] ?? "Someone"} ${OK_SAYS[e.action]}${e.note ? `: ${e.note}` : ""}` : "";
   };
-  const base = reviews ? reviewGroups() : byTurn ? turnGroups() : sorted;
+  // Whoever is waiting on the person looking sits at the top, under every sort.
+  const yourTurn = reviews ? [] : others.filter((l) => isYourTurn(l, { id: viewerId, isAdmin, isReviewer }));
+  const inYourTurn = new Set(yourTurn.map((l) => l.id));
+  const rest = (reviews ? reviewGroups() : byTurn ? turnGroups() : sorted).map((g) => ({ ...g, rows: g.rows.filter((l) => !inYourTurn.has(l.id)) })).filter((g) => g.rows.length > 0);
+  const base = yourTurn.length ? [{ rank: -3, key: "yourturn", label: "Your turn", rows: yourTurn }, ...rest] : rest;
   const grouped = owed.length && !reviews ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...base] : base;
-  const showHeaders = reviews || byTurn || grouped.length > 1;
+  const showHeaders = reviews || byTurn || yourTurn.length > 0 || grouped.length > 1;
   const isCollapsed = (key: string) => (collapsedGroups.has(key) ? !collapsedGroups.has(`open:${key}`) || false : key === "notfit" && showHeaders && !collapsedGroups.has(`open:${key}`));
   const flipGroup = (key: string) =>
     setCollapsedGroups((prev) => {

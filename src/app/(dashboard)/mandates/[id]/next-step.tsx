@@ -87,7 +87,7 @@ export default function NextStep({
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
-  const [writing, setWriting] = useState<null | "check" | "ask" | "later" | "paid">(null);
+  const [writing, setWriting] = useState<null | "check" | "ask" | "assign" | "later" | "paid">(null);
   const [history, setHistory] = useState(false);
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -119,7 +119,7 @@ export default function NextStep({
     // Sending someone for review is also the internal shortlist.
     if (action === "ask" && early) onShortlist();
     router.refresh();
-    onDecided(action === "ask" ? `${first} sent to ${reviewer?.name}.` : action === "answer" ? `Your answer on ${first} is sent.` : action === "check" ? `${first} sent to ${toName} to check.` : `${first}: go ahead sent to ${toName}.`);
+    onDecided(action === "ask" ? `${first} sent to ${reviewer?.name}.` : action === "answer" ? `Your answer on ${first} is sent.` : action === "check" ? `${first} sent to ${toName} to check.` : status === null ? `${first} assigned to ${toName}.` : `${first}: go ahead sent to ${toName}.`);
   }
 
   async function logCall(body: Record<string, unknown>, saved: string) {
@@ -168,7 +168,7 @@ export default function NextStep({
   const checkBtn = <button type="button" disabled={off || !recruiter} onClick={() => setWriting("check")} className={plain}>Check first</button>;
   const bad = verdict?.tone === "bad";
   const goBtn = <button type="button" disabled={off || !recruiter} onClick={() => void review("ok")} className={bad ? plain : main}>{bad ? "Go ahead anyway" : "Go ahead"}</button>;
-  const askBtn = (cls: string) => reviewer && <button type="button" disabled={off} onClick={() => setWriting("ask")} className={cls}>Send to {reviewer.name}</button>;
+  const askBtn = (cls: string) => reviewer && <button type="button" disabled={off} onClick={() => setWriting("ask")} className={cls}>{status === "ok" ? "Send back to" : "Send to"} {reviewer.name}</button>;
 
   // Decide the one headline, the one line under it, and the buttons. The buttons keep the same order everywhere;
   // only which one is filled changes, so a recruiter learns one screen whether or not a role needs an OK.
@@ -196,15 +196,17 @@ export default function NextStep({
     } else if (status === "ok") {
       title = `With ${withName} to call and share`;
     } else {
-      title = `Send ${first} to ${toName}?`;
-      detail = `Go ahead: ${toName} calls and shares. Check first: ${toName} confirms and comes back to you.`;
+      title = `Assign ${first}, share or reject?`;
+      detail = `Assign: ${toName} takes over, calls, then shares, rejects or sends back to you.`;
     }
-    actions = <>{status !== "ok" && goBtn}{checkBtn}{rejectBtn(bad && status !== "ok" ? solidRed : danger)}{shareBtn(plain)}{detailsBtn(plain)}</>;
+    const assignBtn = <button type="button" disabled={off || !recruiter} onClick={() => setWriting("assign")} className={bad ? plain : main}>Assign to {toName}</button>;
+    actions = <>{status === null ? assignBtn : status !== "ok" && goBtn}{status !== null && checkBtn}{rejectBtn(bad && status !== "ok" ? solidRed : danger)}{shareBtn(plain)}{detailsBtn(plain)}</>;
   } else {
     // The recruiter's view.
     const needsAsk = status === null && roleNeedsOk && !isReviewer;
     const locked = !isReviewer && (status === "waiting" || status === "check" || needsAsk);
-    const canAsk = !isReviewer && status === null;
+    const canAsk = !isReviewer && (status === null || status === "ok");
+    const handedOver = status === "ok" && !thread.some((e) => e.action === "ask");
     const dropIt = bad && !logged && status === null;
     const filled = status === "waiting" || status === "check" ? null : needsAsk ? "ask" : dropIt ? "reject" : ready ? "share" : "details";
     if (status === "check") {
@@ -223,7 +225,7 @@ export default function NextStep({
       detail = "If the data looks wrong, call before deciding.";
     } else {
       title = ready ? "Ready to share" : logged ? "Finish the details" : `Call ${first}`;
-      detail = `${status === "ok" ? `${approver} said go ahead. ` : ""}${ready ? "Call and details are done." : toConfirm ? `Confirm ${toConfirm}.` : ""}`.trim() || null;
+      detail = `${status !== "ok" ? "" : handedOver ? `${approver} assigned this to you. ` : `${approver} said go ahead. `}${status === "ok" && last?.note ? `“${last.note}” ` : ""}${ready ? "Call and details are done." : toConfirm ? `Confirm ${toConfirm}.` : ""}`.trim() || null;
     }
     actions = <>{detailsBtn(filled === "details" ? main : plain)}{shareBtn(filled === "share" ? main : plain, locked)}{canAsk && askBtn(filled === "ask" ? main : plain)}{rejectBtn(filled === "reject" ? solidRed : danger)}</>;
   }
@@ -249,6 +251,15 @@ export default function NextStep({
           {box(`What should ${toName} check? For example: revenue quota and last year's achievement`)}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={off || !text.trim()} onClick={() => void review("check")} className={main}>Send to {toName}</button>
+            <button type="button" onClick={() => setWriting(null)} className={plain}>Cancel</button>
+          </div>
+        </div>
+      ) : writing === "assign" ? (
+        <div className="space-y-2">
+          {pick("Assign to", recruiter?.id, recruiters, setSendTo)}
+          {box(`Anything ${toName} should know? (optional)`)}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={off} onClick={() => void review("ok")} className={main}>Assign to {toName}</button>
             <button type="button" onClick={() => setWriting(null)} className={plain}>Cancel</button>
           </div>
         </div>

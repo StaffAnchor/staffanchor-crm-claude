@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { isYourTurn } from "@/lib/needs-ok";
 import Link from "next/link";
 import { ChevronDown, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
@@ -101,16 +102,19 @@ export default function MandateCandidatesView({
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [recruiterFilter, setRecruiterFilter] = useState<string>("all");
 
+  const me = useMemo(() => ({ id: viewerId, isAdmin, isReviewer: isAdmin || reviewers.some((r) => r.id === viewerId) }), [viewerId, isAdmin, reviewers]);
   const stageFilteredRows = useMemo(
     () =>
       stageFilter === "all"
         ? rows
-        : stageFilter === "reviews"
+        : stageFilter === "yourturn"
+          ? rows.filter((r) => isYourTurn(r, me))
+          : stageFilter === "reviews"
           ? rows.filter((r) => r.ok_thread?.length)
           : stageFilter === "active"
           ? rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage))
           : rows.filter((r) => r.stage === stageFilter),
-    [rows, stageFilter]
+    [rows, stageFilter, me]
   );
 
   const sourceOptions = useMemo(() => {
@@ -219,6 +223,7 @@ export default function MandateCandidatesView({
             options={[
               { value: "active", label: `Active (${activeCount})` },
               { value: "all", label: `All (${rows.length})` },
+              { value: "yourturn", label: `Your turn (${rows.filter((r) => isYourTurn(r, me)).length})` },
               { value: "reviews", label: `Reviews (${rows.filter((r) => r.ok_thread?.length).length})` },
               ...STAGES.filter((s) => stageCounts[s] || s === stageFilter).map((s) => ({ value: s, label: `${s.replace(/_/g, " ")} (${stageCounts[s] ?? 0})` })),
             ]}

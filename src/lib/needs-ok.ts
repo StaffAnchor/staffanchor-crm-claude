@@ -31,9 +31,11 @@ export const recruitersFrom = (people: Person[]): Reviewer[] =>
 export const staffNames = (people: Person[]): Record<string, string> => Object.fromEntries(people.filter((p) => ["admin", "recruiter", "partner"].includes(p.role)).map((p) => [p.id, named(p).name]));
 
 // The short tag that says whose turn it is.
-export function turnText(l: { ok_status: OkStatus | null; ok_reviewer: string | null; ok_asked_by: string | null }, names: Record<string, string>) {
+export function turnText(l: { ok_status: OkStatus | null; ok_reviewer: string | null; ok_asked_by: string | null; ok_thread?: OkEntry[] | null }, names: Record<string, string>) {
   if (l.ok_status === "waiting") return `With ${names[l.ok_reviewer ?? ""] ?? "reviewer"}: review`;
   if (l.ok_status === "check") return `With ${names[l.ok_asked_by ?? ""] ?? "recruiter"}: check`;
+  // Nobody asked: a reviewer picked this person and handed them over.
+  if (l.ok_status === "ok" && l.ok_thread?.length && !l.ok_thread.some((e) => e.action === "ask")) return `Assigned to ${names[l.ok_asked_by ?? ""] ?? "recruiter"}`;
   if (l.ok_status === "ok") return `With ${names[l.ok_asked_by ?? ""] ?? "recruiter"}: go ahead`;
   return l.ok_status === "no" ? "Not this one" : null;
 }
@@ -57,3 +59,10 @@ export function splitTurns<T extends TurnRow>(rows: T[], me: { id: string; isAdm
 }
 
 export const TURN_STAGES_DONE = "(rejected,pulled_back,submitted,client_interview,client_shortlisted,offer,placed)";
+
+// Is this person on a role waiting for something from me?
+export function isYourTurn(l: { ok_status?: OkStatus | null; ok_reviewer?: string | null; ok_asked_by?: string | null; in_shortlist?: boolean | null; stage: string }, me: { id: string | null; isAdmin: boolean; isReviewer: boolean }) {
+  if (!me.id || l.in_shortlist || TURN_STAGES_DONE.slice(1, -1).split(",").includes(l.stage)) return false;
+  if (l.ok_status === "waiting") return me.isAdmin || (me.isReviewer && l.ok_reviewer === me.id);
+  return (l.ok_status === "ok" || l.ok_status === "check") && l.ok_asked_by === me.id;
+}
