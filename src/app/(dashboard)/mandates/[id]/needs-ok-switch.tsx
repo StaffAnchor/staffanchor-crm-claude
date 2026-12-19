@@ -3,13 +3,24 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import type { Reviewer } from "@/lib/needs-ok";
 
 // The role's own rule. Only an admin can change it; everyone else sees what it is.
-export default function NeedsOkSwitch({ mandateId, on, isAdmin, approver, ok, no, waiting }: { mandateId: string; on: boolean; isAdmin: boolean; approver: string; ok: number; no: number; waiting: number }) {
+export default function NeedsOkSwitch({ mandateId, on, isAdmin, reviewers, reviewerId, ok, no, waiting }: { mandateId: string; on: boolean; isAdmin: boolean; reviewers: Reviewer[]; reviewerId: string | null; ok: number; no: number; waiting: number }) {
   const router = useRouter();
   const [value, setValue] = useState(on);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const reviewer = reviewers.find((r) => r.id === reviewerId) ?? reviewers[0];
+  const approver = reviewer?.name ?? "your admin";
+
+  async function assign(id: string) {
+    setError(null);
+    const { error: err } = await createClient().from("mandates").update({ ok_reviewer: id }).eq("id", mandateId);
+    if (err) return setError(err.message);
+    router.refresh();
+  }
 
   async function flip() {
     setBusy(true);
@@ -31,10 +42,18 @@ export default function NeedsOkSwitch({ mandateId, on, isAdmin, approver, ok, no
           <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${value ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-600"}`}>
             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${value ? "left-[18px]" : "left-0.5"}`} />
           </span>
-          Needs my OK before sharing
+          Needs review before sharing
         </button>
       ) : (
         <span className="font-medium">{value ? `This role needs ${approver}'s OK before sharing` : "You can share directly on this role"}</span>
+      )}
+      {isAdmin && value && reviewers.length > 1 && (
+        <label className="inline-flex items-center gap-1.5">
+          Reviewer
+          <select value={reviewer?.id} onChange={(e) => void assign(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1 dark:border-slate-600 dark:bg-slate-900">
+            {reviewers.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+        </label>
       )}
       {counts && <span className="text-slate-500">{counts}</span>}
       {error && <span className="text-rose-600">{error}</span>}

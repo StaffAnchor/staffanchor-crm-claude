@@ -20,7 +20,7 @@ import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
 import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
 import OkPanel from "./ok-panel";
-import { okChip } from "@/lib/needs-ok";
+import { okChip, type Reviewer } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { errorText, isNotClientReady, markSharedOffline } from "@/lib/shared-offline";
@@ -116,11 +116,15 @@ export default function MandateCandidatesCards({
   isAdmin = false,
   initialPerson,
   needsOk = false,
-  approver = "your admin",
+  reviewers = [],
+  roleReviewer = null,
+  viewerId = null,
 }: {
   initialPerson?: string;
   needsOk?: boolean;
-  approver?: string;
+  reviewers?: Reviewer[];
+  roleReviewer?: string | null;
+  viewerId?: string | null;
   rows: MandateCandidateRow[];
   sort?: PipelineSort;
   mandateContext: MandateScreeningContext & { [key: string]: unknown };
@@ -379,7 +383,10 @@ export default function MandateCandidatesCards({
     );
   }
   // The database enforces this; saying it here first is kinder than an error after the press.
-  const okLocked = (l: MandateCandidateRow) => !isAdmin && l.ok_status !== "ok" && (needsOk || !!l.ok_status);
+  const isReviewer = isAdmin || reviewers.some((r) => r.id === viewerId);
+  const okLocked = (l: MandateCandidateRow) => !isAdmin && l.ok_status !== "ok" && (l.ok_status ? !(isReviewer && l.ok_reviewer === viewerId) : needsOk && !isReviewer);
+  // The person's own reviewer once asked; before that, the role's.
+  const reviewerName = (id: string | null | undefined) => (reviewers.find((r) => r.id === id) ?? reviewers.find((r) => r.id === roleReviewer) ?? reviewers[0])?.name ?? "your admin";
   const canActRow = (l: MandateCandidateRow) => !["rejected", "pulled_back", "placed"].includes(l.stage);
 
   function renderPane(l: MandateCandidateRow) {
@@ -493,10 +500,13 @@ export default function MandateCandidatesCards({
             thread={l.ok_thread ?? []}
             roleNeedsOk={needsOk}
             shared={l.in_shortlist || !canAct}
-            isAdmin={isAdmin}
-            approver={approver}
+            isReviewer={isReviewer}
+            canDecide={isAdmin || (isReviewer && l.ok_reviewer === viewerId)}
+            approver={reviewerName(l.ok_reviewer)}
+            choices={reviewers.filter((r) => r.id !== viewerId)}
+            defaultChoice={roleReviewer}
             onNo={() => setRejectRow(l)}
-            onChange={(ok_status, ok_thread) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ok_status, ok_thread } : r)))}
+            onChange={(ok_status, ok_thread, ok_reviewer) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ok_status, ok_thread, ok_reviewer } : r)))}
           />
           {canAct && (
             <CandidateActions
@@ -518,7 +528,7 @@ export default function MandateCandidatesCards({
               onShortlist={() => void move(l, "shortlisted")}
               onDetails={() => { setTab("details"); void markViewed(l); }}
               onShare={() => {
-                if (okLocked(l)) return setMessage({ type: "error", text: `${tidyName(c.full_name)} needs ${approver}'s OK before sharing.` });
+                if (okLocked(l)) return setMessage({ type: "error", text: `${tidyName(c.full_name)} needs ${reviewerName(l.ok_reviewer)}'s OK before sharing.` });
                 if (logged && ds.done) return void shortlist(l);
                 setTab("details");
                 setMessage({ type: "error", text: `Complete the call and details first, then share ${tidyName(c.full_name)}.${toConfirm ? ` Still needed: ${toConfirm}.` : ""}` });

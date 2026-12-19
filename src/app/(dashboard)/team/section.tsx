@@ -7,6 +7,7 @@ import PracticesControl from "./practices-control";
 import ResetPasswordButton from "./reset-password-button";
 import TeamCallsPanel, { type FlaggedCallRow } from "./team-calls-panel";
 import TeamActivityCard from "@/components/team-activity-card";
+import ReviewerToggle from "./reviewer-toggle";
 import SecondRoundRoutingToggle from "./second-round-routing-toggle";
 
 export default async function TeamPage() {
@@ -28,7 +29,7 @@ export default async function TeamPage() {
 
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, full_name, email, role, created_at, specialties")
+    .select("id, full_name, email, role, created_at, specialties, can_review")
     .order("created_at", { ascending: true });
 
   const { data: allPracticesRows } = await supabase
@@ -157,6 +158,7 @@ export default async function TeamPage() {
                     />
                   </td>
                   <td className="px-4 py-3">
+                    <ReviewerToggle userId={p.id} role={p.role} initialChecked={!!p.can_review} />
                     <SecondRoundRoutingToggle userId={p.id} initialChecked={secondRoundRoutingIds.has(p.id)} />
                   </td>
                   <td className="px-4 py-3">

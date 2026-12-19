@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
+import type { Reviewer } from "@/lib/needs-ok";
 import NeedsOkSwitch from "./needs-ok-switch";
 import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
 import type { PaidCall } from "@/lib/paid-calls";
@@ -32,12 +33,16 @@ export default function MandateCandidatesView({
   isAdmin = false,
   initialPerson,
   needsOk = false,
-  approver = "your admin",
+  reviewers = [],
+  roleReviewer = null,
+  viewerId = null,
 }: {
   // Opened from an approval notice: the person to show.
   initialPerson?: string;
   needsOk?: boolean;
-  approver?: string;
+  reviewers?: Reviewer[];
+  roleReviewer?: string | null;
+  viewerId?: string | null;
   // Opened from Today with ?stage=shortlisted and similar, so the list lands
   // on the right pile instead of all 149 rows.
   initialStage?: string;
@@ -190,7 +195,8 @@ export default function MandateCandidatesView({
         mandateId={mandateContext.mandateId}
         on={needsOk}
         isAdmin={isAdmin}
-        approver={approver}
+        reviewers={reviewers}
+        reviewerId={roleReviewer}
         ok={rows.filter((r) => r.ok_status === "ok").length}
         no={rows.filter((r) => r.ok_status === "no").length}
         waiting={rows.filter((r) => r.ok_status === "waiting" && !["rejected", "pulled_back"].includes(r.stage)).length}
@@ -282,7 +288,9 @@ export default function MandateCandidatesView({
         isAdmin={isAdmin}
         initialPerson={initialPerson}
         needsOk={needsOk}
-        approver={approver}
+        reviewers={reviewers}
+        roleReviewer={roleReviewer}
+        viewerId={viewerId}
       />
     </div>
   );

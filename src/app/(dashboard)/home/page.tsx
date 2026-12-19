@@ -55,7 +55,7 @@ export default async function HomePage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: profile } = await supabase.from("profiles").select("full_name, email, role").eq("id", user.id).single();
+  const { data: profile } = await supabase.from("profiles").select("full_name, email, role, can_review").eq("id", user.id).single();
   const name = profile?.full_name ?? (profile?.email ? profile.email.split("@")[0] : null);
   const isAdmin = profile?.role === "admin";
   const admin = adminDb();
@@ -72,13 +72,15 @@ export default async function HomePage() {
     isAdmin && admin ? loadUninvoiced(admin).catch(() => []) : Promise.resolve([]),
     myClaims(supabase, user.id).catch((): { id: string; expiresAt: string }[] => []),
   ]);
-  // Approvals: an admin sees who is waiting on them; everyone else sees what was sent back to check.
-  const { count: approvals } = await supabase
+  // Approvals: a reviewer sees who is waiting on them (an admin sees everyone); others see what was sent back to check.
+  const isReviewer = isAdmin || !!profile?.can_review;
+  const approvalsQuery = supabase
     .from("candidate_mandate_links")
     .select("id", { count: "exact", head: true })
-    .eq("ok_status", isAdmin ? "waiting" : "check")
+    .eq("ok_status", isReviewer ? "waiting" : "check")
     .eq("in_shortlist", false)
     .not("stage", "in", "(rejected,pulled_back)");
+  const { count: approvals } = await (isReviewer && !isAdmin ? approvalsQuery.eq("ok_reviewer", user.id) : approvalsQuery);
   const now = new Date().getTime();
   const lapsing = claimed.filter((c) => lapsesSoon(c.expiresAt, now)).length;
 
@@ -105,7 +107,7 @@ export default async function HomePage() {
 
       {!!approvals && (
         <a href="/waiting-ok" className="block border-b border-slate-200/80 bg-amber-50/60 px-4 py-3 text-[15px] text-amber-900 hover:bg-amber-50 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-100">
-          <b>{isAdmin ? `${approvals} ${approvals === 1 ? "person is" : "people are"} waiting for your OK.` : `${approvals} ${approvals === 1 ? "person" : "people"} to check before sharing.`}</b> See them →
+          <b>{isReviewer ? `${approvals} ${approvals === 1 ? "person is" : "people are"} waiting for your OK.` : `${approvals} ${approvals === 1 ? "person" : "people"} to check before sharing.`}</b> See them →
         </a>
       )}
 

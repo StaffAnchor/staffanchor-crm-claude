@@ -14,3 +14,11 @@ export const okChip: Record<OkStatus, { text: string; cls: string }> = {
 };
 
 export const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
+
+export type Reviewer = { id: string; name: string };
+// Admins always review; recruiters and partners only when given the right on the Team page.
+export const reviewersFrom = (people: { id: string; full_name: string | null; email: string; role: string; can_review?: boolean | null }[]): Reviewer[] =>
+  people
+    .filter((p) => p.role === "admin" || (!!p.can_review && (p.role === "recruiter" || p.role === "partner")))
+    .sort((a, b) => Number(b.role === "admin") - Number(a.role === "admin"))
+    .map((p) => ({ id: p.id, name: firstName(p.full_name) ?? p.email.split("@")[0] }));

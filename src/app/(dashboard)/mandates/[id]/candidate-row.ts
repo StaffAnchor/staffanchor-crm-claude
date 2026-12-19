@@ -8,6 +8,7 @@ export type MandateCandidateRow = {
   in_shortlist: boolean;
   ok_status: OkStatus | null;
   ok_thread: OkEntry[] | null;
+  ok_reviewer: string | null;
   stage_source: StageSource | null;
   stage_updated_at: string | null;
   client_decision_at: string | null;
