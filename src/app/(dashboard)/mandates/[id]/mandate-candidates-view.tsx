@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { isYourTurn } from "@/lib/needs-ok";
+import { isYourTurn, wasAsked, wasAssigned } from "@/lib/needs-ok";
+import { stageLook } from "@/lib/stage-look";
 import Link from "next/link";
 import { ChevronDown, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
@@ -110,7 +111,9 @@ export default function MandateCandidatesView({
         : stageFilter === "yourturn"
           ? rows.filter((r) => isYourTurn(r, me))
           : stageFilter === "reviews"
-          ? rows.filter((r) => r.ok_thread?.length)
+          ? rows.filter(wasAsked)
+          : stageFilter === "assigned"
+          ? rows.filter(wasAssigned)
           : stageFilter === "active"
           ? rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage))
           : rows.filter((r) => r.stage === stageFilter),
@@ -199,6 +202,40 @@ export default function MandateCandidatesView({
 
   const activeCount = rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage)).length;
 
+  const stageChip = (value: string, label: string, n: number, stage: string | null) => {
+    const on = stageFilter === value;
+    const look = stage ? stageLook(stage) : null;
+    return (
+      <button
+        key={value}
+        type="button"
+        aria-pressed={on}
+        onClick={() => setStageFilter(value)}
+        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${on ? (look?.solid ?? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900") : (look?.soft ?? "text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100 dark:text-slate-200 dark:ring-slate-600 dark:hover:bg-slate-800")}`}
+      >
+        {look && !on && <span className={`h-2 w-2 rounded-full ${look.dot}`} aria-hidden />}
+        {label} <span className="tabular-nums">{n}</span>
+      </button>
+    );
+  };
+  const teamChip = (view: string, label: string, n: number) => {
+    const on = stageFilter === view;
+    if (!n && !on) return null;
+    const urgent = view === "yourturn";
+    return (
+      <button
+        key={view}
+        type="button"
+        aria-pressed={on}
+        onClick={() => setStageFilter(on ? "active" : view)}
+        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold ${on ? "bg-teal-600 text-white" : urgent ? "bg-amber-400 text-slate-900 hover:bg-amber-500" : "border border-dashed border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"}`}
+      >
+        {label} <span className="tabular-nums">{n}</span>
+        {on && <span aria-hidden>×</span>}
+      </button>
+    );
+  };
+
   const pipelineView = (
     <div>
       <NeedsOkSwitch
@@ -212,42 +249,25 @@ export default function MandateCandidatesView({
         unsent={rows.filter((r) => r.stage === "shortlisted" && !r.in_shortlist && !r.ok_status).length}
         waiting={rows.filter((r) => r.ok_status === "waiting" && !["rejected", "pulled_back"].includes(r.stage)).length}
       />
+      {/* Where people are: one colour per stage. The stages add up to Active; Active and the closed ones add up to All. */}
+      <div role="group" aria-label="Stages" className="mb-2 flex flex-wrap items-center gap-1.5">
+        {stageChip("active", "Active", activeCount, null)}
+        <span className="text-[13px] text-slate-400" aria-hidden>=</span>
+        {STAGES.filter((s) => !["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
+        <span className="mx-1 h-6 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
+        {STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
+        {stageChip("all", "All", rows.length, null)}
+      </div>
+      {/* What needs doing. These people are already counted above. */}
+      {(rows.some((r) => r.ok_thread?.length) || stageFilter === "yourturn") && (
+        <div role="group" aria-label="Team" className="mb-2 flex flex-wrap items-center gap-1.5">
+          {teamChip("yourturn", "Your turn", rows.filter((r) => isYourTurn(r, me)).length)}
+          {teamChip("assigned", me.isReviewer ? "Assigned by me" : "Assigned to me", rows.filter(wasAssigned).length)}
+          {teamChip("reviews", me.isReviewer ? "Asked for my OK" : "I asked for OK", rows.filter(wasAsked).length)}
+        </div>
+      )}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* What needs doing, kept apart from where people are: these people are already counted in the stages. */}
-          {(["yourturn", "reviews"] as const).map((view) => {
-            const n = rows.filter((r) => (view === "yourturn" ? isYourTurn(r, me) : r.ok_thread?.length)).length;
-            const on = stageFilter === view;
-            if (!n && !on) return null;
-            return (
-              <button
-                key={view}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setStageFilter(on ? "active" : view)}
-                title={view === "yourturn" ? "People waiting for something from you" : "Everyone sent between you for review, with the answer"}
-                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${on ? "bg-teal-600 text-white" : view === "yourturn" ? "bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-950/50 dark:text-amber-200" : "ring-1 ring-slate-300 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:ring-slate-600 dark:hover:bg-slate-800"}`}
-              >
-                {view === "yourturn" ? "Your turn" : "Sent for review"} <span className="tabular-nums">{n}</span>
-                {on && <span aria-hidden>×</span>}
-              </button>
-            );
-          })}
-          {rows.some((r) => r.ok_thread?.length) && <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />}
-          <QuietSelect
-            label="Which stage to show"
-            on={!["active", "yourturn", "reviews"].includes(stageFilter)}
-            value={stageFilter}
-            onChange={setStageFilter}
-            className="font-medium"
-            options={[
-              ...(stageFilter === "yourturn" || stageFilter === "reviews" ? [{ value: stageFilter, label: "Stages" }] : []),
-              { value: "active", label: `Active (${activeCount})` },
-              ...STAGES.filter((s) => !["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => ({ value: s, group: `Active ${activeCount}, by stage`, label: stageName(s, stageCounts[s] ?? 0) })),
-              ...STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => ({ value: s, group: `Closed ${rows.length - activeCount}`, label: stageName(s, stageCounts[s] ?? 0) })),
-              { value: "all", group: "Total", label: `All (${rows.length}) = ${activeCount} active + ${rows.length - activeCount} closed` },
-            ]}
-          />
           <QuietSelect
             label="Sort the list"
             on
@@ -332,15 +352,13 @@ export default function MandateCandidatesView({
         recruiters={recruiters}
         staff={staff}
         byTurn={stageFilter === "shortlisted"}
-        reviews={stageFilter === "reviews"}
+        reviews={stageFilter === "reviews" || stageFilter === "assigned"}
       />
     </div>
   );
 
   return pipelineView;
 }
-
-const stageName = (stage: string, n: number) => `${stage.charAt(0).toUpperCase()}${stage.slice(1).replace(/_/g, " ")} (${n})`;
 
 // A filter shown as plain text, only as wide as what is picked. The real select sits invisibly on top, so it behaves as usual.
 function QuietSelect({ label, value, onChange, options, title, className = "", on = false }: { on?: boolean; label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; group?: string }[]; title?: string; className?: string }) {

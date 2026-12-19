@@ -66,3 +66,7 @@ export function isYourTurn(l: { ok_status?: OkStatus | null; ok_reviewer?: strin
   if (l.ok_status === "waiting") return me.isAdmin || (me.isReviewer && l.ok_reviewer === me.id);
   return (l.ok_status === "ok" || l.ok_status === "check") && l.ok_asked_by === me.id;
 }
+
+// Two directions: the recruiter asked for a view, or a reviewer picked someone and handed them over.
+export const wasAsked = (l: { ok_thread?: OkEntry[] | null }) => !!l.ok_thread?.some((e) => e.action === "ask");
+export const wasAssigned = (l: { ok_thread?: OkEntry[] | null }) => !!l.ok_thread?.length && !wasAsked(l);

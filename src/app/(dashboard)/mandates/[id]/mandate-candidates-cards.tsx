@@ -19,7 +19,8 @@ import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
 import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
 import NextStep, { ReviewHistory } from "./next-step";
-import { OK_SAYS, isYourTurn, okCls, turnText, type Reviewer } from "@/lib/needs-ok";
+import { JOURNEY, stageLook } from "@/lib/stage-look";
+import { wasAssigned, isYourTurn, okCls, turnText, type Reviewer } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { errorText, isNotClientReady, markSharedOffline } from "@/lib/shared-offline";
@@ -58,6 +59,8 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
 // The same pipeline as the Table and Board, laid out one person per card: who they are on the left, last jobs and degree in the
 // middle, the fit read and the actions on the right. Every stage pill above the list works here as it does everywhere else.
 const stabilityRead = (n: number) => (n >= 70 ? { word: "Stable", cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" } : n >= 50 ? { word: "Some job hopping", cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" } : { word: "Frequent job changes", cls: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" });
+const initialsOf = (name: string) => name.split(/\s+/).filter((w) => w.replace(/\./g, "").length > 0).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+const fitRing = (rec: string | undefined) => (rec === "Strong Fit" ? "bg-emerald-100 text-emerald-800 ring-emerald-400 dark:bg-emerald-950 dark:text-emerald-200" : rec === "Not a Fit" ? "bg-rose-100 text-rose-700 ring-rose-300 dark:bg-rose-950 dark:text-rose-200" : rec === "Fit with Reservations" ? "bg-amber-100 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-200" : "bg-slate-100 text-slate-600 ring-slate-300 dark:bg-slate-800 dark:text-slate-300");
 const stabilityText = (n: number) => (n >= 70 ? "text-emerald-700 dark:text-emerald-400" : n >= 50 ? "text-amber-700 dark:text-amber-400" : "text-rose-700 dark:text-rose-400");
 
 // The few things a recruiter must not miss on a card: who rejected and why, what the client said, stability, and any voice note.
@@ -303,7 +306,7 @@ export default function MandateCandidatesCards({
     : isShared(l) ? { rank: 23, label: "Shared with client", cls: okCls.ok }
     : l.ok_status === "waiting" ? { rank: 20, label: "Waiting for an answer", cls: okCls.waiting }
     : l.ok_status === "check" ? { rank: 21, label: "To check", cls: okCls.check }
-    : l.ok_status === "ok" ? { rank: 22, label: "Go ahead", cls: okCls.ok }
+    : l.ok_status === "ok" ? { rank: 22, label: wasAssigned(l) ? "Assigned" : "Go ahead", cls: okCls.ok }
     : { rank: 25, label: "Closed", cls: okCls.no };
   const reviewGroups = () =>
     [20, 21, 22, 23, 24, 25]
@@ -312,12 +315,11 @@ export default function MandateCandidatesCards({
         return { rank, key: `answer-${rank}`, label: people.length ? answerOf(people[0]).label : "", rows: people };
       })
       .filter((g) => g.rows.length > 0);
-  // The last thing somebody wrote, or else the last thing that happened.
-  const lastWord = (l: MandateCandidateRow) => {
-    if (DONE.includes(l.stage) && l.rejection_reason) return `Rejected: ${l.rejection_reason}`;
-    const thread = l.ok_thread ?? [];
-    const e = [...thread].reverse().find((x) => x.note) ?? thread[thread.length - 1];
-    return e ? `${e.name?.split(" ")[0] ?? "Someone"} ${OK_SAYS[e.action]}${e.note ? `: ${e.note}` : ""}` : "";
+  // Only what someone wrote: the tag already says what happened.
+  const lastNote = (l: MandateCandidateRow) => {
+    if (DONE.includes(l.stage) && l.rejection_reason) return `Reason: ${l.rejection_reason}`;
+    const e = [...(l.ok_thread ?? [])].reverse().find((x) => x.note);
+    return e ? `${e.name?.split(" ")[0] ?? "Someone"}: ${e.note}` : "";
   };
   // Whoever is waiting on the person looking sits at the top, under every sort.
   const yourTurn = reviews ? [] : others.filter((l) => isYourTurn(l, { id: viewerId, isAdmin, isReviewer }));
@@ -419,8 +421,10 @@ export default function MandateCandidatesCards({
             onClick={() => { setActiveId(l.id); setMobileOpen(true); void markViewed(l); }}
             aria-current={isActive}
             title={`${c.full_name}: ${src.label}${src.detail ? ` · ${src.detail}` : ""}`}
-            className="min-w-0 flex-1 text-left"
+            className="flex min-w-0 flex-1 gap-2.5 text-left"
           >
+            <span aria-hidden title={l.match_assessment?.recommendation ?? "Not read yet"} className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ring-2 ${fitRing(l.match_assessment?.recommendation)}`}>{initialsOf(tidyName(c.full_name))}</span>
+            <span className="min-w-0 flex-1">
             <span className="flex items-baseline justify-between gap-2">
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{tidyName(c.full_name)}</span>
@@ -432,16 +436,14 @@ export default function MandateCandidatesCards({
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category?.replace(/_/g, " ") || ""}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
-            {reviews ? (
-              <>
-                <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${answerOf(l).cls}`}>{answerOf(l).label}</span>
-                <span className="mt-0.5 line-clamp-2 text-[13px] text-slate-700 dark:text-slate-300">{lastWord(l)}</span>
-              </>
-            ) : (
-              l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>
-            )}
+            <span className="mt-1 flex flex-wrap items-center gap-1">
+              <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${stageLook(l.stage).soft}`}>{stageLook(l.stage).label}</span>
+              {reviews ? <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${answerOf(l).cls}`}>{answerOf(l).label}</span> : l.ok_status && !l.in_shortlist && !done && <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>}
+            </span>
+            {reviews && lastNote(l) && <span className="mt-0.5 line-clamp-2 text-[13px] text-slate-700 dark:text-slate-300">{lastNote(l)}</span>}
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} quiet />
             {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
+            </span>
           </button>
         </div>
       </li>
@@ -536,7 +538,7 @@ export default function MandateCandidatesCards({
                 <ResumePreview signedUrl={resumeUrl} fileName={(c.resume_file_url ?? `${c.full_name}-resume`).replace(/^resumes\//, "")} label="Preview CV" candidateId={c.id} onOpen={() => void markViewed(l)} />
               </span>
             ) : <span className="text-[13px] text-slate-400">No CV</span>}
-            <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className="h-8 min-w-[110px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] capitalize text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            <select value={l.stage} disabled={busy} onChange={(e) => pickStage(l, e.target.value as Stage)} aria-label={`Stage for ${c.full_name}`} className={`h-8 min-w-[110px] cursor-pointer rounded-lg border-0 px-2 text-[13px] font-semibold capitalize ${stageLook(l.stage).soft}`}>
               {STAGES.map((s) => (<option key={s} value={s}>{s.replace(/_/g, " ")}</option>))}
             </select>
             {canAct && (
@@ -552,6 +554,19 @@ export default function MandateCandidatesCards({
             )}
           </div>
         </div>
+
+        <ol aria-label="Where they are" className="flex gap-1 px-5 pb-3 pt-2">
+          {JOURNEY.map((step, i) => {
+            const at = JOURNEY.indexOf(l.stage === "client_shortlisted" ? "client_interview" : DONE.includes(l.stage) ? (l.rejected_from_stage ?? "sourced") : l.stage);
+            const closed = DONE.includes(l.stage);
+            return (
+              <li key={step} aria-current={i === at ? "step" : undefined} className="min-w-0 flex-1">
+                <span className={`block h-1.5 rounded-full ${i > at ? "bg-slate-200 dark:bg-slate-700" : closed ? "bg-rose-400" : stageLook(l.stage).dot}`} />
+                <span className={`mt-1 block truncate text-[11px] ${i === at ? "font-bold text-slate-900 dark:text-slate-100" : "text-slate-400"}`}>{i === at && closed ? stageLook(l.stage).label : stageLook(step).label}</span>
+              </li>
+            );
+          })}
+        </ol>
 
         <div role="tablist" className="flex gap-6 overflow-x-auto border-b border-slate-100 px-5 dark:border-slate-800">
           {tabs.map((t) => (

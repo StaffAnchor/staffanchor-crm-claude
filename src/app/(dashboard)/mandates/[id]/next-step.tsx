@@ -34,7 +34,7 @@ export function ReviewHistory({ thread }: { thread: OkEntry[] }) {
     <ul className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
       {thread.map((e, i) => (
         <li key={i} className="text-[13px] leading-snug text-slate-700 dark:text-slate-300">
-          <span className="font-semibold">{e.name?.split(" ")[0] ?? "Someone"}</span> {OK_SAYS[e.action]}{e.note && <>: {e.note}</>}
+          <span className="font-semibold">{e.name?.split(" ")[0] ?? "Someone"}</span> {e.action === "ok" && !thread.some((x) => x.action === "ask") ? "assigned this person" : OK_SAYS[e.action]}{e.note && <>: {e.note}</>}
           <span className="text-slate-400"> · {new Date(e.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
         </li>
       ))}
@@ -234,10 +234,18 @@ export default function NextStep({
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
       {verdict && (
-        <div className="space-y-0.5 border-b border-slate-100 pb-3 text-[13px] leading-snug dark:border-slate-800">
-          <p className={`text-[15px] font-semibold ${verdictTone}`}>{verdict.title}</p>
-          {verdict.checks.length > 0 && <p className="text-slate-700 dark:text-slate-300"><span className="font-semibold text-amber-700 dark:text-amber-400">Check:</span> {verdict.checks.join(" · ")}</p>}
-          {verdict.good.length > 0 && <p className="text-slate-500"><span className="font-semibold text-emerald-700 dark:text-emerald-400">For:</span> {verdict.good.join(" · ")}</p>}
+        <div className={`space-y-2 rounded-xl p-3 ${verdict.tone === "bad" ? "bg-rose-50 dark:bg-rose-950/30" : verdict.tone === "good" ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-amber-50 dark:bg-amber-950/20"}`}>
+          <p className={`text-[15px] font-bold ${verdictTone}`}>{verdict.title}</p>
+          {verdict.checks.length > 0 && (
+            <ul aria-label="To check" className="flex flex-wrap gap-1.5">
+              {verdict.checks.map((x) => <li key={x} className="rounded-lg bg-white px-2 py-1 text-[13px] leading-snug text-slate-800 ring-1 ring-amber-300 dark:bg-slate-900 dark:text-slate-200 dark:ring-amber-800"><span aria-hidden className="mr-1 font-bold text-amber-600">!</span>{x}</li>)}
+            </ul>
+          )}
+          {verdict.good.length > 0 && (
+            <ul aria-label="Going for them" className="flex flex-wrap gap-1.5">
+              {verdict.good.map((x) => <li key={x} className="rounded-lg bg-white px-2 py-1 text-[13px] leading-snug text-slate-700 ring-1 ring-emerald-300 dark:bg-slate-900 dark:text-slate-300 dark:ring-emerald-800"><span aria-hidden className="mr-1 font-bold text-emerald-600">✓</span>{x}</li>)}
+            </ul>
+          )}
         </div>
       )}
       <div>
