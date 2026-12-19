@@ -1,3 +1,4 @@
+import type { OkEntry, OkStatus } from "@/lib/needs-ok";
 import type { StageSource } from "@/lib/mandate-stage";
 
 // One person on one role, as the pipeline shows them.
@@ -5,6 +6,8 @@ export type MandateCandidateRow = {
   id: string;
   stage: string;
   in_shortlist: boolean;
+  ok_status: OkStatus | null;
+  ok_thread: OkEntry[] | null;
   stage_source: StageSource | null;
   stage_updated_at: string | null;
   client_decision_at: string | null;
