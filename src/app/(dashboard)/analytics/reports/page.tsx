@@ -39,7 +39,6 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Tabs } from "@/components/ui/tabs";
 import { STAGE_ORDER, STAGE_LABELS, computeFunnel, pct as pctRate } from "../../clients/funnel-utils";
 import { RECRUITER_REJECTION_REASONS, CLIENT_REJECTION_REASONS } from "@/lib/mandate-stage";
-import { computeFillProbability } from "@/lib/fill-probability";
 import { ACTION_LABELS, type TimeSavedActionType } from "@/lib/time-saved";
 import { clientPile, isOverdue } from "@/lib/client-status";
 
@@ -217,29 +216,8 @@ export default async function ReportsPage({
     id: string;
     status: string;
     created_at: string;
-    auto_match_results: unknown;
-  }>(supabase, "mandates", "id, status, created_at, auto_match_results");
+  }>(supabase, "mandates", "id, status, created_at");
   const mandateRows = allMandates ?? [];
-
-  const { data: allAssignments } = await fetchAllRows<{ mandate_id: string; freelancer_id: string }>(
-    supabase,
-    "mandate_assignments",
-    "mandate_id, freelancer_id"
-  );
-  const staffCountByMandate: Record<string, number> = {};
-  (allAssignments ?? []).forEach((a) => {
-    staffCountByMandate[a.mandate_id] = (staffCountByMandate[a.mandate_id] ?? 0) + 1;
-  });
-
-  const { data: allScreeningRows } = await fetchAllRows<{ mandate_id: string; candidate_id: string }>(
-    supabase,
-    "mandate_screening_answers",
-    "mandate_id, candidate_id"
-  );
-  const screenedByMandate: Record<string, Set<string>> = {};
-  (allScreeningRows ?? []).forEach((r) => {
-    (screenedByMandate[r.mandate_id] ??= new Set()).add(r.candidate_id);
-  });
 
   // ---- Upcoming / recently-confirmed joiners ---------------------------
   // A joining date can now be recorded as soon as it's known (see
@@ -294,18 +272,12 @@ export default async function ReportsPage({
   const nowAt = new Date().getTime();
   const submittedByMandateAttn = new Set<string>();
   const staleMandateIds = new Set<string>();
-  const staleFeedbackByMandate: Record<string, number> = {};
-  const pipelineCountByMandate: Record<string, number> = {};
-  const submittedCountByMandate: Record<string, number> = {};
   allLinks.forEach((l) => {
-    pipelineCountByMandate[l.mandate_id] = (pipelineCountByMandate[l.mandate_id] ?? 0) + 1;
     if (clientPile(l) !== null) {
       submittedByMandateAttn.add(l.mandate_id);
-      submittedCountByMandate[l.mandate_id] = (submittedCountByMandate[l.mandate_id] ?? 0) + 1;
     }
     if (isOverdue(l, nowAt)) {
       staleMandateIds.add(l.mandate_id);
-      staleFeedbackByMandate[l.mandate_id] = (staleFeedbackByMandate[l.mandate_id] ?? 0) + 1;
     }
   });
   let agingMandatesCount = 0;
@@ -316,35 +288,21 @@ export default async function ReportsPage({
 
   const incompleteProfilesCount = rows.filter((c) => ["awaiting_input", "lead"].includes(c.status ?? "")).length;
 
-  // ---- Portfolio fill-probability rollup -------------------------------
-  // The mandate cockpit already computes a deterministic 0-100 fill-risk
-  // score per open mandate (lib/fill-probability.ts) -- but that number was
-  // trapped on individual mandate pages with no firm-wide view. This is
-  // the single most decision-driving number a CEO actually wants from a
-  // Reports page: "how many of our open mandates are at risk of missing
-  // fill, right now" -- so it's rolled up here across every open mandate,
-  // reusing the exact same scoring function rather than inventing a new one.
+  // ---- Where the open roles stand --------------------------------------
+  // Facts, not a score: the furthest step anyone on each open role has reached with the client.
   const openMandates = mandateRows.filter((m) => m.status === "open");
-  let highFillCount = 0;
-  let mediumFillCount = 0;
-  let lowFillCount = 0;
+  const stagesByMandate: Record<string, Set<string>> = {};
+  allLinks.forEach((l) => (stagesByMandate[l.mandate_id] ??= new Set()).add(l.stage));
+  let interviewRoles = 0;
+  let withClientRoles = 0;
+  let nothingSentRoles = 0;
   openMandates.forEach((m) => {
-    const daysOpenNum = Math.max(0, Math.floor((Date.now() - new Date(m.created_at).getTime()) / (1000 * 60 * 60 * 24)));
-    const topMatchScore = (m.auto_match_results as { score: number }[] | null)?.[0]?.score ?? null;
-    const { bucket } = computeFillProbability({
-      daysOpen: daysOpenNum,
-      staffCount: staffCountByMandate[m.id] ?? 0,
-      pipelineCount: pipelineCountByMandate[m.id] ?? 0,
-      submittedCount: submittedCountByMandate[m.id] ?? 0,
-      screenedCount: screenedByMandate[m.id]?.size ?? 0,
-      staleFeedbackCount: staleFeedbackByMandate[m.id] ?? 0,
-      topMatchScore,
-    });
-    if (bucket === "high") highFillCount += 1;
-    else if (bucket === "medium") mediumFillCount += 1;
-    else lowFillCount += 1;
+    const stages = stagesByMandate[m.id];
+    if (stages?.has("offer") || stages?.has("client_interview")) interviewRoles += 1;
+    else if (stages?.has("submitted") || stages?.has("client_shortlisted")) withClientRoles += 1;
+    else nothingSentRoles += 1;
   });
-  const atRiskMandatesCount = mediumFillCount + lowFillCount;
+  const noInterviewRoles = withClientRoles + nothingSentRoles;
 
   // ---- Profile-completion email conversion ----
   // The "Send profile completion emails" bulk action (candidates-table.tsx
@@ -923,9 +881,9 @@ export default async function ReportsPage({
         <StatTile icon={<Briefcase className="w-4 h-4" />} label="Open mandates" value={openMandates.length} />
         <StatTile
           icon={<Gauge className="w-4 h-4" />}
-          label="Mandates at fill risk"
-          value={atRiskMandatesCount}
-          className={atRiskMandatesCount > 0 ? "border-amber-200 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/20" : undefined}
+          label="Open roles with no interview"
+          value={noInterviewRoles}
+          className={noInterviewRoles > 0 ? "border-amber-200 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/20" : undefined}
         />
         <StatTile icon={<Trophy className="w-4 h-4" />} label={`Placements · ${currentRangeLabel.toLowerCase()}`} value={placementsInRange} />
       </div>
@@ -1060,16 +1018,13 @@ export default async function ReportsPage({
                   </div>
                 </Card>
 
-                {/* Portfolio fill-risk breakdown -- the mandate cockpit's
-                    per-mandate fill-probability score, rolled up firm-wide.
-                    This is the one number a CEO should look at before asking
-                    "are we going to hit our numbers this month." */}
+                {/* Where the open roles stand: the thing to look at before asking about this month's numbers. */}
                 <Card className="mb-4">
                   <div className="flex items-center gap-2 mb-3">
                     <Gauge className="w-4 h-4 text-amber-500" />
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Fill-risk across open mandates</h2>
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Where the open roles stand</h2>
                     <span className="text-xs text-slate-400 ml-auto">
-                      {openMandates.length} open mandate{openMandates.length === 1 ? "" : "s"} scored
+                      {openMandates.length} open role{openMandates.length === 1 ? "" : "s"}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
@@ -1077,22 +1032,22 @@ export default async function ReportsPage({
                       href="/mandates"
                       className="rounded-ros-lg border border-emerald-100 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 hover:shadow-ros-sm transition-all duration-200 ease-ros"
                     >
-                      <p className="text-[22px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums leading-none">{highFillCount}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">High probability of filling</p>
+                      <p className="text-[22px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums leading-none">{interviewRoles}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">At interview or offer</p>
                     </Link>
                     <Link
                       href="/mandates"
                       className="rounded-ros-lg border border-amber-100 dark:border-amber-900/40 bg-amber-50/40 dark:bg-amber-950/20 p-3 hover:shadow-ros-sm transition-all duration-200 ease-ros"
                     >
-                      <p className="text-[22px] font-semibold text-amber-700 dark:text-amber-300 tabular-nums leading-none">{mediumFillCount}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Medium — needs a push</p>
+                      <p className="text-[22px] font-semibold text-amber-700 dark:text-amber-300 tabular-nums leading-none">{withClientRoles}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">With the client, no interview yet</p>
                     </Link>
                     <Link
                       href="/mandates"
                       className="rounded-ros-lg border border-rose-100 dark:border-rose-900/40 bg-rose-50/40 dark:bg-rose-950/20 p-3 hover:shadow-ros-sm transition-all duration-200 ease-ros"
                     >
-                      <p className="text-[22px] font-semibold text-rose-700 dark:text-rose-300 tabular-nums leading-none">{lowFillCount}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Low — likely to miss without action</p>
+                      <p className="text-[22px] font-semibold text-rose-700 dark:text-rose-300 tabular-nums leading-none">{nothingSentRoles}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Nothing with the client yet</p>
                     </Link>
                   </div>
                 </Card>
