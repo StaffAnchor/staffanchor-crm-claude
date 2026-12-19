@@ -29,6 +29,19 @@ function callBackAt(days: number): string {
 
 export type Verdict = { title: string; tone: "good" | "bad" | "plain"; checks: string[]; good: string[] };
 
+export function ReviewHistory({ thread }: { thread: OkEntry[] }) {
+  return (
+    <ul className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+      {thread.map((e, i) => (
+        <li key={i} className="text-[13px] leading-snug text-slate-700 dark:text-slate-300">
+          <span className="font-semibold">{e.name?.split(" ")[0] ?? "Someone"}</span> {OK_SAYS[e.action]}{e.note && <>: {e.note}</>}
+          <span className="text-slate-400"> · {new Date(e.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export type OkChange = { ok_status: OkStatus; ok_thread: OkEntry[]; ok_reviewer: string | null; ok_asked_by: string | null };
 
 export default function NextStep({
@@ -275,16 +288,7 @@ export default function NextStep({
       {thread.length > 0 && (
         <button type="button" aria-expanded={history} onClick={() => setHistory((v) => !v)} className="text-[13px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">{history ? "Hide history" : `History (${thread.length})`}</button>
       )}
-      {history && (
-        <ul className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
-          {thread.map((e, i) => (
-            <li key={i} className="text-[13px] leading-snug text-slate-700 dark:text-slate-300">
-              <span className="font-semibold">{e.name?.split(" ")[0] ?? "Someone"}</span> {OK_SAYS[e.action]}{e.note && <>: {e.note}</>}
-              <span className="text-slate-400"> · {new Date(e.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {history && <ReviewHistory thread={thread} />}
       <ClaimBar candidateId={candidateId} mandateId={mandateId} name={name} info={claim} isAdmin={isAdmin} />
     </div>
   );

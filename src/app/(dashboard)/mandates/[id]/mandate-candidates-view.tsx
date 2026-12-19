@@ -105,7 +105,9 @@ export default function MandateCandidatesView({
     () =>
       stageFilter === "all"
         ? rows
-        : stageFilter === "active"
+        : stageFilter === "reviews"
+          ? rows.filter((r) => r.ok_thread?.length)
+          : stageFilter === "active"
           ? rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage))
           : rows.filter((r) => r.stage === stageFilter),
     [rows, stageFilter]
@@ -217,6 +219,7 @@ export default function MandateCandidatesView({
             options={[
               { value: "active", label: `Active (${activeCount})` },
               { value: "all", label: `All (${rows.length})` },
+              { value: "reviews", label: `Reviews (${rows.filter((r) => r.ok_thread?.length).length})` },
               ...STAGES.filter((s) => stageCounts[s] || s === stageFilter).map((s) => ({ value: s, label: `${s.replace(/_/g, " ")} (${stageCounts[s] ?? 0})` })),
             ]}
           />
@@ -304,6 +307,7 @@ export default function MandateCandidatesView({
         recruiters={recruiters}
         staff={staff}
         byTurn={stageFilter === "shortlisted"}
+        reviews={stageFilter === "reviews"}
       />
     </div>
   );

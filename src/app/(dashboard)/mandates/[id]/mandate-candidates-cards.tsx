@@ -18,8 +18,8 @@ import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
 import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
-import NextStep from "./next-step";
-import { okCls, turnText, type Reviewer } from "@/lib/needs-ok";
+import NextStep, { ReviewHistory } from "./next-step";
+import { OK_SAYS, okCls, turnText, type Reviewer } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
 import PullBackDialog from "./pull-back-dialog";
 import { errorText, isNotClientReady, markSharedOffline } from "@/lib/shared-offline";
@@ -120,6 +120,7 @@ export default function MandateCandidatesCards({
   recruiters = [],
   staff = {},
   byTurn = false,
+  reviews = false,
   roleReviewer = null,
   viewerId = null,
 }: {
@@ -130,6 +131,7 @@ export default function MandateCandidatesCards({
   staff?: Record<string, string>;
   // The shortlist is grouped by whose turn it is, not by fit.
   byTurn?: boolean;
+  reviews?: boolean;
   roleReviewer?: string | null;
   viewerId?: string | null;
   rows: MandateCandidateRow[];
@@ -289,9 +291,30 @@ export default function MandateCandidatesCards({
       { rank: 13, key: "rest", label: "Not reviewed", rows: others.filter((l) => !placed.has(l.id)) },
     ].filter((g) => g.rows.length > 0);
   };
-  const base = byTurn ? turnGroups() : sorted;
-  const grouped = owed.length ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...base] : base;
-  const showHeaders = byTurn || grouped.length > 1;
+  const isShared = (l: MandateCandidateRow) => l.in_shortlist || (STAGE_ORDER[l.stage] ?? 0) >= STAGE_ORDER["submitted"];
+  const answerOf = (l: MandateCandidateRow) =>
+    DONE.includes(l.stage) ? { rank: 24, label: "Rejected", cls: okCls.no }
+    : isShared(l) ? { rank: 23, label: "Shared with client", cls: okCls.ok }
+    : l.ok_status === "waiting" ? { rank: 20, label: "Waiting for an answer", cls: okCls.waiting }
+    : l.ok_status === "check" ? { rank: 21, label: "To check", cls: okCls.check }
+    : l.ok_status === "ok" ? { rank: 22, label: "Go ahead", cls: okCls.ok }
+    : { rank: 25, label: "Closed", cls: okCls.no };
+  const reviewGroups = () =>
+    [20, 21, 22, 23, 24, 25]
+      .map((rank) => {
+        const people = searched.filter((l) => answerOf(l).rank === rank);
+        return { rank, key: `answer-${rank}`, label: people.length ? answerOf(people[0]).label : "", rows: people };
+      })
+      .filter((g) => g.rows.length > 0);
+  // The last thing somebody wrote, or else the last thing that happened.
+  const lastWord = (l: MandateCandidateRow) => {
+    const thread = l.ok_thread ?? [];
+    const e = [...thread].reverse().find((x) => x.note) ?? thread[thread.length - 1];
+    return e ? `${e.name?.split(" ")[0] ?? "Someone"} ${OK_SAYS[e.action]}${e.note ? `: ${e.note}` : ""}` : "";
+  };
+  const base = reviews ? reviewGroups() : byTurn ? turnGroups() : sorted;
+  const grouped = owed.length && !reviews ? [{ rank: -2, key: "paid", label: "Paid call waiting", rows: owed }, ...base] : base;
+  const showHeaders = reviews || byTurn || grouped.length > 1;
   const isCollapsed = (key: string) => (collapsedGroups.has(key) ? !collapsedGroups.has(`open:${key}`) || false : key === "notfit" && showHeaders && !collapsedGroups.has(`open:${key}`));
   const flipGroup = (key: string) =>
     setCollapsedGroups((prev) => {
@@ -398,7 +421,14 @@ export default function MandateCandidatesCards({
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || c.category?.replace(/_/g, " ") || ""}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
-            {l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>}
+            {reviews ? (
+              <>
+                <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${answerOf(l).cls}`}>{answerOf(l).label}</span>
+                <span className="mt-0.5 line-clamp-2 text-[13px] text-slate-700 dark:text-slate-300">{lastWord(l)}</span>
+              </>
+            ) : (
+              l.ok_status && !l.in_shortlist && !done && <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff)}</span>
+            )}
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} quiet />
             {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
           </button>
@@ -570,6 +600,12 @@ export default function MandateCandidatesCards({
           )}
           {!canAct && claimsByCandidate[c.id]?.claims.length ? <p className="text-[13px] text-slate-500"><ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} /></p> : null}
           <KeyFacts l={l} voice={voice} wa={waVoiceByCandidate[c.id]} />
+          {!canAct && !!l.ok_thread?.length && (
+            <div className="space-y-2">
+              <p className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Review history</p>
+              <ReviewHistory thread={l.ok_thread} />
+            </div>
+          )}
           {curTab === "overview" && (
             <div className="space-y-4">
               <p className="text-[13px] leading-6 text-slate-500">
