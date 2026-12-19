@@ -1,3 +1,4 @@
+import { getViewer } from "@/lib/viewer";
 import { recruitersFrom, reviewersFrom, staffNames } from "@/lib/needs-ok";
 import { passPatternsFor, type PassRef } from "@/lib/client-pass-patterns";
 import { lastTwoRoles } from "@/lib/last-roles";
@@ -91,7 +92,7 @@ export default async function MandateDetailPage({
   // Everything else on the page needs only this mandate's id (or its client), so it all starts together instead of one
   // query after another. A query builder only sends when awaited, so each is wrapped to start now and awaited below.
   const q = {
-    viewer: Promise.resolve(supabase.auth.getUser()).then(async ({ data: { user } }) => (user ? (await supabase.from("profiles").select("id, role").eq("id", user.id).single()).data : null)),
+    viewer: getViewer(supabase),
     links: Promise.resolve(
       supabase
         .from("candidate_mandate_links")
@@ -301,14 +302,11 @@ export default async function MandateDetailPage({
   // origin was never recorded say so, rather than being guessed.
   const staffName = new Map((allStaffProfiles ?? []).map((p) => [p.id as string, { name: (p.full_name as string | null) || (p.email as string), role: p.role as string }]));
   // Who is already reaching out to whom, and who has been contacted at all, for everyone on this role.
-  const {
-    data: { user: claimUser },
-  } = await supabase.auth.getUser();
   const paidByCandidate = await loadPaidCalls(supabase, linkCandidateIds);
   const claimsByCandidate = await loadClaimInfo(
     supabase,
     (links ?? []).map((l) => (l.candidates as unknown as { id?: string } | null)?.id).filter((v): v is string => !!v),
-    claimUser?.id,
+    viewerProfile?.id,
     (uid) => staffName.get(uid)?.name ?? "A teammate"
   ).catch(() => ({}));
   const SELF_SERVED = new Set(["quick_apply", "self_registration", "candidate_self_signup"]);

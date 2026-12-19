@@ -1,3 +1,5 @@
+import ViewAsBar from "@/components/view-as-bar";
+import { getViewer } from "@/lib/viewer";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import TopNav from "./topnav";
@@ -17,11 +19,11 @@ export default async function DashboardLayout({
 
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, email, role")
-    .eq("id", user.id)
-    .single();
+  const profile = await getViewer(supabase);
+  // An admin's switch to look at the screen as a recruiter or partner does.
+  const { data: own } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  const { data: team } = own?.role === "admin" ? await supabase.from("profiles").select("id, full_name, email").in("role", ["recruiter", "partner"]).order("created_at") : { data: null };
+  const short = (p: { full_name: string | null; email: string }) => p.full_name?.split(" ")[0] || p.email.split("@")[0];
 
   const initials = (profile?.full_name ?? profile?.email ?? "?")
     .split(" ")
@@ -94,6 +96,7 @@ export default async function DashboardLayout({
       >
         Skip to main content
       </a>
+      <ViewAsBar people={(team ?? []).map((p) => ({ id: p.id, name: short(p) }))} current={profile?.viewing ? { id: profile.id, name: short(profile) } : null} />
       <TopNav
         navLinks={navLinks}
         adminLinks={adminLinks}

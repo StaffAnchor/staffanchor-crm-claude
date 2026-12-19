@@ -1,3 +1,4 @@
+import { getViewer } from "@/lib/viewer";
 import { TURN_STAGES_DONE, splitTurns, type TurnRow } from "@/lib/needs-ok";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -56,7 +57,8 @@ export default async function HomePage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: profile } = await supabase.from("profiles").select("full_name, email, role, can_review").eq("id", user.id).single();
+  const profile = await getViewer(supabase);
+  const viewerId = profile?.id ?? user.id;
   const name = profile?.full_name ?? (profile?.email ? profile.email.split("@")[0] : null);
   const isAdmin = profile?.role === "admin";
   const admin = adminDb();
@@ -65,13 +67,13 @@ export default async function HomePage() {
   const noWaiting: WaitingItem[] = [];
   const noPlaced: PlacedResult = { rows: [], counts: { "30": 0, "60": 0, "90": 0, life: 0 } };
   const [desk, replies, waiting, placed, fees, uninvoiced, claimed] = await Promise.all([
-    loadTodayDesk(supabase, user.id, name),
+    loadTodayDesk(supabase, viewerId, name),
     loadClientReplies(supabase).catch(() => noReplies),
     admin ? loadWaiting(admin).catch(() => noWaiting) : Promise.resolve(noWaiting),
     loadPlaced(supabase, 30).catch(() => noPlaced),
     isAdmin && admin ? loadFees(admin, 30).catch(() => null) : Promise.resolve(null),
     isAdmin && admin ? loadUninvoiced(admin).catch(() => []) : Promise.resolve([]),
-    myClaims(supabase, user.id).catch((): { id: string; expiresAt: string }[] => []),
+    myClaims(supabase, viewerId).catch((): { id: string; expiresAt: string }[] => []),
   ]);
   // Review before sharing: how many are this person's turn.
   const { data: turnRows } = await supabase
@@ -82,7 +84,7 @@ export default async function HomePage() {
     .not("stage", "in", TURN_STAGES_DONE)
     .neq("mandates.status", "closed")
     .eq("mandates.is_archived", false);
-  const turns = splitTurns((turnRows ?? []) as unknown as TurnRow[], { id: user.id, isAdmin, isReviewer: isAdmin || !!profile?.can_review }).count;
+  const turns = splitTurns((turnRows ?? []) as unknown as TurnRow[], { id: viewerId, isAdmin, isReviewer: isAdmin || !!profile?.can_review }).count;
   const now = new Date().getTime();
   const lapsing = claimed.filter((c) => lapsesSoon(c.expiresAt, now)).length;
 

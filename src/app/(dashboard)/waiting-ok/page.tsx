@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/viewer";
 import { OK_SAYS, TURN_STAGES_DONE, okCls, splitTurns, staffNames, turnText, type OkEntry, type TurnRow } from "@/lib/needs-ok";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function ToDoPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: me } = await supabase.from("profiles").select("role, can_review").eq("id", user.id).single();
+  const me = await getViewer(supabase);
   if (!me || !["admin", "recruiter", "partner"].includes(me.role)) redirect("/home");
   const isAdmin = me.role === "admin";
 
@@ -36,7 +37,7 @@ export default async function ToDoPage() {
   ]);
   const rows = ((data ?? []) as unknown as Row[]).filter((r) => r.mandates && r.mandates.status !== "closed" && !r.mandates.is_archived);
   const names = staffNames(people ?? []);
-  const { yours, others, count } = splitTurns(rows, { id: user.id, isAdmin, isReviewer: isAdmin || !!me.can_review });
+  const { yours, others, count } = splitTurns(rows, { id: me.id, isAdmin, isReviewer: isAdmin || !!me.can_review });
 
   const list = (items: Row[]) => (
     <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
