@@ -95,7 +95,6 @@ export default function CreateMandateForm({
     seniority_band: "",
     role_cluster: "",
     also_clusters: [] as string[],
-    hide_client: false,
     public_client_label: "",
     jd_raw_notes: "",
     jd_overview: "",
@@ -307,9 +306,9 @@ export default function CreateMandateForm({
         seniority_band: form.seniority_band || null,
         role_cluster: form.role_cluster || null,
         also_clusters: form.also_clusters.filter((c) => c !== form.role_cluster),
-        show_client_name: !form.hide_client,
+        show_client_name: false,
         show_pay_on_listing: !jdHidePay,
-        public_client_label: form.hide_client ? form.public_client_label || null : null,
+        public_client_label: form.public_client_label || null,
         jd_overview: form.jd_overview || null,
         jd_responsibilities: form.jd_responsibilities || null,
         jd_candidate_profile: form.jd_candidate_profile || null,
@@ -364,6 +363,8 @@ export default function CreateMandateForm({
     // a recruiter opens this mandate, instead of requiring them to remember
     // to click "Find matches" first.
     if (data?.id) {
+      // The LinkedIn post is written now, so it is waiting under Share when the role is opened.
+      fetch(`/api/mandates/${data.id}/share-kit`, { method: "POST", keepalive: true }).catch(() => {});
       fetch("/api/mandate-match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -404,7 +405,6 @@ export default function CreateMandateForm({
       seniority_band: "",
       role_cluster: "",
     also_clusters: [] as string[],
-      hide_client: false,
       public_client_label: "",
       jd_raw_notes: "",
       jd_overview: "",
@@ -1058,28 +1058,14 @@ export default function CreateMandateForm({
       </div>
 
       <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3 bg-slate-50 dark:bg-slate-800/50">
-        <label className="flex items-start gap-2 text-[13px] text-slate-700 dark:text-slate-300">
-          <input
-            type="checkbox"
-            checked={form.hide_client}
-            onChange={(e) => setForm((f) => ({ ...f, hide_client: e.target.checked }))}
-            className="mt-0.5"
-          />
-          Hide client name on the public job listing (jobs.staffanchor.com)
-        </label>
-        {form.hide_client && (
-          <input
-            placeholder='e.g. "A leading Internet company"'
-            value={form.public_client_label}
-            onChange={(e) => setForm((f) => ({ ...f, public_client_label: e.target.value }))}
-            className="w-full mt-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-          />
-        )}
-        <p className="text-xs text-slate-400 mt-1.5">
-          {form.hide_client
-            ? "Candidates will see this text instead of the real client name."
-            : "The real client name will be visible on the public job listing."}
-        </p>
+        <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">How to describe the client in job posts</label>
+        <input
+          placeholder='e.g. "A leading Internet company"'
+          value={form.public_client_label}
+          onChange={(e) => setForm((f) => ({ ...f, public_client_label: e.target.value }))}
+          className="w-full mt-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+        />
+        <p className="text-xs text-slate-400 mt-1.5">The client is never named on the website, LinkedIn or the JD.</p>
       </div>
 
       {error && <p className="text-xs text-red-600">{error}</p>}

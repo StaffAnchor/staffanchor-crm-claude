@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { publicCompany, publicMandate } from "@/lib/public-listing";
 import { sendEmail, renderEmailShell } from "@/lib/mail";
 import { whatsappEmailLine } from "@/lib/whatsapp-entry";
-import { renderJdPdf, clientDisplayName, type JdPdfMandate } from "@/lib/generate-jd-pdf";
+import { renderJdPdf, type JdPdfMandate } from "@/lib/generate-jd-pdf";
 
 // Emails the same JD PDF (see /api/mandates/[id]/jd-pdf) directly to one or
 // more candidates who are already in our database -- for candidates NOT in
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { data: mandate, error: mandateError } = await supabase
     .from("mandates")
     .select(
-      "client_id, role_title, client_name, show_client_name, public_client_label, category, sub_domain, sub_domains, city, cities, budget_min, budget_max, show_pay_on_listing, experience_min, experience_max, work_mode, jd_overview, jd_responsibilities, jd_candidate_profile, jd_compensation_benefits, must_haves, good_to_haves"
+      "*"
     )
     .eq("id", id)
     .single();
@@ -65,9 +66,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  const clientDisplay = clientDisplayName(mandate);
+  const clientDisplay = publicCompany(mandate);
+  const title = publicMandate(mandate as JdPdfMandate).safe.role_title;
   const pdfBuffer = await renderJdPdf(mandate as JdPdfMandate);
-  const fileNameSafe = `JD-${mandate.role_title}-${clientDisplay}`
+  const fileNameSafe = `JD-${title}-${clientDisplay}`
     .replace(/[^a-zA-Z0-9-_ ]/g, "")
     .replace(/\s+/g, "-")
     .slice(0, 80);
@@ -133,11 +135,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     try {
       await sendEmail({
         to: candidate.email,
-        subject: `Job Description: ${mandate.role_title} — ${clientDisplay}`,
-        text: `Hi ${candidate.full_name},\n\nPlease find attached the job description for ${mandate.role_title} at ${clientDisplay}.${linksTextBlock}\n\nThanks,\nStaffAnchor Team`,
+        subject: `Job Description: ${title} — ${clientDisplay}`,
+        text: `Hi ${candidate.full_name},\n\nPlease find attached the job description for ${title} at ${clientDisplay}.${linksTextBlock}\n\nThanks,\nStaffAnchor Team`,
         html: renderEmailShell({
-          preheader: `The job description for ${mandate.role_title} is attached.`,
-          bodyHtml: `<p>Hi ${candidate.full_name},</p><p>Please find attached the job description for <strong>${mandate.role_title}</strong> at <strong>${clientDisplay}</strong>.</p>${linksHtmlBlock}<p>Thanks,<br/>StaffAnchor Team</p>${whatsappEmailLine(`Hi StaffAnchor, I got the job description for ${mandate.role_title}. I have a question.`).html}`,
+          preheader: `The job description for ${title} is attached.`,
+          bodyHtml: `<p>Hi ${candidate.full_name},</p><p>Please find attached the job description for <strong>${title}</strong> at <strong>${clientDisplay}</strong>.</p>${linksHtmlBlock}<p>Thanks,<br/>StaffAnchor Team</p>${whatsappEmailLine(`Hi StaffAnchor, I got the job description for ${title}. I have a question.`).html}`,
         }),
         attachments: [
           { filename: `${fileNameSafe}.pdf`, content: pdfBuffer, contentType: "application/pdf" },

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { renderJdPdf, clientDisplayName, type JdPdfMandate } from "@/lib/generate-jd-pdf";
+import { publicCompany } from "@/lib/public-listing";
+import { renderJdPdf, type JdPdfMandate } from "@/lib/generate-jd-pdf";
 
 // Downloadable JD document for a single mandate -- generated on demand so it
 // always reflects the current JD fields (no stale cached file to keep in
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { data: mandate, error } = await supabase
     .from("mandates")
     .select(
-      "role_title, client_name, show_client_name, public_client_label, category, sub_domain, sub_domains, city, cities, budget_min, budget_max, show_pay_on_listing, experience_min, experience_max, work_mode, jd_overview, jd_responsibilities, jd_candidate_profile, jd_compensation_benefits, must_haves, good_to_haves"
+      "*"
     )
     .eq("id", id)
     .single();
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     (mandate as { budget_min: number | null; budget_max: number | null }).budget_max = null;
   }
   const pdfBuffer = await renderJdPdf(mandate as JdPdfMandate);
-  const clientDisplay = clientDisplayName(mandate);
+  const clientDisplay = publicCompany(mandate);
   const fileNameSafe = `JD-${mandate.role_title}-${clientDisplay}`
     .replace(/[^a-zA-Z0-9-_ ]/g, "")
     .replace(/\s+/g, "-")

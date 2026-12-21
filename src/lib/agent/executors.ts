@@ -85,7 +85,7 @@ async function createMandate(r: Run, p: Payloads["create_mandate"]): Promise<Out
       client_id: p.client_id ?? null, client_name: p.client_name, role_title: p.role_title, role_cluster: p.role_cluster, seniority_band: p.seniority_band,
       cities: p.cities, city: p.cities[0] ?? null, experience_min: p.experience_min ?? null, experience_max: p.experience_max ?? null,
       budget_min: p.budget_min ?? null, budget_max: p.budget_max ?? null, headcount: p.headcount ?? 1, jd_overview: p.jd_overview ?? null,
-      show_client_name: true, status: "draft",
+      show_client_name: false, status: "draft",
     })
     .select("id")
     .single();

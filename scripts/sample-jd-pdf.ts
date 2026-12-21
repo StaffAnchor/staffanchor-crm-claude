@@ -5,7 +5,6 @@ import { renderJdPdf, type JdPdfMandate } from "../src/lib/generate-jd-pdf";
 const mandate: JdPdfMandate = {
   role_title: "Enterprise Account Executive",
   client_name: "Confidential SaaS Company",
-  show_client_name: false,
   public_client_label: "A Series-C, US-headquartered B2B SaaS company",
   category: "b2b_sales",
   sub_domain: null,

@@ -15,25 +15,12 @@ import {
   StyleSheet,
   renderToBuffer,
 } from "@react-pdf/renderer";
-
-// Same client-confidentiality rule as the public listing (see the
-// public.get_open_job_listing SQL function: `case when show_client_name
-// then client_name else coalesce(public_client_label, 'A confidential
-// client') end`) -- a JD PDF is meant to be forwarded to candidates who
-// aren't logged into anything, so it must never leak a hidden client name.
-export function clientDisplayName(mandate: {
-  client_name: string | null;
-  show_client_name: boolean | null;
-  public_client_label: string | null;
-}): string {
-  if (mandate.show_client_name !== false) return mandate.client_name ?? "A confidential client";
-  return mandate.public_client_label?.trim() || "A confidential client";
-}
+import { experienceText, publicCompany, publicMandate } from "@/lib/public-listing";
 
 export type JdPdfMandate = {
   role_title: string;
   client_name: string | null;
-  show_client_name: boolean | null;
+  private_terms?: string[] | null;
   public_client_label: string | null;
   category: string | null;
   sub_domain: string | null;
@@ -76,11 +63,6 @@ function budgetLabel(min: number | null, max: number | null): string | null {
   return `Rs. ${min ?? max} LPA`;
 }
 
-function experienceLabel(min: number | null, max: number | null): string | null {
-  if (min == null && max == null) return null;
-  if (min != null && max != null && min !== max) return `${min}–${max} yrs`;
-  return `${min ?? max} yrs`;
-}
 
 // Real Inter + Playfair Display, bundled locally as .woff (see
 // public/fonts) rather than fetched from Google Fonts at render time --
@@ -318,11 +300,11 @@ function StatCard({ icon, label, value }: { icon: IconName; label: string; value
 
 function JdDocument({ mandate }: { mandate: JdPdfMandate }) {
   ensureFonts();
-  const clientDisplay = clientDisplayName(mandate);
+  const clientDisplay = publicCompany(mandate);
   const cities = mandate.cities?.length ? mandate.cities : mandate.city ? [mandate.city] : [];
   const subDomains = mandate.sub_domains?.length ? mandate.sub_domains : mandate.sub_domain ? [mandate.sub_domain] : [];
   const budget = budgetLabel(mandate.budget_min, mandate.budget_max);
-  const experience = experienceLabel(mandate.experience_min, mandate.experience_max);
+  const experience = experienceText(mandate.experience_min, mandate.experience_max);
   const logoPath = path.join(process.cwd(), "public", "staffanchor-logo-pdf.png");
   const functionLabel = mandate.category ? CATEGORY_LABEL[mandate.category] ?? mandate.category : null;
 
@@ -454,5 +436,5 @@ function JdDocument({ mandate }: { mandate: JdPdfMandate }) {
 }
 
 export async function renderJdPdf(mandate: JdPdfMandate): Promise<Buffer> {
-  return renderToBuffer(<JdDocument mandate={mandate} />);
+  return renderToBuffer(<JdDocument mandate={publicMandate({ ...mandate, listing_kind: null }).safe} />);
 }

@@ -38,9 +38,7 @@ import PublishMandateButton from "./publish-mandate-button";
 import ArchiveMandateButton from "./archive-mandate-button";
 import UnarchiveMandateButton from "./unarchive-mandate-button";
 import MandateStaffingControl from "./mandate-staffing-control";
-import DownloadJdButton from "./download-jd-button";
-import CopyForLinkedinButton from "./copy-for-linkedin-button";
-import LinkedinPostButton from "./linkedin-post-button";
+import ShareKitButton from "./share-kit-button";
 import QuickApplyFunnelPanel from "./quick-apply-funnel-panel";
 import LinkedInSourcedPanel, { type SourcedProfile } from "./linkedin-sourced-panel";
 import FeeSchedulePanel from "./fee-schedule-panel";
@@ -462,9 +460,7 @@ export default async function MandateDetailPage({
           <HeaderMenu label="Share" icon={<Share2 className="h-3.5 w-3.5" />} primary>
             <p className="px-3 pb-0.5 pt-1 text-[12px] font-medium uppercase tracking-wide text-slate-400">Find candidates</p>
             {mandate.status === "open" && mandate.short_code && <CopyShareLinkButton shortCode={mandate.short_code} />}
-            <LinkedinPostButton mandateId={id} />
-            <CopyForLinkedinButton mandate={mandate} />
-            <DownloadJdButton mandateId={id} />
+            <ShareKitButton mandateId={id} />
             <p className="px-3 pb-0.5 pt-2 text-[12px] font-medium uppercase tracking-wide text-slate-400">Show the client</p>
             <Link href="#sharing" className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
               Client link and portal
@@ -811,7 +807,7 @@ export default async function MandateDetailPage({
                   />
                   <PublicListingPanel
                     mandateId={id}
-                    initialShowClientName={mandate.show_client_name ?? true}
+                    initialPrivateTerms={(mandate as { private_terms?: string[] | null }).private_terms}
                     initialPublicClientLabel={mandate.public_client_label}
                     initialShowPay={(mandate as { show_pay_on_listing?: boolean | null }).show_pay_on_listing ?? true}
                     budgetMin={mandate.budget_min ?? null}

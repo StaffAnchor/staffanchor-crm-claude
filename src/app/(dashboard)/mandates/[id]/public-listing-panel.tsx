@@ -12,11 +12,11 @@ const payText = (min: number | null, max: number | null) => {
   return lo === hi ? `₹${lo} LPA` : `₹${lo} to ${hi} LPA`;
 };
 
-// What candidates see before they apply, on the jobs site, in the job-description PDF and in JD emails: the name shown for the client
-// (the real name, or a line like "A leading EdTech company") and whether the pay is shown. Both can be changed here at any time.
+// What candidates see before they apply, on the jobs site, on LinkedIn and in the JD: a line describing the client (never
+// its name), words to keep out, and whether the pay is shown.
 export default function PublicListingPanel({
   mandateId,
-  initialShowClientName,
+  initialPrivateTerms,
   initialPublicClientLabel,
   initialShowPay,
   budgetMin,
@@ -24,7 +24,7 @@ export default function PublicListingPanel({
   clientName,
 }: {
   mandateId: string;
-  initialShowClientName: boolean;
+  initialPrivateTerms?: string[] | null;
   initialPublicClientLabel: string | null;
   initialShowPay: boolean;
   budgetMin: number | null;
@@ -33,14 +33,14 @@ export default function PublicListingPanel({
 }) {
   const router = useRouter();
   const supabase = createClient();
-  const [showClientName, setShowClientName] = useState(initialShowClientName);
+  const [terms, setTerms] = useState((initialPrivateTerms ?? []).join(", "));
   const [label, setLabel] = useState(initialPublicClientLabel ?? "");
   const [showPay, setShowPay] = useState(initialShowPay);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pay = payText(budgetMin, budgetMax);
-  const dirty = showClientName !== initialShowClientName || (label || "") !== (initialPublicClientLabel ?? "") || showPay !== initialShowPay;
+  const dirty = terms !== (initialPrivateTerms ?? []).join(", ") || (label || "") !== (initialPublicClientLabel ?? "") || showPay !== initialShowPay;
 
   async function handleSave() {
     setSaving(true);
@@ -48,7 +48,11 @@ export default function PublicListingPanel({
     setError(null);
     const { error: err } = await supabase
       .from("mandates")
-      .update({ show_client_name: showClientName, public_client_label: showClientName ? null : label.trim() || null, show_pay_on_listing: showPay })
+      .update({
+        public_client_label: label.trim() || null,
+        show_pay_on_listing: showPay,
+        ...(initialPrivateTerms !== undefined ? { private_terms: terms.split(",").map((t) => t.trim()).filter(Boolean) } : {}),
+      })
       .eq("id", mandateId);
     setSaving(false);
     if (err) return setError(`Couldn't save: ${err.message}`);
@@ -62,19 +66,19 @@ export default function PublicListingPanel({
       <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
         <Globe className="h-3.5 w-3.5 text-slate-400" /> How this role is listed publicly
       </h2>
-      <p className="mb-3 text-[13px] text-slate-400">What candidates see on jobs.staffanchor.com before they apply, and in the JD PDF and JD emails. You can change both whenever you like.</p>
+      <p className="mb-3 text-[13px] text-slate-400">What candidates see on jobs.staffanchor.com, in LinkedIn posts and jobs, and in the JD PDF and JD emails. The client is never named.</p>
 
       <p className="mb-1 text-[13px] font-medium text-slate-700 dark:text-slate-200">Company line</p>
-      <label className="mb-2 flex items-start gap-2 text-[14px] text-slate-700 dark:text-slate-300">
-        <input type="checkbox" checked={!showClientName} onChange={(e) => setShowClientName(!e.target.checked)} className="mt-0.5" />
-        Hide the client name (&quot;{clientName}&quot;) and show a line instead
-      </label>
-      {!showClientName && (
-        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder='e.g. "A leading Internet company"' className="mb-2 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[14px] dark:border-slate-600 dark:bg-slate-900" />
-      )}
-      <p className="mb-4 text-xs text-slate-400">
-        Candidates see: <span className="font-medium text-slate-600 dark:text-slate-300">{showClientName ? clientName : label || "A confidential client"}</span>
+      <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder='e.g. "A leading Internet company"' className="mb-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[14px] dark:border-slate-600 dark:bg-slate-900" />
+      <p className="mb-3 text-xs text-slate-400">
+        Candidates see: <span className="font-medium text-slate-600 dark:text-slate-300">{label || "A confidential client"}</span>, never &quot;{clientName}&quot;.
       </p>
+      {initialPrivateTerms !== undefined && (
+        <>
+          <p className="mb-1 text-[13px] font-medium text-slate-700 dark:text-slate-200">Also keep these words out</p>
+          <input value={terms} onChange={(e) => setTerms(e.target.value)} placeholder="Brand or product names, separated by commas" className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[14px] dark:border-slate-600 dark:bg-slate-900" />
+        </>
+      )}
 
       <p className="mb-1 text-[13px] font-medium text-slate-700 dark:text-slate-200">Pay</p>
       <label className="mb-1 flex items-start gap-2 text-[14px] text-slate-700 dark:text-slate-300">
