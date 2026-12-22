@@ -63,6 +63,7 @@ const ROLE_TYPE_FILTER_OPTIONS = [
 import { MiniStat, StatSection } from "@/components/ui/mini-stat";
 import OfferJoiningDrilldown from "./offer-joining-drilldown";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
+import { FUNDING_FILTER_OPTIONS, STAGE_LABEL as FUNDING_LABEL, fundingFilterStages } from "@/lib/funding-stage";
 import { fetchPaged } from "@/lib/fetch-all-rows";
 
 // "More filters" panel is grouped into named sections (rather than one long
@@ -247,6 +248,8 @@ type SearchParams = {
   source_recruiter?: string;
   owner?: string;
   practice?: string;
+  // Funding stage of the current or last company (seed, series_a, series_b_plus, or funded for any of them).
+  funding?: string;
   // Profile group (B2B / B2C / Non-Sales) and, for Non-Sales, its sub-group. 'review' and 'waiting' are the two side tiles.
   group?: string;
   subgroup?: string;
@@ -429,6 +432,7 @@ export default async function CandidatesPage({
   const practiceCandidateIds: string[] | null = params.practice
     ? Array.from(new Set(((practiceLinksRes.data ?? []) as { candidate_id: string }[]).map((l) => l.candidate_id)))
     : null;
+  const fundingStages = fundingFilterStages(params.funding);
   const recruiterName: string | null = params.recruiter
     ? ((recruiterProfileRes.data as { full_name: string | null; email: string } | null)?.full_name ??
       (recruiterProfileRes.data as { full_name: string | null; email: string } | null)?.email ??
@@ -603,6 +607,8 @@ export default async function CandidatesPage({
     if (practiceCandidateIds) {
       qq = qq.in("id", practiceCandidateIds.length ? practiceCandidateIds : ["00000000-0000-0000-0000-000000000000"]);
     }
+    // Joined in the query itself (see baseQuery) rather than as a list of ids, which gets too long for a link once many people match.
+    if (fundingStages.length) qq = qq.overlaps("candidate_funding.stages", fundingStages);
     if (params.notice_period) qq = qq.in("notice_period", params.notice_period.split(","));
     if (params.employment_status) qq = qq.in("current_employment_status", params.employment_status.split(","));
     if (params.highest_qualification) qq = qq.in("highest_qualification", params.highest_qualification.split(","));
@@ -634,7 +640,7 @@ export default async function CandidatesPage({
   const baseQuery = () => supabase
     .from("candidates")
     .select(
-      "id, candidate_number, full_name, email, phone, current_location, current_employer, current_job_title, category, profile_group, profile_subgroup, profile_group_also, profile_group_needs_review, profile_group_reason, city_canonical, employer_canonical, readiness_score, readiness_tier, readiness_missing, sub_domain, secondary_sub_domains, current_industry, industries, total_experience_years, current_fixed_ctc, expected_fixed_ctc, notice_period, current_employment_status, highest_qualification, work_mode, open_to_relocation, status, created_by, created_by_user, recruiter_assessment, segment_data, owner_id, verification_level, resume_file_url, ai_summary, stability_score, created_at, updated_at"
+      `id, candidate_number, full_name, email, phone, current_location, current_employer, current_job_title, category, profile_group, profile_subgroup, profile_group_also, profile_group_needs_review, profile_group_reason, city_canonical, employer_canonical, readiness_score, readiness_tier, readiness_missing, sub_domain, secondary_sub_domains, current_industry, industries, total_experience_years, current_fixed_ctc, expected_fixed_ctc, notice_period, current_employment_status, highest_qualification, work_mode, open_to_relocation, status, created_by, created_by_user, recruiter_assessment, segment_data, owner_id, verification_level, resume_file_url, ai_summary, stability_score, created_at, updated_at${fundingStages.length ? ", candidate_funding!inner(stages)" : ""}`
     )
     .order(params.sort === "updated" ? "updated_at" : "created_at", { ascending: false });
   // Lists without their own order page as: owed calls first, then everyone else by date.
@@ -647,7 +653,7 @@ export default async function CandidatesPage({
   const query = topIds ? applyFilters(baseQuery()) : restTo >= restFrom ? applyFilters(others().range(restFrom, restTo)) : Promise.resolve({ data: [], error: null });
   const countQuery = topIds
     ? Promise.resolve({ count: topIds.length })
-    : applyFilters(supabase.from("candidates").select("id", { count: "exact", head: true }));
+    : applyFilters(supabase.from("candidates").select(fundingStages.length ? "id, candidate_funding!inner(stages)" : "id", { count: "exact", head: true }));
 
   const [
     { data: candidates, error },
@@ -741,8 +747,15 @@ export default async function CandidatesPage({
     : { data: [] };
   const fitById = new Map(((fitRows ?? []) as { candidate_id: string; suggested_count: number; strong_count: number; top_roles: unknown }[]).map((r) => [r.candidate_id, r]));
 
+  // Funding stage of each person's current or last company, for the small tag next to the employer.
+  const { data: fundingRows } = fitPageIds.length
+    ? await supabase.from("candidate_funding").select("candidate_id, stages, companies").in("candidate_id", fitPageIds)
+    : { data: [] };
+  const fundingById = new Map(((fundingRows ?? []) as { candidate_id: string; stages: string[]; companies: string[] }[]).map((r) => [r.candidate_id, r]));
+
   const candidatesWithResumeUrls = (candidates ?? []).map((c) => ({
     ...c,
+    funding: fundingById.get(c.id as string) ?? null,
     role_fit: fitById.get(c.id as string) ?? null,
     resume_signed_url: c.resume_file_url ? resumeUrlByPath[c.resume_file_url.replace(/^resumes\//, "")] ?? null : null,
     practices: practicesByCandidateId[c.id] ?? [],
@@ -1318,7 +1331,7 @@ export default async function CandidatesPage({
         />
         <div className="flex items-center gap-2.5 flex-wrap mt-2">
           {multiValueChips("status", "Status", { labels: STATUS_LABEL })}
-          {multiValueChips("mandate_stage", "Pipeline stage", { tone: "success", labels: STAGE_LABEL })}
+          {multiValueChips("mandate_stage", "Pipeline stage", { tone: "success", labels: FUNDING_LABEL })}
           {params.sub_domain &&
             params.sub_domain.split(",").filter(Boolean).map((v) => (
               <ActiveFilterChip
@@ -1349,6 +1362,7 @@ export default async function CandidatesPage({
           {multiValueChips("location", "Current location")}
           {multiValueChips("secondary_domain", "Secondary domain")}
           {multiValueChips("practice", "Practice", { tone: "accent", labels: practiceLabelById })}
+          {multiValueChips("funding", "Funding stage", { tone: "success", labels: STAGE_LABEL })}
           {multiValueChips("current_industry", "Current industry", { tone: "success" })}
           {multiValueChips("previous_industry", "Previous industry")}
           {multiValueChips("origin", "Source", { tone: "warning", labels: ORIGIN_LABEL })}
@@ -1432,6 +1446,20 @@ export default async function CandidatesPage({
                       })).filter((g) => g.options.length > 0)}
                       labels={practiceLabelById}
                     />
+                  </FilterField>
+                  <FilterField label="Funding stage (current or last company)">
+                    <MultiSelectFilter
+                      name="funding"
+                      label="Funding stage"
+                      defaultValue={params.funding}
+                      options={FUNDING_FILTER_OPTIONS}
+                      labels={FUNDING_LABEL}
+                    />
+                    {isAdmin && (
+                      <Link href="/candidates/companies" className="mt-1 block text-[12px] font-medium text-teal-700 hover:underline dark:text-teal-300">
+                        Label companies →
+                      </Link>
+                    )}
                   </FilterField>
                   <FilterField label="Current industry">
                     <MultiSelectFilter

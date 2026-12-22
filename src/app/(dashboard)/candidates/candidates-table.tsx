@@ -129,6 +129,8 @@ export type CandidateRow = {
   // pre-joined server-side (candidates/page.tsx) rather than fetched per-row,
   // same batching approach as resume_signed_url above.
   practices?: { name: string; seniority_band: string; is_primary: boolean }[];
+  // Funding stage of the current or last company, when we know it.
+  funding?: { stages: string[]; companies: string[] } | null;
 };
 
 // Mirrors the score thresholds inside computeStabilityScore (avgMonths >= 30
@@ -677,7 +679,16 @@ const COLUMN_DEFS: ColumnDef[] = [
   {
     key: "current_employer",
     label: "Current Company",
-    render: (c) => <span className="text-slate-500 dark:text-slate-400 truncate block max-w-[160px]" title={c.current_employer ?? undefined}>{c.employer_canonical ?? c.current_employer ?? "—"}</span>,
+    render: (c) => (
+      <span className="block max-w-[160px]">
+        <span className="text-slate-500 dark:text-slate-400 truncate block" title={c.current_employer ?? undefined}>{c.employer_canonical ?? c.current_employer ?? "—"}</span>
+        {c.funding && c.funding.stages.length > 0 && (
+          <span className="mt-0.5 inline-block rounded-full bg-teal-50 px-1.5 text-[11px] font-medium text-teal-800 dark:bg-teal-950/40 dark:text-teal-200" title={`Current or last company: ${c.funding.companies.join(", ")}`}>
+            {c.funding.stages.map((s) => (s === "seed" ? "Seed" : s === "series_a" ? "Series A" : s === "series_b_plus" ? "Series B+" : s === "bootstrapped" ? "Bootstrapped" : "Established")).join(" · ")}
+          </span>
+        )}
+      </span>
+    ),
   },
   {
     key: "readiness",
