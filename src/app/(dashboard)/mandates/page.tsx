@@ -6,6 +6,7 @@ import RolesFeed from "./roles-feed";
 import { Card } from "@/components/ui/card";
 import MandateRequestLinkPanel from "@/components/mandate-request-link-panel";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { hoursAgoIso } from "@/lib/hours-ago";
 import { CLIENT_LINK_COLUMNS, clientPile, isOverdue, type ClientLink } from "@/lib/client-status";
 
 // A single filter group in the left sidebar: a field name, plus every
@@ -132,6 +133,24 @@ export default async function MandatesPage({
     }
   });
 
+  // Who applied through a job link in the last 48 hours, per role (only people still in that role's pipeline, the same
+  // rule as the button on the role page, so the numbers match).
+  const applied48ByMandate: Record<string, number> = {};
+  {
+    const { data: recent } = await supabase.from("audit_log").select("entity_id, detail").eq("action", "quick_apply_submitted").gte("at", hoursAgoIso(48)).limit(1000);
+    const pairs = new Set<string>();
+    for (const r of (recent ?? []) as { entity_id: string | null; detail: { mandate_id?: string } | null }[]) {
+      if (r.entity_id && r.detail?.mandate_id) pairs.add(`${r.detail.mandate_id}|${r.entity_id}`);
+    }
+    const people = Array.from(new Set(Array.from(pairs).map((k) => k.split("|")[1])));
+    if (people.length > 0) {
+      const { data: inPipeline } = await supabase.from("candidate_mandate_links").select("mandate_id, candidate_id").in("candidate_id", people);
+      for (const l of (inPipeline ?? []) as { mandate_id: string; candidate_id: string }[]) {
+        if (pairs.has(`${l.mandate_id}|${l.candidate_id}`)) applied48ByMandate[l.mandate_id] = (applied48ByMandate[l.mandate_id] ?? 0) + 1;
+      }
+    }
+  }
+
   // Single unfiltered scan of the mandates table covering both the stat
   // tiles (which need every mandate regardless of the status filter
   // currently applied) and the "existing clients" autocomplete list for
@@ -231,6 +250,7 @@ export default async function MandatesPage({
       created_at: m.created_at,
       daysOpen: daysOpenNum,
       linked,
+      applied48: applied48ByMandate[m.id] ?? 0,
       submitted,
       signals,
       staffIds: staffIdsByMandate[m.id] ?? [],

@@ -41,6 +41,8 @@ export type MandateSummary = {
   created_at: string;
   daysOpen: number;
   linked: number;
+  // People who applied through the job link in the last 48 hours and are still in the pipeline.
+  applied48: number;
   submitted: number;
   signals: HealthSignal[];
   topMatch: TopMatch | null;

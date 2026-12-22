@@ -135,6 +135,11 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
                 </div>
                 <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300 lg:mt-0">
                   {counts}
+                  {m.applied48 > 0 && (
+                    <Link href={`/mandates/${m.id}?stage=applied48`} className="relative z-10 ml-2 inline-flex items-center rounded-full bg-teal-600 px-2.5 py-0.5 text-[13px] font-semibold text-white hover:bg-teal-700" title="Show the people who applied in the last 48 hours">
+                      {m.applied48} applied in 48h
+                    </Link>
+                  )}
                   {m.status !== "open" && <span className={`ml-2 ${m.status === "on_hold" ? "text-amber-700 dark:text-amber-300" : "text-slate-500"}`}>{STATUS_WORD[m.status] ?? m.status}{m.is_archived ? ", archived" : ""}</span>}
                 </p>
                 <div className="flex items-start justify-between gap-3">
