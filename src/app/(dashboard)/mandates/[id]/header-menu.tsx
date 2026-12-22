@@ -36,15 +36,15 @@ export default function HeaderMenu({ label, icon, primary = false, children }: {
         {label}
         <ChevronDown className="h-3.5 w-3.5 opacity-70" />
       </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 z-30 mt-2 w-64 space-y-1 rounded-ros-lg border border-slate-200 bg-white p-2 shadow-ros-xl dark:border-slate-700 dark:bg-slate-900 [&_button]:w-full [&_button]:justify-start [&_button]:border-transparent [&_button]:bg-transparent [&_button]:shadow-none [&_button:hover]:bg-slate-50 dark:[&_button:hover]:bg-slate-800 [&_a]:w-full [&_a]:justify-start"
-          onClick={() => setOpen(false)}
-        >
-          {children}
-        </div>
-      )}
+      {/* Kept mounted and only hidden, so a button inside can open its own window after the menu closes. */}
+      <div
+        role="menu"
+        hidden={!open}
+        className="absolute right-0 z-30 mt-2 w-64 space-y-1 rounded-ros-lg border border-slate-200 bg-white p-2 shadow-ros-xl dark:border-slate-700 dark:bg-slate-900 [&_button]:w-full [&_button]:justify-start [&_button]:border-transparent [&_button]:bg-transparent [&_button]:shadow-none [&_button:hover]:bg-slate-50 dark:[&_button:hover]:bg-slate-800 [&_a]:w-full [&_a]:justify-start"
+        onClick={() => setOpen(false)}
+      >
+        {children}
+      </div>
     </div>
   );
 }

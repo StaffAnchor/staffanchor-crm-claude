@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, Download, Loader2, Megaphone, RefreshCw, X } from "lucide-react";
 
 type Kit = {
@@ -73,7 +74,7 @@ export default function ShareKitButton({ mandateId }: { mandateId: string }) {
       >
         <Megaphone className="w-3.5 h-3.5" /> Job post and JD
       </button>
-      {open && (
+      {open && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={() => setOpen(false)}>
           <div className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-ros-lg bg-white p-5 shadow-ros-md dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center gap-2">
@@ -140,7 +141,8 @@ export default function ShareKitButton({ mandateId }: { mandateId: string }) {
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
