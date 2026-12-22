@@ -8,6 +8,7 @@ import { ChevronDown, SlidersHorizontal, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
 import type { Reviewer } from "@/lib/needs-ok";
 import NeedsOkSwitch from "./needs-ok-switch";
+import { PIPELINE_FILTER_EVENT } from "./applied-recent-button";
 import MandateCandidatesCards, { type PipelineSort } from "./mandate-candidates-cards";
 import type { PaidCall } from "@/lib/paid-calls";
 import type { MandateScreeningContext } from "./mandate-screening-panel";
@@ -23,6 +24,7 @@ import { isRecruiterDrivenSource, sourceChannelLabel } from "@/lib/candidate-sou
 // (including clientContacts/clientResources) is passed to both.
 export default function MandateCandidatesView({
   initialStage,
+  recentApplicantIds = [],
   rows,
   mandateContext,
   teamMembers = [],
@@ -53,6 +55,8 @@ export default function MandateCandidatesView({
   // Opened from Today with ?stage=shortlisted and similar, so the list lands
   // on the right pile instead of all 149 rows.
   initialStage?: string;
+  // People who applied to this role in the last 48 hours (still in its pipeline); the button at the top of the role shows them.
+  recentApplicantIds?: string[];
   rows: MandateCandidateRow[];
   mandateContext: MandateScreeningContext & { [key: string]: unknown };
   // Owner visibility (who this candidate belongs to) + admin-only
@@ -87,6 +91,16 @@ export default function MandateCandidatesView({
     initialStage && initialStage !== "" ? initialStage : rows.some((r) => !["rejected", "pulled_back"].includes(r.stage)) ? "active" : "all"
   );
 
+  useEffect(() => {
+    const on = (e: Event) => {
+      const v = (e as CustomEvent<string>).detail;
+      if (v === "applied48") setStageFilter(v);
+    };
+    window.addEventListener(PIPELINE_FILTER_EVENT, on);
+    return () => window.removeEventListener(PIPELINE_FILTER_EVENT, on);
+  }, []);
+  const recentSet = useMemo(() => new Set(recentApplicantIds), [recentApplicantIds]);
+
   const newCount = useMemo(() => rows.filter((r) => !r.viewed_at && ["sourced", "screened"].includes(r.stage)).length, [rows]);
 
   const stageCounts = useMemo(() => {
@@ -110,6 +124,8 @@ export default function MandateCandidatesView({
     () =>
       stageFilter === "all"
         ? rows
+        : stageFilter === "applied48"
+          ? rows.filter((r) => recentSet.has(r.candidate.id))
         : stageFilter === "yourturn"
           ? rows.filter((r) => isYourTurn(r, me))
           : stageFilter === "reviews"
@@ -119,7 +135,7 @@ export default function MandateCandidatesView({
           : stageFilter === "active"
           ? rows.filter((r) => !["rejected", "pulled_back"].includes(r.stage))
           : rows.filter((r) => r.stage === stageFilter),
-    [rows, stageFilter, me]
+    [rows, stageFilter, me, recentSet]
   );
 
   const sourceOptions = useMemo(() => {
@@ -252,6 +268,7 @@ export default function MandateCandidatesView({
         {STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
         {stageChip("all", "All", rows.length, null)}
       </div>
+        {stageFilter === "applied48" && <span className="ml-1.5">{teamChip("applied48", "Applied in the last 48 hours", stageFilteredRows.length)}</span>}
         {(rows.some((r) => r.ok_thread?.length) || stageFilter === "yourturn") && (
           <div role="group" aria-label="Team" className="flex flex-wrap items-center gap-1.5">
             <span className="mx-1.5 h-7 w-0.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden />

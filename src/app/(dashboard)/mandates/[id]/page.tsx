@@ -39,6 +39,8 @@ import ArchiveMandateButton from "./archive-mandate-button";
 import UnarchiveMandateButton from "./unarchive-mandate-button";
 import MandateStaffingControl from "./mandate-staffing-control";
 import ShareKitButton from "./share-kit-button";
+import AppliedRecentButton from "./applied-recent-button";
+import { hoursAgoIso } from "@/lib/hours-ago";
 import QuickApplyFunnelPanel from "./quick-apply-funnel-panel";
 import LinkedInSourcedPanel, { type SourcedProfile } from "./linkedin-sourced-panel";
 import FeeSchedulePanel from "./fee-schedule-panel";
@@ -107,6 +109,8 @@ export default async function MandateDetailPage({
     contacts: mandate.client_id ? Promise.resolve(supabase.from("client_contacts").select("id, full_name, email, is_primary").eq("client_id", mandate.client_id).order("is_primary", { ascending: false })) : Promise.resolve({ data: [] as { id: string; full_name: string; email: string | null; is_primary: boolean }[] }),
     resources: mandate.client_id ? Promise.resolve(supabase.from("client_resources").select("id, kind, name, url, storage_path, content_type").eq("client_id", mandate.client_id).order("created_at", { ascending: true })) : Promise.resolve({ data: [] as { id: string; kind: string; name: string; url: string | null; storage_path: string | null; content_type: string | null }[] }),
     stale: Promise.resolve(supabase.from("candidate_mandate_links").select(`${CLIENT_LINK_COLUMNS}, candidates(full_name)`).eq("mandate_id", id).limit(1000)),
+    // Who applied to this role through the job link in the last 48 hours (the application log keeps one line per application).
+    recentApplies: Promise.resolve(supabase.from("audit_log").select("entity_id").eq("action", "quick_apply_submitted").eq("detail->>mandate_id", id).gte("at", hoursAgoIso(48)).limit(500)),
     assignments: Promise.resolve(supabase.from("mandate_assignments").select("freelancer_id, profiles(id, full_name, email, role)").eq("mandate_id", id)),
     staff: Promise.resolve(supabase.from("profiles").select("id, full_name, email, role, can_review").order("full_name")),
     allCandidates: Promise.resolve(supabase.from("candidates").select("id, full_name, category, sub_domain, current_employer").order("created_at", { ascending: false }).limit(500)),
@@ -122,6 +126,10 @@ export default async function MandateDetailPage({
   const viewerRole = viewerProfile?.role ?? null;
 
   const { data: links } = await q.links;
+  const { data: recentApplyRows } = await q.recentApplies;
+  const pipelinePeople = new Set((links ?? []).map((l) => (l.candidates as unknown as { id?: string } | null)?.id).filter((v): v is string => !!v));
+  // Only people who are still in this role's pipeline, so the number matches the list it opens.
+  const recentApplicantIds = Array.from(new Set(((recentApplyRows ?? []) as { entity_id: string | null }[]).map((r) => r.entity_id).filter((v): v is string => !!v && pipelinePeople.has(v))));
   const { data: cvCheckRows } = await q.cvChecks;
   const cvChecksByCandidate = new Map(((cvCheckRows ?? []) as { candidate_id: string; checks: { must?: MandateCandidateRow["cv_checks"] } | null }[]).map((r) => [r.candidate_id, r.checks?.must ?? null]));
   // Last two jobs per person, from the structured CV facts, so a recruiter can screen without opening profiles.
@@ -436,6 +444,7 @@ export default async function MandateDetailPage({
             <Badge tone={mandate.status === "open" ? "success" : mandate.status === "draft" ? "warning" : "neutral"} size="sm" className="!normal-case !tracking-normal text-[13px]">
               {mandate.is_archived ? "Archived" : String(mandate.status).replace("_", " ").replace(/^./, (c: string) => c.toUpperCase())}
             </Badge>
+            <AppliedRecentButton count={recentApplicantIds.length} />
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
           <p className="text-[14px] text-slate-600 dark:text-slate-300" title={mandate.category ? `${String(mandate.category).replace("_", " ")}${mandate.sub_domain ? ` / ${mandate.sub_domain}` : ""}` : undefined}>
@@ -563,6 +572,7 @@ export default async function MandateDetailPage({
             content: (
         <MandateCandidatesView
           initialStage={initialStage}
+          recentApplicantIds={recentApplicantIds}
           initialPerson={person}
           needsOk={!!mandate.needs_ok}
           reviewers={reviewersFrom(allStaffProfiles ?? [])}
