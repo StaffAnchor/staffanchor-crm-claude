@@ -9,16 +9,18 @@ import PartnerApplicationsList from "../mandates/[id]/partner-applications-list"
 import PartnerAccessButton from "../mandates/[id]/partner-access-button";
 import { SubmissionsToCheck, SubmissionRecord, type SubmissionRow } from "./submissions-review";
 import InterestsList, { type InterestRow } from "./interests-list";
+import ClientNamesBoard, { type NdaOverviewRow, type RevealRow } from "./client-names-board";
 import CommissionsBoard, { type CommissionRow } from "./commissions-board";
 import OnboardingBoard, { type OverviewRow, type PayoutRow } from "./onboarding-board";
 import { VISIBILITY_LABEL, type PartnerApplicationRow, type Visibility } from "@/lib/partner-network";
 
-type View = "review" | "roles" | "onboarding" | "commissions" | "partners" | "candidates";
+type View = "review" | "roles" | "onboarding" | "commissions" | "clients" | "partners" | "candidates";
 const VIEWS: { key: View; label: string }[] = [
   { key: "review", label: "To review" },
   { key: "roles", label: "Roles" },
   { key: "onboarding", label: "Onboarding" },
   { key: "commissions", label: "Commissions" },
+  { key: "clients", label: "Client names" },
   { key: "partners", label: "Partners" },
   { key: "candidates", label: "Candidates" },
 ];
@@ -207,6 +209,13 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     );
   } else if (view === "commissions") {
     body = <CommissionsBoard rows={commissions} />;
+  } else if (view === "clients") {
+    const [{ data: ndaData }, { data: revealData }, { data: clientData }] = await Promise.all([
+      supabase.rpc("admin_nda_overview"),
+      supabase.rpc("admin_reveal_overview"),
+      supabase.from("clients").select("id, name").order("name", { ascending: true }),
+    ]);
+    body = <ClientNamesBoard ndas={(ndaData ?? []) as NdaOverviewRow[]} rows={(revealData ?? []) as RevealRow[]} clients={(clientData ?? []) as { id: string; name: string }[]} />;
   } else if (view === "partners") {
     const [{ data: scorecards }, { data: freelancers }] = await Promise.all([
       supabase.rpc("get_vendor_agency_scorecards"),

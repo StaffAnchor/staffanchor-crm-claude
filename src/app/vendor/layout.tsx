@@ -34,6 +34,10 @@ export default async function VendorLayout({ children }: { children: React.React
   const { data: payout } = accepted ? await supabase.rpc("partner_my_payout") : { data: null };
   const needsPayout = !!accepted && (!payout || (payout as { status?: string }).status === "none");
 
+  // A client's name is shown only after the NDA is signed, so remind partners while one is waiting.
+  const { data: ndas } = await supabase.rpc("partner_my_ndas");
+  const ndasToSign = ((ndas ?? []) as { signed: boolean }[]).filter((n) => !n.signed).length;
+
   return (
     <div className="min-h-screen bg-[#f8fafc]">
       <VendorNav fullName={profile?.full_name ?? null} email={profile?.email ?? user.email ?? ""} />
@@ -47,6 +51,12 @@ export default async function VendorLayout({ children }: { children: React.React
         <div className="bg-sky-50 px-5 py-2 text-center text-[14px] text-sky-900 ring-1 ring-inset ring-sky-200">
           Add your payout details so we can pay your commission.{" "}
           <Link href="/vendor/payout" className="font-semibold underline">Add them now</Link>
+        </div>
+      )}
+      {ndasToSign > 0 && (
+        <div className="bg-violet-50 px-5 py-2 text-center text-[14px] text-violet-900 ring-1 ring-inset ring-violet-200">
+          {ndasToSign === 1 ? "An NDA is waiting for your signature." : `${ndasToSign} NDAs are waiting for your signature.`}{" "}
+          <Link href="/vendor/nda" className="font-semibold underline">Read and sign</Link>
         </div>
       )}
       {children}
