@@ -130,7 +130,7 @@ export default function PartnerNetwork({ roles, state, applied }: { roles: Publi
         <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             [ShieldCheck, "Register", "Verify your email and upload your CV. Then you can see each role's commission."],
-            [Briefcase, "Apply to a role", "Tell us why you are the right partner for it. We review every application."],
+            [Briefcase, "Become a partner for a role", "Tell us why you are the right partner for it. We review every request."],
             [Users, "Submit candidates", "Once approved, send candidates through your partner portal."],
             [Wallet, "Get paid", "Your commission is released after the hire completes the guarantee period."],
           ].map(([Icon, title, text], i) => {
@@ -190,10 +190,10 @@ export default function PartnerNetwork({ roles, state, applied }: { roles: Publi
         <h2 className="text-2xl font-semibold tracking-tight">Good to know</h2>
         <div className="mt-5 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
           {[
-            ["Does it cost anything to join?", "No. Joining and applying are free."],
+            ["Does it cost anything to join?", "No. Joining and asking to partner on a role are free."],
             ["When do I get paid?", "Each role shows its commission and its guarantee period, and both are fixed when the role is published. You are paid once the hire completes that guarantee period and we confirm the placement."],
             ["Why can't I see the client's name?", "Our clients stay confidential. You work from the role details and never the company name, and the same goes for everyone else on the network."],
-            ["What happens after I apply?", "We review your profile and your note. If approved, you get a short partner agreement to accept and access to submit candidates for that role."],
+            ["What happens after I send a request?", "We review your profile and your note. If approved, you get a short partner agreement to accept and access to submit candidates for that role."],
             ["Who can join?", "Recruiters and talent partners with experience hiring in sales and leadership. We review every registration."],
           ].map(([q, a]) => (
             <details key={q} className="group px-5 py-4">
@@ -281,11 +281,11 @@ function RoleCard({ role, member, applied, autoOpen, onNeedJoin, onApplied }: { 
 
       <div className="mt-auto pt-4">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-500">
-          {role.apply_deadline && <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" /> Apply by {new Date(role.apply_deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>}
+          {role.apply_deadline && <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" /> Open until {new Date(role.apply_deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>}
           {role.spots_left !== null && <span>{full ? "No spots left" : `${role.spots_left} candidate spots left`}</span>}
         </div>
         {applied ? (
-          <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-[14px] font-medium text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Applied. We will email you after we review it.</p>
+          <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-[14px] font-medium text-emerald-800"><CheckCircle2 className="h-4 w-4" /> Request sent. We will email you after we review it.</p>
         ) : showForm ? (
           <div className="space-y-2">
             <label className="block text-[13px] font-medium text-slate-700">Why are you the right partner for this role?</label>
@@ -293,13 +293,13 @@ function RoleCard({ role, member, applied, autoOpen, onNeedJoin, onApplied }: { 
             <p className="text-[12px] text-slate-400">{pitch.trim().length < 40 ? `${40 - pitch.trim().length} more characters` : "Looks good"}</p>
             {error && <p className="text-[13px] text-red-600">{error}</p>}
             <div className="flex gap-2">
-              <button onClick={apply} disabled={busy || pitch.trim().length < 40} className={primary}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send application</button>
+              <button onClick={apply} disabled={busy || pitch.trim().length < 40} className={primary}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send my request</button>
               <button onClick={() => { setForm(false); setCancelled(true); }} className="rounded-xl px-4 py-2.5 text-[14px] text-slate-500 hover:bg-slate-100">Cancel</button>
             </div>
           </div>
         ) : (
           <button onClick={() => { if (member) { setCancelled(false); setForm(true); } else onNeedJoin(); }} disabled={full} className={`${primary} w-full`}>
-            {member ? "Apply for this role" : "Register to apply"} <ArrowRight className="h-4 w-4" />
+            {member ? "Become a partner for this role" : "Register to become a partner"} <ArrowRight className="h-4 w-4" />
           </button>
         )}
       </div>
