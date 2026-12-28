@@ -9,7 +9,7 @@ import PartnerApplicationsList from "../mandates/[id]/partner-applications-list"
 import PartnerAccessButton from "../mandates/[id]/partner-access-button";
 import { SubmissionsToCheck, SubmissionRecord, type SubmissionRow } from "./submissions-review";
 import InterestsList, { type InterestRow } from "./interests-list";
-import OnboardingBoard, { type OverviewRow } from "./onboarding-board";
+import OnboardingBoard, { type OverviewRow, type PayoutRow } from "./onboarding-board";
 import { VISIBILITY_LABEL, type PartnerApplicationRow, type Visibility } from "@/lib/partner-network";
 
 type View = "review" | "roles" | "onboarding" | "partners" | "candidates";
@@ -37,7 +37,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (me?.role !== "admin") redirect("/candidates");
 
-  const [{ data: overviewData }, { data: toCheckData }, { data: pendingApps }, { data: roleApps }, { data: interestData }] = await Promise.all([
+  const [{ data: overviewData }, { data: toCheckData }, { data: pendingApps }, { data: roleApps }, { data: interestData }, { data: payoutData }] = await Promise.all([
     supabase.rpc("admin_partner_overview"),
     supabase.rpc("admin_list_partner_submissions", { p_outcome: "needs_review", p_limit: 100 }),
     supabase
@@ -51,7 +51,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       .select("id, pitch, created_at, mandate_id, mandates(role_title), vendor_applications(full_name, email, linkedin_url, status)")
       .eq("status", "interested")
       .order("created_at", { ascending: false }),
+    supabase.rpc("admin_payout_overview"),
   ]);
+  const payout: Record<string, PayoutRow> = {};
+  for (const p of (payoutData ?? []) as PayoutRow[]) payout[p.agency_id] = p;
+  const payoutToReview = Object.values(payout).filter((p) => p.status === "submitted" || p.change_pending).length;
   const interests: InterestRow[] = ((interestData ?? []) as unknown as { id: string; pitch: string; created_at: string; mandate_id: string; mandates: { role_title: string } | null; vendor_applications: { full_name: string; email: string; linkedin_url: string | null; status: string } | null }[]).map((i) => ({
     id: i.id, pitch: i.pitch, created_at: i.created_at, mandate_id: i.mandate_id, role_title: i.mandates?.role_title ?? "a role",
     full_name: i.vendor_applications?.full_name ?? "Someone", email: i.vendor_applications?.email ?? "", linkedin_url: i.vendor_applications?.linkedin_url ?? null,
@@ -62,7 +66,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const toCheck = (toCheckData ?? []) as SubmissionRow[];
 
   const toReview = (pendingApps ?? []).length + roleApplications.length + interests.length + toCheck.length;
-  const needAgreement = overview.filter((o) => o.agreement_status !== "accepted").length;
+  const needAgreement = overview.filter((o) => o.agreement_status !== "accepted").length + payoutToReview;
   const counts: Partial<Record<View, number>> = { review: toReview, onboarding: needAgreement };
 
   let body: React.ReactNode = null;
@@ -185,8 +189,8 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   } else if (view === "onboarding") {
     body = (
       <div>
-        <p className="mb-3 text-[13px] text-slate-500">Each partner and what is left before they can work: sign-up, then the agreement. Send the agreement from here; they accept it in their portal.</p>
-        <OnboardingBoard rows={overview} />
+        <p className="mb-3 text-[13px] text-slate-500">Each partner and what is left before they can work: sign-up, the agreement, and their payout details. Send the agreement from here; they accept it and add their bank details in their portal.</p>
+        <OnboardingBoard rows={overview} payout={payout} />
       </div>
     );
   } else if (view === "partners") {

@@ -29,6 +29,11 @@ export default async function VendorLayout({ children }: { children: React.React
   // A slim reminder while an agreement from StaffAnchor is waiting to be accepted.
   const { data: waiting } = await supabase.from("partner_agreements").select("id").eq("status", "sent").limit(1).maybeSingle();
 
+  // Once the agreement is accepted, nudge until payout details are on file so commission can be paid.
+  const { data: accepted } = await supabase.from("partner_agreements").select("id").eq("status", "accepted").limit(1).maybeSingle();
+  const { data: payout } = accepted ? await supabase.rpc("partner_my_payout") : { data: null };
+  const needsPayout = !!accepted && (!payout || (payout as { status?: string }).status === "none");
+
   return (
     <div className="min-h-screen bg-[#f8fafc]">
       <VendorNav fullName={profile?.full_name ?? null} email={profile?.email ?? user.email ?? ""} />
@@ -36,6 +41,12 @@ export default async function VendorLayout({ children }: { children: React.React
         <div className="bg-amber-50 px-5 py-2 text-center text-[14px] text-amber-900 ring-1 ring-inset ring-amber-200">
           StaffAnchor has sent you a partner agreement.{" "}
           <Link href="/vendor/agreement" className="font-semibold underline">Read and accept it</Link>
+        </div>
+      )}
+      {needsPayout && (
+        <div className="bg-sky-50 px-5 py-2 text-center text-[14px] text-sky-900 ring-1 ring-inset ring-sky-200">
+          Add your payout details so we can pay your commission.{" "}
+          <Link href="/vendor/payout" className="font-semibold underline">Add them now</Link>
         </div>
       )}
       {children}

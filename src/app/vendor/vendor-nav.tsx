@@ -25,6 +25,7 @@ const NAV_LINKS = [
   { href: "/vendor/candidates", label: "My Candidates" },
   { href: "/vendor/submissions", label: "My Submissions" },
   { href: "/vendor/scorecard", label: "My Scorecard" },
+  { href: "/vendor/payout", label: "Payout details" },
   { href: "/vendor/inbox", label: "Priority Actions" },
 ];
 

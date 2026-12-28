@@ -4,7 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Circle, FileText, Loader2, Mail } from "lucide-react";
+import PayoutReview from "./payout-review";
 import { COMMISSION_OPTIONS, DEFAULT_COMMISSION, DEFAULT_GUARANTEE, GUARANTEE_OPTIONS } from "@/lib/partner-network";
+
+export type PayoutRow = { agency_id: string; status: "submitted" | "verified"; change_pending: boolean; legal_name: string; account_last4: string; updated_at: string };
 
 export type OverviewRow = {
   agency_id: string;
@@ -34,7 +37,7 @@ function Step({ done, label, detail }: { done: boolean; label: string; detail?: 
 }
 
 // Each partner, where they are in getting started, and the one thing you do next.
-export default function OnboardingBoard({ rows }: { rows: OverviewRow[] }) {
+export default function OnboardingBoard({ rows, payout = {} }: { rows: OverviewRow[]; payout?: Record<string, PayoutRow> }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export default function OnboardingBoard({ rows }: { rows: OverviewRow[] }) {
         const accepted = r.agreement_status === "accepted";
         const waiting = r.agreement_status === "sent";
         const working = busy === r.agency_id;
+        const pay = payout[r.agency_id];
         return (
           <li key={r.agency_id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -99,6 +103,7 @@ export default function OnboardingBoard({ rows }: { rows: OverviewRow[] }) {
                     <button type="button" disabled={working} onClick={() => withdraw(r)} className="text-[13px] font-medium text-slate-500 hover:text-slate-800">Take back</button>
                   </>
                 )}
+                {pay && <PayoutReview agencyId={r.agency_id} agencyName={r.agency_name} status={pay.status} changePending={pay.change_pending} />}
                 {r.agreement_id && (
                   <Link href={`/partners/agreement/${r.agreement_id}`} target="_blank" className="text-[13px] font-medium text-teal-700 hover:underline dark:text-teal-300">View agreement</Link>
                 )}
@@ -109,6 +114,7 @@ export default function OnboardingBoard({ rows }: { rows: OverviewRow[] }) {
               <Step done label="Approved" />
               <Step done={signedUp} label="Signed up" />
               <Step done={accepted} label={waiting ? "Agreement sent" : "Agreement accepted"} detail={accepted && r.agreement_accepted_at ? `${r.agreement_accepted_name}, ${day(r.agreement_accepted_at)}` : waiting && r.agreement_sent_at ? `sent ${day(r.agreement_sent_at)}, waiting` : undefined} />
+              <Step done={!!pay && pay.status === "verified" && !pay.change_pending} label={pay ? (pay.change_pending ? "Payout change waiting" : pay.status === "verified" ? "Payout details verified" : "Payout details to verify") : "Payout details"} detail={pay ? `account ending ${pay.account_last4}` : "not added yet"} />
               <Step done={signedUp && accepted} label="Ready to work" />
             </ul>
 
