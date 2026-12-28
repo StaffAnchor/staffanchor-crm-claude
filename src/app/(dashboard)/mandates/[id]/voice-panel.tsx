@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronUp, Loader2, Pause, Phone, Play, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Download, Loader2, Pause, Phone, Play, X } from "lucide-react";
 import type { VoiceCandidate } from "@/lib/voice/campaign";
 import type { CallPlan, GapKey } from "@/lib/voice/plan";
 import type { VoiceOutcome } from "@/lib/voice/read";
@@ -157,6 +157,27 @@ export default function VoicePanel({ mandateId, roleTitle, companyName, candidat
                   <span className="text-[13px] text-slate-500">{count("queued")} waiting · {count("completed") + count("test")} done · {count("skipped") + count("opted_out")} skipped</span>
                   {c.status === "draft" && canApprove && (
                     <button type="button" disabled={busy !== null} onClick={() => run(`ap${c.id}`, async () => { await post(`/api/voice/campaigns/${c.id}`, { action: "approve" }); return "Approved. Calls start in calling hours once the provider is connected."; })} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-[13px] font-semibold text-white hover:bg-teal-700"><Play className="h-3.5 w-3.5" /> Approve</button>
+                  )}
+                  {["approved", "running"].includes(c.status) && provider === "sarvam" && canApprove && count("queued") > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() =>
+                        run(`ex${c.id}`, async () => {
+                          const r = (await post(`/api/voice/campaigns/${c.id}/export`, {})) as { count: number; skipped: number; csv: string };
+                          const url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv" }));
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `${c.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "call-list"}.csv`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                          return `Call list downloaded: ${r.count} people${r.skipped ? `, ${r.skipped} left out (no phone, no name or opted out)` : ""}. Upload it to a Sarvam campaign to start the calls.`;
+                        })
+                      }
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-[13px] font-semibold text-white hover:bg-slate-700"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Export call list
+                    </button>
                   )}
                   {["approved", "running"].includes(c.status) && (
                     <button type="button" disabled={busy !== null} onClick={() => run(`pa${c.id}`, async () => { await post(`/api/voice/campaigns/${c.id}`, { action: "pause" }); return "Paused."; })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[13px] font-semibold"><Pause className="h-3.5 w-3.5" /> Pause</button>

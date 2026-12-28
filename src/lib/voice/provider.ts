@@ -1,8 +1,9 @@
 import type { CallPlan } from "@/lib/voice/plan";
+import { parseSarvamCallEnd } from "@/lib/voice/sarvam";
 
 // The voice vendor sits behind this small interface so the rest of the system never depends on one company. "mock" works
-// without any account, for testing. "sarvam" is declared but not connected: its call and webhook formats have to be
-// confirmed against Sarvam's documentation with a real account before any call is placed.
+// without any account, for testing. Sarvam dials from a campaign, not one call at a time: the CRM exports the approved list
+// (see sarvam.ts) and receives each result on the webhook, so "sarvam" here only reads results; placeCall stays closed.
 
 export type NormalizedEvent = {
   providerCallId: string;
@@ -12,6 +13,10 @@ export type NormalizedEvent = {
   recordingUrl?: string;
   startedAt?: string;
   endedAt?: string;
+  /** Our own voice_calls id, when the provider echoes back the identifier we gave it. */
+  callId?: string;
+  /** What the agent itself filled in after the call (structured, so no transcript reading is needed). */
+  vars?: Record<string, string>;
 };
 
 export type PlaceCallInput = { callId: string; phone: string; plan: CallPlan; webhookUrl: string };
@@ -41,10 +46,10 @@ const sarvam: VoiceProvider = {
   name: "sarvam",
   configured: () => !!process.env.SARVAM_API_KEY && !!process.env.SARVAM_AGENT_ID && process.env.SARVAM_CONNECTED === "yes",
   async placeCall() {
-    throw new Error("Sarvam is not connected yet. Add the account keys, confirm the call format with a test, then set SARVAM_CONNECTED=yes.");
+    throw new Error("Sarvam calls are started from a campaign: export the call list from this campaign and upload it in Sarvam. The CRM does not dial one by one.");
   },
-  parseWebhook() {
-    return null;
+  parseWebhook(body) {
+    return parseSarvamCallEnd(body);
   },
 };
 

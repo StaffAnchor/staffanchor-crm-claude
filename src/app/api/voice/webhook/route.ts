@@ -4,6 +4,7 @@ import { getProvider } from "@/lib/voice/provider";
 import { RECORDING_DAYS } from "@/lib/voice/policy";
 import { readVoiceCall } from "@/lib/voice/read";
 import { applyVoiceOutcome } from "@/lib/voice/apply";
+import { callbackFromText, outcomeFromVars, type SarvamVars } from "@/lib/voice/sarvam";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,15 +20,30 @@ export async function POST(req: Request) {
   const admin = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false } });
 
   const body = await req.json().catch(() => null);
-  const provider = getProvider(new URL(req.url).searchParams.get("p") ?? process.env.VOICE_PROVIDER ?? "sarvam");
+  const providerName = new URL(req.url).searchParams.get("p") ?? process.env.VOICE_PROVIDER ?? "sarvam";
+  const provider = getProvider(providerName);
   const ev = provider.parseWebhook(body);
-  if (!ev) return NextResponse.json({ error: "Not a call event" }, { status: 400 });
+  // Every payload is kept as it arrived, so the provider's real format can be checked and nothing is lost if we misread one.
+  const log = async (note: string, callId?: string) => {
+    await admin.from("voice_webhook_events").insert({ provider: providerName, payload: body ?? {}, matched_call_id: callId ?? null, note });
+  };
+  if (!ev) {
+    await log("Not a call event we understand");
+    return NextResponse.json({ error: "Not a call event" }, { status: 400 });
+  }
 
-  const { data } = await admin.from("voice_calls").select("id, candidate_id, mandate_id, attempts, applied_at, voice_campaigns(status, name_company)").eq("provider_call_id", ev.providerCallId).maybeSingle();
-  const call = data as unknown as { id: string; candidate_id: string; mandate_id: string; attempts: number; applied_at: string | null; voice_campaigns: { status: string; name_company: boolean } | null } | null;
-  if (!call) return NextResponse.json({ error: "Unknown call" }, { status: 404 });
+  const sel = "id, candidate_id, mandate_id, attempts, applied_at, voice_campaigns(status, name_company, created_by)";
+  let { data } = await admin.from("voice_calls").select(sel).eq("provider_call_id", ev.providerCallId).maybeSingle();
+  // Sarvam dials from a list we exported, so the result finds its call by the identifier we put in that list.
+  if (!data && ev.callId) ({ data } = await admin.from("voice_calls").select(sel).eq("id", ev.callId).maybeSingle());
+  const call = data as unknown as { id: string; candidate_id: string; mandate_id: string; attempts: number; applied_at: string | null; voice_campaigns: { status: string; name_company: boolean; created_by: string | null } | null } | null;
+  if (!call) {
+    await log("No matching call");
+    return NextResponse.json({ error: "Unknown call" }, { status: 404 });
+  }
+  await log("Matched", call.id);
 
-  const patch: Record<string, unknown> = { status: ev.status === "completed" ? "completed" : ev.status };
+  const patch: Record<string, unknown> = { status: ev.status === "completed" ? "completed" : ev.status, provider_call_id: ev.providerCallId };
   if (ev.durationS != null) patch.duration_s = Math.round(ev.durationS);
   if (ev.startedAt) patch.started_at = ev.startedAt;
   if (ev.endedAt) patch.ended_at = ev.endedAt;
@@ -47,7 +63,23 @@ export async function POST(req: Request) {
 
   let applied = false;
   const running = call.voice_campaigns && ["approved", "running"].includes(call.voice_campaigns.status);
-  if (ev.status === "completed" && ev.transcript && running && !call.applied_at) {
+  // Structured result from the agent itself: no transcript reading needed.
+  if (ev.status === "completed" && ev.vars && running && !call.applied_at) {
+    const vars = ev.vars as SarvamVars;
+    const outcome = outcomeFromVars(vars);
+    await applyVoiceOutcome(admin, call, ev.transcript ?? outcome.proposal.summary, outcome);
+    applied = true;
+    // A callback the person asked for goes onto the Chaser list of whoever made the campaign.
+    const owner = call.voice_campaigns?.created_by;
+    if (outcome.extra.answered === "not_now" && owner) {
+      await admin.from("call_logs").insert({
+        candidate_id: call.candidate_id, mandate_id: call.mandate_id, recruiter_id: owner,
+        started_at: ev.startedAt ?? new Date().toISOString(), finished_at: ev.endedAt ?? new Date().toISOString(),
+        outcome: "spoke", next_step: "callback", callback_at: callbackFromText(outcome.extra.callbackTime).toISOString(), callback_done: false,
+        note: `Voice agent: asked to be called ${outcome.extra.callbackTime ?? "later"}.`, source: "voice_agent",
+      });
+    }
+  } else if (ev.status === "completed" && ev.transcript && running && !call.applied_at) {
     let clientName: string | null = null;
     if (call.voice_campaigns?.name_company) {
       const { data: m } = await admin.from("mandates").select("client_name").eq("id", call.mandate_id).maybeSingle();
