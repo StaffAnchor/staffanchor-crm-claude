@@ -6,6 +6,7 @@ import { callCost, loadSettings } from "@/lib/voice/budget";
 import { readVoiceCall } from "@/lib/voice/read";
 import { applyVoiceOutcome } from "@/lib/voice/apply";
 import { callbackFromText, outcomeFromVars, type SarvamVars } from "@/lib/voice/sarvam";
+import { recordAiCall } from "@/lib/voice/ai-calls";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -35,11 +36,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not a call event" }, { status: 400 });
   }
 
-  const sel = "id, candidate_id, mandate_id, attempts, applied_at, cost_inr, is_callback, last_result_id, voice_campaigns(status, name_company, created_by)";
+  const sel = "id, candidate_id, mandate_id, attempts, applied_at, cost_inr, is_callback, last_result_id, voice_campaigns(status, name_company, created_by, kind)";
   let { data } = await admin.from("voice_calls").select(sel).eq("provider_call_id", ev.providerCallId).maybeSingle();
   // Sarvam dials from a list we exported, so the result finds its call by the identifier we put in that list.
   if (!data && ev.callId) ({ data } = await admin.from("voice_calls").select(sel).eq("id", ev.callId).maybeSingle());
-  const call = data as unknown as { id: string; candidate_id: string; mandate_id: string; attempts: number; applied_at: string | null; cost_inr: number | null; is_callback: boolean; last_result_id: string | null; voice_campaigns: { status: string; name_company: boolean; created_by: string | null } | null } | null;
+  const call = data as unknown as { id: string; candidate_id: string; mandate_id: string; attempts: number; applied_at: string | null; cost_inr: number | null; is_callback: boolean; last_result_id: string | null; voice_campaigns: { status: string; name_company: boolean; created_by: string | null; kind: string } | null } | null;
   if (!call) {
     await log("No matching call");
     return NextResponse.json({ error: "Unknown call" }, { status: 404 });
@@ -74,6 +75,11 @@ export async function POST(req: Request) {
 
   let applied = false;
   let scheduled: string | null = null;
+  const aiKind = call.voice_campaigns?.kind === "paid" || call.voice_campaigns?.kind === "manual" ? call.voice_campaigns.kind : null;
+  // A call nobody answered still counts as an attempt: leave the record the team and the refund check look for.
+  if (aiKind && ev.status === "no_answer") {
+    await recordAiCall(admin, { candidateId: call.candidate_id, mandateId: call.mandate_id, owner: call.voice_campaigns?.created_by ?? null, status: "no_answer", outcome: null, startedAt: ev.startedAt, endedAt: ev.endedAt }).catch(() => undefined);
+  }
   const running = call.voice_campaigns && ["approved", "running"].includes(call.voice_campaigns.status);
   // Structured result from the agent itself: no transcript reading needed.
   if (ev.status === "completed" && ev.vars && running && !call.applied_at) {
@@ -84,16 +90,19 @@ export async function POST(req: Request) {
     await applyVoiceOutcome(admin, call, ev.transcript ?? outcome.proposal.summary, outcome);
     applied = true;
     const owner = call.voice_campaigns?.created_by;
+    const when = clampToWindow(callbackFromText(outcome.extra.callbackTime));
+    if (aiKind) {
+      await recordAiCall(admin, { candidateId: call.candidate_id, mandateId: call.mandate_id, owner: owner ?? null, status: "completed", outcome, startedAt: ev.startedAt, endedAt: ev.endedAt, callBackAt: when.toISOString() }).catch(() => undefined);
+    }
     if (outcome.extra.answered === "not_now") {
       // They asked to be called later: book that time (moved into calling hours) and let the scheduler place the call.
-      const when = clampToWindow(callbackFromText(outcome.extra.callbackTime));
       let logId: string | null = null;
       if (owner) {
         // A safety net for the recruiter: if the agent has not called by half an hour after the time, it shows on the Chaser list.
         const { data: lg } = await admin.from("call_logs").insert({
           candidate_id: call.candidate_id, mandate_id: call.mandate_id, recruiter_id: owner,
           started_at: ev.startedAt ?? new Date().toISOString(), finished_at: ev.endedAt ?? new Date().toISOString(),
-          outcome: "spoke", next_step: "callback", callback_at: new Date(when.getTime() + 30 * 60_000).toISOString(), callback_done: false,
+          outcome: aiKind === "paid" ? "no_answer" : "spoke", next_step: "callback", callback_at: new Date(when.getTime() + 30 * 60_000).toISOString(), callback_done: false,
           note: `Voice agent: asked to be called ${outcome.extra.callbackTime ?? "later"}. The agent will call again at ${when.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.`, source: "voice_agent",
         }).select("id").single();
         logId = (lg as { id: string } | null)?.id ?? null;

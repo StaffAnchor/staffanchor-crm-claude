@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWhatsAppTemplates } from "@/lib/use-whatsapp-templates";
 import WhatsAppReview from "@/components/whatsapp-review";
+import CallWithAiButton from "./call-with-ai-button";
 
 type Busy = "details" | "interview" | "offer" | "opportunity" | null;
 
@@ -88,7 +89,8 @@ export default function PipelineTemplateActions({
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap items-start gap-1">
+        <CallWithAiButton candidateId={candidateId} mandateId={mandateId} />
         {askDetails && (
           <button type="button" className={btn} onClick={() => setReview("details")} title="Automatic. Asks the candidate for the details missing from their profile: in the chat if the 24-hour window is open, otherwise with the approved profile-details template.">
             Review &amp; ask details

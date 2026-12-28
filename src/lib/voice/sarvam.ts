@@ -237,3 +237,17 @@ export function buildCallVariables(
     role_brief: camp.role_brief ?? "",
   };
 }
+
+/**
+ * What the general profile agent is told. call_purpose says why the call is happening. A paid call never names the company;
+ * a call started from the CRM names it only when the role's company may be named, and the agent still holds it back until
+ * the person says they are open.
+ */
+export function buildProfileVariables(
+  plan: CallPlan,
+  cand: { current_job_title: string | null; current_employer: string | null; total_experience_years: number | null },
+  camp: { name_company: boolean; role_brief: string | null },
+  purpose: "paid_profile" | "role_screening"
+): Record<string, string> {
+  return { ...buildCallVariables(plan, cand, camp), hiring_company: purpose === "paid_profile" || !camp.name_company ? "" : plan.companyName ?? "", call_purpose: purpose };
+}

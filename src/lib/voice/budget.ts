@@ -7,7 +7,7 @@ export const EST_CALL_MINUTES = 7;
 const IST_MS = 5.5 * 3600 * 1000;
 const DAY = 86_400_000;
 
-export type VoiceSettings = { enabled: boolean; daily_budget_inr: number; rate_per_min_inr: number; budget_start: string };
+export type VoiceSettings = { enabled: boolean; daily_budget_inr: number; rate_per_min_inr: number; budget_start: string; paid_ai_from: string | null };
 export type BudgetState = {
   settings: VoiceSettings;
   /** Days counted so far, today included. */
@@ -24,10 +24,10 @@ export type BudgetState = {
 const istDay = (d: Date) => new Date(d.getTime() + IST_MS).toISOString().slice(0, 10);
 
 export async function loadSettings(admin: SupabaseClient): Promise<VoiceSettings> {
-  const { data } = await admin.from("voice_settings").select("enabled, daily_budget_inr, rate_per_min_inr, budget_start").eq("id", true).maybeSingle();
-  const r = data as { enabled: boolean; daily_budget_inr: number | string; rate_per_min_inr: number | string; budget_start: string } | null;
-  if (!r) return { enabled: false, daily_budget_inr: 400, rate_per_min_inr: 3.5, budget_start: istDay(new Date()) };
-  return { enabled: r.enabled, daily_budget_inr: Number(r.daily_budget_inr), rate_per_min_inr: Number(r.rate_per_min_inr), budget_start: r.budget_start };
+  const { data } = await admin.from("voice_settings").select("enabled, daily_budget_inr, rate_per_min_inr, budget_start, paid_ai_from").eq("id", true).maybeSingle();
+  const r = data as { enabled: boolean; daily_budget_inr: number | string; rate_per_min_inr: number | string; budget_start: string; paid_ai_from: string | null } | null;
+  if (!r) return { enabled: false, daily_budget_inr: 400, rate_per_min_inr: 3.5, budget_start: istDay(new Date()), paid_ai_from: null };
+  return { enabled: r.enabled, daily_budget_inr: Number(r.daily_budget_inr), rate_per_min_inr: Number(r.rate_per_min_inr), budget_start: r.budget_start, paid_ai_from: r.paid_ai_from ?? null };
 }
 
 /** What a finished call cost. The vendor bills by the started minute. A call nobody answered is counted as one minute until real usage shows otherwise, so the budget errs on the safe side. */

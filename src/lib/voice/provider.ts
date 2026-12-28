@@ -21,11 +21,13 @@ export type NormalizedEvent = {
   failure?: string;
 };
 
-export type PlaceCallInput = { callId: string; phone: string; plan: CallPlan; webhookUrl: string; /** What the agent is told at the start of the call. */ variables: Record<string, string> };
+/** Which Sarvam agent speaks: the Team Lead screener, or the general profile agent used for paid and click-to-call calls. */
+export type AgentKind = "screener" | "profile";
+export type PlaceCallInput = { callId: string; phone: string; plan: CallPlan; webhookUrl: string; agent?: AgentKind; /** What the agent is told at the start of the call. */ variables: Record<string, string> };
 
 export interface VoiceProvider {
   name: string;
-  configured(): boolean;
+  configured(agent?: AgentKind): boolean;
   /** Starts the call and returns the vendor's id for it. */
   placeCall(input: PlaceCallInput): Promise<{ providerCallId: string }>;
   /** Turns the vendor's callback into our shape, or null if it is not one we understand. */
@@ -46,19 +48,21 @@ const mock: VoiceProvider = {
 
 const sarvam: VoiceProvider = {
   name: "sarvam",
-  configured: () => {
+  configured: (agent = "screener") => {
     const e = process.env;
-    return !!(e.SARVAM_API_KEY && e.SARVAM_ORG_ID && e.SARVAM_WORKSPACE_ID && e.SARVAM_AGENT_ID && e.SARVAM_AGENT_VERSION && e.SARVAM_CONNECTION_ID && e.SARVAM_AGENT_PHONE) && e.SARVAM_CONNECTED === "yes";
+    const agentSet = agent === "profile" ? !!(e.SARVAM_PROFILE_AGENT_ID && e.SARVAM_PROFILE_AGENT_VERSION) : !!(e.SARVAM_AGENT_ID && e.SARVAM_AGENT_VERSION);
+    return !!(e.SARVAM_API_KEY && e.SARVAM_ORG_ID && e.SARVAM_WORKSPACE_ID && agentSet && e.SARVAM_CONNECTION_ID && e.SARVAM_AGENT_PHONE) && e.SARVAM_CONNECTED === "yes";
   },
   async placeCall(i) {
     const e = process.env;
+    const profile = i.agent === "profile";
     const res = await fetch(`https://apps.sarvam.ai/api/outbounds/v1/orgs/${e.SARVAM_ORG_ID}/workspaces/${e.SARVAM_WORKSPACE_ID}/outbounds`, {
       method: "POST",
       headers: { "content-type": "application/json", "X-API-Key": e.SARVAM_API_KEY! },
       body: JSON.stringify({
         app_config: {
-          app_id: e.SARVAM_AGENT_ID,
-          app_version: Number(e.SARVAM_AGENT_VERSION),
+          app_id: profile ? e.SARVAM_PROFILE_AGENT_ID : e.SARVAM_AGENT_ID,
+          app_version: Number(profile ? e.SARVAM_PROFILE_AGENT_VERSION : e.SARVAM_AGENT_VERSION),
           connection_config: { connection_id: e.SARVAM_CONNECTION_ID, agent_phone_number: e.SARVAM_AGENT_PHONE },
           agent_variables: i.variables,
         },

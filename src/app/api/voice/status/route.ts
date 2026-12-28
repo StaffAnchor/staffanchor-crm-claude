@@ -28,5 +28,7 @@ export async function GET() {
     days: b.days,
     waiting: waiting ?? 0,
     callbacks: callbacks ?? 0,
+    profileConnected: getProvider(name).configured("profile"),
+    paidAiFrom: b.settings.paid_ai_from,
   });
 }
