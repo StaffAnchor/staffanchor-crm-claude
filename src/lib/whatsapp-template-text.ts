@@ -65,6 +65,10 @@ export const renderReferralRoleMessage = (first: string, role: string, city: str
 export const renderFollowUpMessage = (first: string) =>
   `Hi ${first}, thank you for your message to StaffAnchor, and sorry for the delay. Please reply to this message and a recruiter will continue the conversation with you here.`;
 
+// After a call nobody answered. {{3}} reads "the Account Executive role" or "an opening that fits your profile"; the client is never named.
+export const renderMissedCallMessage = (first: string, recruiter: string, about: string) =>
+  `Hi ${first}, this is ${recruiter} from StaffAnchor. I tried calling you about ${about} and could not connect. Please reply with a good time to call you back, or tap a button below.`;
+
 /** What to create in Meta's template manager, with the buttons each one needs. */
 export const CAMPAIGN_TEMPLATES = {
   reactivation: {
@@ -90,6 +94,14 @@ export const CAMPAIGN_TEMPLATES = {
     body: "Hi {{1}}, we're hiring a {{2}} in {{3}}. Know a strong sales professional who'd fit? Tap to see the role and refer them. If we place them and they stay 90 days, you earn up to \u20B910,000.",
     variables: "{{1}} first name, {{2}} role title, {{3}} city",
     buttons: 'First a "Visit website" button named "Refer someone" with the dynamic URL https://jobs.staffanchor.com/refer/{{1}}, then quick reply "Stop messages"',
+  },
+  missedCall: {
+    envVar: "WHATSAPP_TEMPLATE_MISSED_CALL",
+    suggestedName: "missed_call_v1",
+    category: "Utility",
+    body: "Hi {{1}}, this is {{2}} from StaffAnchor. I tried calling you about {{3}} and could not connect. Please reply with a good time to call you back, or tap a button below.",
+    variables: "{{1}} first name, {{2}} recruiter first name, {{3}} for example the Account Executive role",
+    buttons: 'Quick replies "Call me now", "Call me later" and "Stop messages"',
   },
   followUp: {
     envVar: "WHATSAPP_TEMPLATE_FOLLOW_UP",

@@ -247,6 +247,9 @@ export const referralRoleTemplate = (): string | null => process.env.WHATSAPP_TE
 /** Approved template that reopens a chat after the 24-hour window has closed: asks the person to reply so a recruiter can continue. */
 export const followUpTemplate = (): string | null => process.env.WHATSAPP_TEMPLATE_FOLLOW_UP || null;
 
+/** Approved template sent after a call that nobody answered: says we tried, asks for a good time to call back. */
+export const missedCallTemplate = (): string | null => process.env.WHATSAPP_TEMPLATE_MISSED_CALL || null;
+
 /** Template variables must sit on one line: no line breaks, tabs or long runs of spaces. */
 export const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();
 

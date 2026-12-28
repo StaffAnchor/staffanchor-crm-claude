@@ -139,6 +139,11 @@ export async function handleInbound(env: EngineEnv, store: Store, io: Io, m: Inb
     if (Object.keys(patch).length) await store.updateContact(key, patch);
     return { action: "silent", kind: contact.kind, replies: [] };
   }
+  // The reply to a missed-call message: "Call me now" or "Call me later". It goes to a recruiter, who calls them back.
+  if (tapped === "call me now" || tapped === "call me later") {
+    await store.updateContact(key, { ...patch, needs_human: true, needs_human_reason: tapped === "call me now" ? "Tapped Call me now after a missed call. Call them back." : "Tapped Call me later after a missed call. Ask when suits them." });
+    return { action: "silent", kind: contact.kind, replies: [] };
+  }
   if (tapped === "not now") {
     if (contact.candidate_id) await store.recordOutreachReply?.(contact.candidate_id, "not_now").catch(() => {});
     if (Object.keys(patch).length) await store.updateContact(key, patch);

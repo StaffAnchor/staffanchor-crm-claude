@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, MessageCircle } from "lucide-react";
 import type { PendingCall } from "@/lib/calls";
 
 type Outcome = "spoke" | "no_answer" | "busy" | "wrong_number";
@@ -32,6 +32,9 @@ const WHEN: { v: string; label: string }[] = [
   { v: "next_week", label: "Next week" },
 ];
 
+// The WhatsApp offered when nobody picked up: not asked yet, the message waiting to be sent, sent, or why it can't be.
+type Wa = { state: "idle" | "loading" | "ready" | "sending" | "sent" | "blocked"; text?: string; note?: string };
+
 const chip = (on: boolean) =>
   `rounded-full border px-4 py-2.5 text-[15px] font-medium transition ${on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"}`;
 
@@ -47,6 +50,7 @@ export default function CallSheet() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [wa, setWa] = useState<Wa>({ state: "idle" });
 
   const check = useCallback(async () => {
     try {
@@ -83,6 +87,28 @@ export default function CallSheet() {
     setNote("");
     setError(null);
     setSaved(false);
+    setWa({ state: "idle" });
+  }
+
+  // Nobody picked up: look at what we'd send, so the recruiter can read it and press Send. Nothing goes out by itself.
+  async function pickOutcome(o: Outcome) {
+    setOutcome(o);
+    if (!call || (o !== "no_answer" && o !== "busy")) return setWa({ state: "idle" });
+    if (wa.state === "ready" || wa.state === "sent" || wa.state === "sending") return;
+    setWa({ state: "loading" });
+    const res = await fetch("/api/whatsapp/missed-call", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: call.id, preview: true }) }).catch(() => null);
+    const d = (await res?.json().catch(() => ({}))) as { ok?: boolean; error?: string; needsTemplate?: boolean; preview?: { text: string } } | undefined;
+    if (d?.ok && d.preview) setWa({ state: "ready", text: d.preview.text });
+    else setWa({ state: "blocked", note: d?.needsTemplate ? "The WhatsApp message isn't switched on yet." : (d?.error ?? "Can't send a WhatsApp to them.") });
+  }
+
+  async function sendWa() {
+    if (!call) return;
+    setWa((w) => ({ ...w, state: "sending" }));
+    const res = await fetch("/api/whatsapp/missed-call", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: call.id }) }).catch(() => null);
+    const d = (await res?.json().catch(() => ({}))) as { ok?: boolean; error?: string } | undefined;
+    if (d?.ok) setWa({ state: "sent" });
+    else setWa((w) => ({ ...w, state: "ready", note: d?.error ?? "That didn't send. Try again." }));
   }
 
   async function save() {
@@ -130,11 +156,29 @@ export default function CallSheet() {
 
             <div className="mt-4 flex flex-wrap gap-2">
               {OUTCOMES.map((o) => (
-                <button key={o.v} type="button" onClick={() => setOutcome(o.v)} className={chip(outcome === o.v)}>
+                <button key={o.v} type="button" onClick={() => void pickOutcome(o.v)} className={chip(outcome === o.v)}>
                   {o.label}
                 </button>
               ))}
             </div>
+
+            {(outcome === "no_answer" || outcome === "busy") && wa.state !== "idle" && (
+              <div className="mt-4 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                {wa.state === "loading" && <p className="flex items-center gap-2 text-[14px] text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Getting the message ready</p>}
+                {(wa.state === "ready" || wa.state === "sending") && (
+                  <>
+                    <p className="text-[13px] font-medium text-slate-500">Send them a WhatsApp?</p>
+                    <p className="mt-1 text-[15px] text-slate-800 dark:text-slate-100">{wa.text}</p>
+                    {wa.note && <p className="mt-1 text-[13px] text-rose-600">{wa.note}</p>}
+                    <button type="button" onClick={sendWa} disabled={wa.state === "sending"} className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                      {wa.state === "sending" ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />} Send on WhatsApp
+                    </button>
+                  </>
+                )}
+                {wa.state === "sent" && <p className="flex items-center gap-1.5 text-[14px] font-medium text-emerald-700"><Check className="h-4 w-4" /> WhatsApp sent. Their reply lands in the Inbox.</p>}
+                {wa.state === "blocked" && <p className="text-[14px] text-slate-500">{wa.note}</p>}
+              </div>
+            )}
 
             {outcome === "spoke" && (
               <>
