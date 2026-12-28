@@ -8,6 +8,13 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "StaffAnchor Partner Network | Recruitment roles you can fill",
   description: "Pick sales and leadership roles from StaffAnchor, submit candidates, and earn a commission on every hire after the guarantee period.",
+  openGraph: {
+    title: "StaffAnchor Partner Network",
+    description: "Live sales and leadership mandates for recruiters and talent partners. Free to join. Earn a share of the placement fee on every hire.",
+    url: "https://vendors.staffanchor.com",
+    siteName: "StaffAnchor",
+    type: "website",
+  },
 };
 
 // The public page. Anyone sees the basic roles. Commission and payout details come only after the visitor has verified their

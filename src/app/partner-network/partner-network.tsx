@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BadgeCheck, Briefcase, CalendarClock, CheckCircle2, ChevronDown, Clock, EyeOff, FileText, FileUp, Loader2, Lock, MapPin, ShieldCheck, Sparkles, Users, Wallet, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Briefcase, CalendarClock, Check, CheckCircle2, ChevronDown, Clock, Eye, EyeOff, FileText, FileUp, Laptop, Loader2, Lock, MapPin, ShieldCheck, Sparkles, Users, Wallet, X } from "lucide-react";
 import { commissionFor, formatRupees, payRange, percentText } from "@/lib/partner-network";
 import { experienceText } from "@/lib/public-listing";
 
@@ -57,7 +58,15 @@ export default function PartnerNetwork({ roles, state, applied, briefs }: { role
   const [joinOpen, setJoinOpen] = useState(false);
   const [wantRole, setWantRole] = useState<string | null>(null); // the role they clicked before registering
   const [justApplied, setJustApplied] = useState<string[]>([]);
+  const [scrolled, setScrolled] = useState(false);
   const rolesRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const open = (roleId?: string) => {
     setWantRole(roleId ?? null);
@@ -67,103 +76,160 @@ export default function PartnerNetwork({ roles, state, applied, briefs }: { role
     await fetch("/api/partner-public/logout", { method: "POST" });
     router.refresh();
   };
+  const goRoles = () => rolesRef.current?.scrollIntoView({ behavior: "smooth" });
 
   const categories = useMemo(() => Array.from(new Set(roles.map((r) => r.category).filter(Boolean) as string[])), [roles]);
+  const cities = useMemo(() => Array.from(new Set(roles.flatMap((r) => r.cities ?? []))), [roles]);
   const [cat, setCat] = useState<string | null>(null);
   const shown = cat ? roles.filter((r) => r.category === cat) : roles;
+  const preview = roles.slice(0, 3);
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4] text-slate-900">
-      {/* Top bar */}
-      <header className="absolute inset-x-0 top-0 z-20">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2 text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500/20 ring-1 ring-teal-400/40"><Users className="h-4 w-4 text-teal-300" /></span>
+    <div className="min-h-screen bg-[#f6f7f4] text-slate-900 antialiased">
+      {/* Top bar: transparent over the hero, solid once the page is scrolled */}
+      <header className={`fixed inset-x-0 top-0 z-30 transition-colors ${scrolled ? "border-b border-white/10 bg-slate-950/90 backdrop-blur" : "bg-transparent"}`}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
+          <a href="#top" className="flex items-center gap-2.5 text-white">
+            <Image src="/Staffanchor_Logo.svg" alt="StaffAnchor" width={36} height={36} className="h-9 w-9 rounded-lg bg-white/95 p-0.5" priority />
             <span className="text-[15px] font-semibold tracking-tight">StaffAnchor <span className="font-normal text-teal-200/80">Partner Network</span></span>
-          </div>
+          </a>
+          <nav className="hidden items-center gap-6 text-[14px] text-slate-300 md:flex">
+            <a href="#roles" className="hover:text-white">Open roles</a>
+            <a href="#how" className="hover:text-white">How it works</a>
+            <a href="#faq" className="hover:text-white">FAQ</a>
+            <a href="https://staffanchor.com" className="hover:text-white">staffanchor.com</a>
+          </nav>
           {member ? (
             <div className="flex items-center gap-3 text-[13px] text-slate-300">
-              <span className="hidden sm:inline">{state.email}</span>
+              <span className="hidden lg:inline">{state.email}</span>
+              <a href="https://clients.staffanchor.com/login" className="rounded-full bg-teal-500 px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-teal-400">My portal</a>
               <button onClick={signOut} className="rounded-full border border-white/15 px-3 py-1.5 hover:bg-white/10">Sign out</button>
             </div>
           ) : (
-            <button onClick={() => open()} className="rounded-full border border-white/20 bg-white/5 px-4 py-1.5 text-[14px] font-medium text-white backdrop-blur hover:bg-white/10">
-              {state.stage === "verified" ? "Finish registering" : "Register or sign in"}
+            <button onClick={() => open()} className="rounded-full bg-teal-500 px-4 py-1.5 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-400">
+              {state.stage === "verified" ? "Finish registering" : "Register free"}
             </button>
           )}
         </div>
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-slate-950 text-white">
-        <div className="pointer-events-none absolute -left-24 top-0 h-[420px] w-[420px] rounded-full bg-teal-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -right-24 bottom-0 h-[360px] w-[360px] rounded-full bg-emerald-400/10 blur-3xl" />
-        <div className="relative mx-auto max-w-6xl px-5 pb-20 pt-28 sm:pt-32">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[12px] font-medium uppercase tracking-wider text-teal-200">
-            <Sparkles className="h-3.5 w-3.5" /> For recruiters and talent partners
-          </span>
-          <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight text-balance sm:text-6xl">
-            Fill real sales roles. <span className="text-teal-300">Earn on every hire.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-lg text-slate-300 text-balance">
-            Pick the mandates you can deliver, send us your candidates, and get paid a share of the placement fee once the hire completes the guarantee period. We bring the clients. You bring the people.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <button onClick={() => rolesRef.current?.scrollIntoView({ behavior: "smooth" })} className={primary}>
-              See open roles <ArrowRight className="h-4 w-4" />
-            </button>
-            {!member && (
-              <button onClick={() => open()} className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-white/10">
-                Join the network, it is free
-              </button>
-            )}
+      <section id="top" className="relative overflow-hidden bg-slate-950 text-white">
+        <div className="pointer-events-none absolute -left-32 -top-24 h-[480px] w-[480px] rounded-full bg-teal-500/25 blur-3xl" />
+        <div className="pointer-events-none absolute -right-24 bottom-0 h-[380px] w-[380px] rounded-full bg-emerald-400/10 blur-3xl" />
+        <div className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:22px_22px]" />
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-5 pb-20 pt-28 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:pt-32">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[12px] font-medium uppercase tracking-wider text-teal-200">
+              <Sparkles className="h-3.5 w-3.5" /> For recruiters and talent partners
+            </span>
+            <h1 className="mt-5 text-4xl font-semibold leading-[1.06] tracking-tight text-balance sm:text-6xl">
+              Bring the people. <span className="text-teal-300">We bring the mandates.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-lg text-slate-300 text-balance">
+              Choose the live sales and leadership roles you can deliver, submit your candidates, and earn a share of the placement fee on every hire that completes the guarantee period.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button onClick={goRoles} className={primary}>See open roles <ArrowRight className="h-4 w-4" /></button>
+              {!member && (
+                <button onClick={() => open()} className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-white/10">
+                  Join the network. It is free
+                </button>
+              )}
+            </div>
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-slate-300">
+              {["Free to join", "Work on your own hours", "Client names stay confidential"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5"><Check className="h-4 w-4 text-teal-300" /> {t}</li>
+              ))}
+            </ul>
           </div>
-          <dl className="mt-12 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-4">
-            {[
-              [String(roles.length), roles.length === 1 ? "role open now" : "roles open now"],
-              ["Your own hours", "work from anywhere"],
-              ["After guarantee", "commission is paid"],
-              ["Confidential", "client names stay private"],
-            ].map(([a, b]) => (
-              <div key={b} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur">
-                <dt className="text-lg font-semibold tracking-tight">{a}</dt>
-                <dd className="text-[13px] text-slate-400">{b}</dd>
-              </div>
-            ))}
-          </dl>
+
+          {/* A look at what is open right now. Basic role facts only: no client name, and the payout stays behind registration. */}
+          <aside aria-label="Roles open now" className="rounded-3xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur">
+            <div className="flex items-center justify-between px-1 pb-3">
+              <p className="flex items-center gap-2 text-[13px] font-medium text-slate-200"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" /></span> Open now</p>
+              <p className="text-[12px] text-slate-400">{roles.length} {roles.length === 1 ? "role" : "roles"}{cities.length > 0 ? ` · ${cities.length} ${cities.length === 1 ? "city" : "cities"}` : ""}</p>
+            </div>
+            {preview.length === 0 ? (
+              <p className="rounded-2xl bg-white/5 px-4 py-6 text-center text-[14px] text-slate-300">New mandates open often. Register and you will hear first.</p>
+            ) : (
+              <ul className="space-y-2.5">
+                {preview.map((r) => {
+                  const pay = payRange(r.budget_min, r.budget_max);
+                  return (
+                    <li key={r.mandate_id}>
+                      <button onClick={goRoles} className="flex w-full items-center gap-3 rounded-2xl bg-white/[0.07] px-4 py-3 text-left transition hover:bg-white/[0.12]">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-400/15 text-teal-300"><Briefcase className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold">{r.title}</span>
+                          <span className="block truncate text-[12.5px] text-slate-400">{[r.cities?.length ? r.cities.join(", ") : null, r.work_mode ? nice(r.work_mode) : null].filter(Boolean).join(" · ") || "Sales role"}</span>
+                        </span>
+                        {pay && <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-medium text-slate-200">{pay}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="mt-3 flex items-center gap-1.5 px-1 text-[12px] text-slate-400"><Lock className="h-3.5 w-3.5" /> Commission and payout terms unlock when you register</p>
+          </aside>
+        </div>
+      </section>
+
+      {/* Why */}
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <p className="text-[12px] font-semibold uppercase tracking-wider text-teal-700">Why partner with StaffAnchor</p>
+        <h2 className="mt-1 max-w-2xl text-3xl font-semibold tracking-tight text-balance">Real mandates, clear terms, and no fees to start</h2>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {([
+            [Briefcase, "Live mandates", "Sales and leadership roles that hiring teams are actively filling, with the practical brief and the full JD."],
+            [Wallet, "Clear, fixed terms", "Each role shows its commission and guarantee period, fixed when the role is published. Nothing changes later."],
+            [EyeOff, "Confidential clients", "Client names are private. Where a client allows it, we share more under an NDA once you are approved for the role."],
+            [Laptop, "Stay independent", "Work from anywhere on your own hours. Pick only the roles you can deliver."],
+          ] as [typeof Briefcase, string, string][]).map(([Icon, title, text]) => (
+            <div key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Icon className="h-5 w-5" /></span>
+              <h3 className="mt-4 text-[16px] font-semibold tracking-tight">{title}</h3>
+              <p className="mt-1 text-[14px] leading-relaxed text-slate-600">{text}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* How it works */}
-      <section className="mx-auto max-w-6xl px-5 py-14">
-        <h2 className="text-2xl font-semibold tracking-tight">How it works</h2>
-        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            [ShieldCheck, "Register", "Verify your email and upload your CV. Then you can see each role's commission."],
-            [Briefcase, "Become a partner for a role", "Tell us why you are the right partner for it. We review every request."],
-            [Users, "Submit candidates", "Once approved, send candidates through your partner portal."],
-            [Wallet, "Get paid", "Your commission is released after the hire completes the guarantee period."],
-          ].map(([Icon, title, text], i) => {
-            const I = Icon as typeof ShieldCheck;
-            return (
-              <li key={title as string} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><I className="h-4.5 w-4.5" /></span>
-                  <span className="text-[13px] font-semibold text-slate-400">Step {i + 1}</span>
-                </div>
-                <h3 className="mt-3 text-[16px] font-semibold tracking-tight">{title as string}</h3>
-                <p className="mt-1 text-[14px] leading-relaxed text-slate-600">{text as string}</p>
-              </li>
-            );
-          })}
-        </ol>
+      <section id="how" className="scroll-mt-16 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-16">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-teal-700">How it works</p>
+          <h2 className="mt-1 text-3xl font-semibold tracking-tight">From sign-up to payout in four steps</h2>
+          <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              [ShieldCheck, "Register", "Verify your email and upload your CV. You then see each role's commission."],
+              [Briefcase, "Ask to partner on a role", "Tell us why you are the right partner for it. We review every request."],
+              [Users, "Submit candidates", "Once approved and the short agreement is signed, submit candidates in your partner portal."],
+              [Wallet, "Get paid", "Commission is released after the hire completes the guarantee period and the client has paid. TDS is deducted at source."],
+            ].map(([Icon, title, text], i) => {
+              const I = Icon as typeof ShieldCheck;
+              return (
+                <li key={title as string} className="relative rounded-2xl border border-slate-200 bg-[#f6f7f4] p-5">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white"><I className="h-[18px] w-[18px]" /></span>
+                    <span className="text-[13px] font-semibold text-slate-400">Step {i + 1}</span>
+                  </div>
+                  <h3 className="mt-3 text-[16px] font-semibold tracking-tight">{title as string}</h3>
+                  <p className="mt-1 text-[14px] leading-relaxed text-slate-600">{text as string}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       </section>
 
       {/* Roles */}
-      <section ref={rolesRef} className="mx-auto max-w-6xl scroll-mt-4 px-5 pb-16">
+      <section id="roles" ref={rolesRef} className="mx-auto max-w-6xl scroll-mt-16 px-5 py-16">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Roles open for partners</h2>
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-teal-700">Open mandates</p>
+            <h2 className="mt-1 text-3xl font-semibold tracking-tight">Roles open for partners</h2>
             <p className="mt-1 text-[14px] text-slate-500">
               {member ? "You are registered, so commission and payout details are shown." : "Commission and payout details unlock when you register."}
             </p>
@@ -195,14 +261,34 @@ export default function PartnerNetwork({ roles, state, applied, briefs }: { role
         )}
       </section>
 
+      {/* Is this for you */}
+      <section className="mx-auto max-w-6xl px-5 pb-16">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-teal-100 bg-teal-50/60 p-6">
+            <h3 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight text-teal-900"><CheckCircle2 className="h-5 w-5 text-teal-600" /> A good fit if you</h3>
+            <ul className="mt-3 space-y-2 text-[14.5px] text-teal-950/90">
+              {["Hire for sales, business development or leadership roles", "Have your own network of candidates, or a way to find them", "Can submit candidates who are interested and have agreed to be considered", "Want to pick roles you can close rather than take everything"].map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />{t}</li>)}
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6">
+            <h3 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight text-slate-900"><Eye className="h-5 w-5 text-slate-500" /> Good to know before you join</h3>
+            <ul className="mt-3 space-y-2 text-[14.5px] text-slate-700">
+              {["You source candidates yourself. StaffAnchor does not give partners a candidate database or job portal access", "Candidates you submit become part of StaffAnchor's records, and you keep your commission right for the ones you submitted first", "Duplicate submissions are checked, and the first valid submission counts"].map((t) => <li key={t} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />{t}</li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+
       {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-5 pb-20">
-        <h2 className="text-2xl font-semibold tracking-tight">Good to know</h2>
+      <section id="faq" className="mx-auto max-w-3xl scroll-mt-16 px-5 pb-16">
+        <h2 className="text-3xl font-semibold tracking-tight">Good to know</h2>
         <div className="mt-5 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
           {[
             ["Does it cost anything to join?", "No. Joining and asking to partner on a role are free."],
-            ["When do I get paid?", "Each role shows its commission and its guarantee period, and both are fixed when the role is published. You are paid once the hire completes that guarantee period and we confirm the placement."],
-            ["Why can't I see the client's name?", "Our clients stay confidential. You work from the role details and never the company name, and the same goes for everyone else on the network."],
+            ["When do I get paid?", "Each role shows its commission and its guarantee period, and both are fixed when the role is published. You are paid once the hire completes that guarantee period, we confirm the placement and the client has paid. Payment is made within 15 days after that, and TDS is deducted at source as the law requires."],
+            ["Why can't I see the client's name?", "Our clients stay confidential. You work from the role details and not the company name, and the same goes for everyone on the network. For some roles we share more after you are approved and have signed an NDA."],
+            ["Do you give me candidates or a database to search?", "No. Partners find candidates through their own network and tools. We give you the roles, the brief and the process."],
+            ["What happens to the CVs I submit?", "They become part of StaffAnchor's records, so we can put them in front of the client and consider the candidate for other suitable roles. You keep your commission right for candidates you submitted first, and you confirm that each candidate has agreed to be considered."],
             ["What happens after I send a request?", "We review your profile and your note. If approved, you get a short partner agreement to accept and access to submit candidates for that role."],
             ["Who can join?", "Recruiters and talent partners with experience hiring in sales and leadership. We review every registration."],
           ].map(([q, a]) => (
@@ -215,8 +301,33 @@ export default function PartnerNetwork({ roles, state, applied, briefs }: { role
             </details>
           ))}
         </div>
-        <p className="mt-8 text-center text-[13px] text-slate-400">Already a partner? <a className="text-teal-700 hover:underline" href="https://clients.staffanchor.com/login">Sign in to your portal</a></p>
       </section>
+
+      {/* Closing call */}
+      <section className="px-5 pb-16">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-slate-950 px-6 py-12 text-center text-white sm:px-12">
+          <div className="pointer-events-none absolute -left-20 -top-20 h-72 w-72 rounded-full bg-teal-500/25 blur-3xl" />
+          <div className="relative">
+            <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{member ? "Pick your next role" : "Ready to fill your first role?"}</h2>
+            <p className="mx-auto mt-3 max-w-xl text-slate-300">{member ? "Ask to partner on a role that fits your network." : "Register in two minutes with your email and CV. It is free, and you only take the roles you want."}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {member ? <button onClick={goRoles} className={primary}>See open roles <ArrowRight className="h-4 w-4" /></button> : <button onClick={() => open()} className={primary}>Join the network <ArrowRight className="h-4 w-4" /></button>}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-[13px] text-slate-500">
+          <p>© {new Date().getFullYear()} StaffAnchor Talent Solutions. Already a partner? <a className="text-teal-700 hover:underline" href="https://clients.staffanchor.com/login">Sign in to your portal</a></p>
+          <p className="flex flex-wrap gap-x-5 gap-y-1">
+            <a className="hover:text-slate-800" href="https://staffanchor.com">staffanchor.com</a>
+            <a className="hover:text-slate-800" href="https://staffanchor.com/privacy">Privacy</a>
+            <a className="hover:text-slate-800" href="https://staffanchor.com/terms">Terms</a>
+            <a className="hover:text-slate-800" href="mailto:info@staffanchor.com">info@staffanchor.com</a>
+          </p>
+        </div>
+      </footer>
 
       {joinOpen && !member && <JoinPanel state={state} onClose={() => setJoinOpen(false)} onDone={() => router.refresh()} />}
     </div>
