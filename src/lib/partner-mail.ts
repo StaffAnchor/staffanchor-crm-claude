@@ -10,7 +10,7 @@ export async function emailPartnerRoleOpen(to: { email: string; name: string | n
   const hi = to.name?.split(/\s+/)[0] || "there";
   const body = `<p>Hi ${esc(hi)},</p>
 <p>A new role is open for recruitment partners: <strong>${esc(roleTitle)}</strong>.</p>
-<p>Commission: <strong>${commission}% of annual CTC</strong>, paid after the ${guaranteeDays}-day guarantee period.</p>
+<p>Commission: <strong>${commission}% of annual CTC</strong>, paid after the ${guaranteeDays}-day guarantee period, within 15 days once the client has paid us.</p>
 <p>Open it, read the details and apply with a short note on why you are the right partner.</p>
 ${button(`${PORTAL}/vendor/opportunities`, "See the role")}`;
   await sendEmail({ to: to.email, subject: `New role for partners: ${roleTitle}`, html: renderEmailShell({ preheader: `${commission}% commission`, bodyHtml: body }), text: `A new role is open for partners: ${roleTitle}. Commission ${commission}% of annual CTC, paid after the ${guaranteeDays}-day guarantee. ${PORTAL}/vendor/opportunities` });
@@ -33,7 +33,7 @@ export async function emailPartnerAgreement(to: { email: string; name: string | 
   const hi = to.name?.split(/\s+/)[0] || "there";
   const body = `<p>Hi ${esc(hi)},</p>
 <p>Welcome to the StaffAnchor partner network. Before you start, please read and accept our partner agreement. It takes a couple of minutes.</p>
-<p>It covers how we work together, that our clients stay confidential, how candidates are credited, and how you are paid: <strong>${commission}% of the candidate's annual CTC</strong>, after the ${guaranteeDays}-day guarantee period.</p>
+<p>It covers how we work together, that our clients stay confidential, how candidates are credited, and how you are paid: <strong>${commission}% of the candidate's annual CTC</strong>, after the ${guaranteeDays}-day guarantee period, within 15 days once the client has paid us.</p>
 ${signupUrl ? `<p>First set up your account, then open the agreement:</p>${button(signupUrl, "Set up my account")}` : ""}
 ${button(`${PORTAL}/vendor/agreement`, "Read and accept the agreement")}`;
   await sendEmail({ to: to.email, subject: "Your StaffAnchor partner agreement", html: renderEmailShell({ preheader: "Please read and accept", bodyHtml: body }), text: `Please read and accept the StaffAnchor partner agreement: ${PORTAL}/vendor/agreement${signupUrl ? ` (set up your account first: ${signupUrl})` : ""}` });
