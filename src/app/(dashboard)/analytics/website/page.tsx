@@ -144,8 +144,8 @@ export default async function WebsiteFunnelPage({ searchParams }: { searchParams
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={card}>
           <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-100">New and returning visitors</h2>
-          <table className="mt-3 w-full text-[13px]">
-            <thead><tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800"><th className="pb-1.5 text-left font-medium">Visitors</th><th className={th}>People</th><th className={th}>Signed up</th><th className={th}>Rate</th></tr></thead>
+          <table className="mt-3 w-full text-[13px] tabular-nums">
+            <thead><tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium"><th className="pb-1.5 text-left font-medium">Visitors</th><th className={th}>People</th><th className={th}>Signed up</th><th className={th}>Rate</th></tr></thead>
             <tbody>
               <tr className="border-b border-slate-50 dark:border-slate-800/60"><td className="py-1.5">First visit only</td><td className="py-1.5 text-right tabular-nums">{a.firstTime.n}</td><td className="py-1.5 text-right tabular-nums">{a.firstTime.signup}</td><td className="py-1.5 text-right tabular-nums">{a.firstTime.rate}%</td></tr>
               <tr className="border-b border-slate-50 dark:border-slate-800/60"><td className="py-1.5">Came back (2 or more visits)</td><td className="py-1.5 text-right tabular-nums">{a.returning.n}</td><td className="py-1.5 text-right tabular-nums">{a.returning.signup}</td><td className="py-1.5 text-right font-semibold tabular-nums text-teal-700 dark:text-teal-400">{a.returning.rate}%</td></tr>
@@ -157,7 +157,7 @@ export default async function WebsiteFunnelPage({ searchParams }: { searchParams
 
         <section className={card}>
           <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-100">Applying on a job page <span className="text-[13px] font-normal text-slate-400">· recorded since 31 Oct</span></h2>
-          <table className="mt-3 w-full text-[13px]">
+          <table className="mt-3 w-full text-[13px] tabular-nums">
             <tbody>
               {[["Tapped Apply free", "click"], ["Application form opened", "form_opened"], ["Email gate shown to a new visitor", "gate_shown"], ["Application submitted", "submitted"], ["Shown the recruiter call offer", "paid_call_view"], ["Tapped the recruiter call button", "paid_call_click"]].map(([l, k]) => (
                 <tr key={k} className="border-b border-slate-50 dark:border-slate-800/60"><td className="py-1.5">{l}</td><td className="py-1.5 text-right font-semibold tabular-nums">{ev.get(k) ?? 0}</td></tr>
@@ -171,8 +171,8 @@ export default async function WebsiteFunnelPage({ searchParams }: { searchParams
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={card}>
           <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-100">By source</h2>
-          <table className="mt-3 w-full text-[13px]">
-            <thead><tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800"><th className="pb-1.5 text-left font-medium">Source</th><th className={th}>Visitors</th><th className={th}>Signed up</th><th className={th}>Applied</th><th className={th}>Rate</th></tr></thead>
+          <table className="mt-3 w-full text-[13px] tabular-nums">
+            <thead><tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium"><th className="pb-1.5 text-left font-medium">Source</th><th className={th}>Visitors</th><th className={th}>Signed up</th><th className={th}>Applied</th><th className={th}>Rate</th></tr></thead>
             <tbody>
               {a.bySource.map((s) => (
                 <tr key={s.name} className="border-b border-slate-50 dark:border-slate-800/60"><td className="py-1.5">{s.name}</td><td className="py-1.5 text-right tabular-nums">{s.visitors}</td><td className="py-1.5 text-right tabular-nums">{s.signups}</td><td className="py-1.5 text-right tabular-nums">{s.applies}</td><td className="py-1.5 text-right tabular-nums">{s.rate}%</td></tr>
@@ -182,8 +182,8 @@ export default async function WebsiteFunnelPage({ searchParams }: { searchParams
         </section>
         <section className={card}>
           <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-100">By first page seen</h2>
-          <table className="mt-3 w-full text-[13px]">
-            <thead><tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800"><th className="pb-1.5 text-left font-medium">Landed on</th><th className={th}>Visitors</th><th className={th}>Signed up</th><th className={th}>Rate</th></tr></thead>
+          <table className="mt-3 w-full text-[13px] tabular-nums">
+            <thead><tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium"><th className="pb-1.5 text-left font-medium">Landed on</th><th className={th}>Visitors</th><th className={th}>Signed up</th><th className={th}>Rate</th></tr></thead>
             <tbody>
               {a.byLanding.map((l) => (
                 <tr key={l.name} className="border-b border-slate-50 dark:border-slate-800/60"><td className="py-1.5">{l.name}</td><td className="py-1.5 text-right tabular-nums">{l.visitors}</td><td className="py-1.5 text-right tabular-nums">{l.signups}</td><td className="py-1.5 text-right tabular-nums">{l.rate}%</td></tr>
@@ -200,8 +200,8 @@ export default async function WebsiteFunnelPage({ searchParams }: { searchParams
           <p className="mt-3 text-[13px] text-slate-400">No one in this period fits.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-[13px]">
-              <thead><tr className="border-b border-slate-100 text-left text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800"><th className="pb-1.5 font-medium">Candidate</th><th className="pb-1.5 font-medium">Phone</th><th className="pb-1.5 font-medium">Came from</th><th className="pb-1.5 text-right font-medium">Visits before signup</th><th className="pb-1.5 text-right font-medium">Signed up</th></tr></thead>
+            <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+              <thead><tr className="border-b border-slate-100 text-left text-[12px] text-slate-500 dark:border-slate-800 font-medium"><th className="pb-1.5 font-medium">Candidate</th><th className="pb-1.5 font-medium">Phone</th><th className="pb-1.5 font-medium">Came from</th><th className="pb-1.5 text-right font-medium">Visits before signup</th><th className="pb-1.5 text-right font-medium">Signed up</th></tr></thead>
               <tbody>
                 {callFirst.map((c) => (
                   <tr key={c.id} className="border-b border-slate-50 dark:border-slate-800/60">
@@ -221,8 +221,8 @@ export default async function WebsiteFunnelPage({ searchParams }: { searchParams
       <section className={card}>
         <h2 className="text-[16px] font-semibold text-slate-900 dark:text-slate-100">Day by day</h2>
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[460px] text-[13px]">
-            <thead><tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800"><th className="pb-1.5 text-left font-medium">Day</th><th className={th}>Visits</th><th className={th}>Signups</th><th className={th}>Applications</th></tr></thead>
+          <table className="w-full min-w-[460px] text-[13px] tabular-nums">
+            <thead><tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium"><th className="pb-1.5 text-left font-medium">Day</th><th className={th}>Visits</th><th className={th}>Signups</th><th className={th}>Applications</th></tr></thead>
             <tbody>
               {a.daily.slice(0, 31).map((d) => (
                 <tr key={d.day} className="border-b border-slate-50 dark:border-slate-800/60">

@@ -80,7 +80,7 @@ export default function Board({ roles, candidates }: { roles: BoardRole[]; candi
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-        <table className="w-full min-w-[760px] text-left text-[14px]">
+        <table className="w-full min-w-[760px] text-left text-[14px] tabular-nums">
           <thead>
             <tr className="border-b border-slate-200 text-[13px] text-slate-500 dark:border-slate-700">
               <th className="w-8 px-3 py-2" />

@@ -32,8 +32,8 @@ export default async function CohortAdminPage({ params }: { params: Promise<{ id
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-semibold">People</h3><InviteAll ids={data.members.map((m) => m.id)} /></div>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead><tr className="text-left text-xs uppercase tracking-wide text-slate-500"><th className="px-4 py-2 font-medium">Name</th><th className="px-3 font-medium">Role</th><th className="px-3 font-medium">Reports to</th><th className="px-3 font-medium">Invited</th><th className="px-3 font-medium">Last sign-in</th><th className="px-3 font-medium" /></tr></thead>
+          <table className="w-full min-w-[720px] text-sm tabular-nums">
+            <thead><tr className="text-left text-[12px] text-slate-500 font-medium"><th className="px-4 py-2 font-medium">Name</th><th className="px-3 font-medium">Role</th><th className="px-3 font-medium">Reports to</th><th className="px-3 font-medium">Invited</th><th className="px-3 font-medium">Last sign-in</th><th className="px-3 font-medium" /></tr></thead>
             <tbody>
               {data.members.map((m) => (
                 <tr key={m.id} className="border-t border-slate-100 dark:border-slate-800">
@@ -56,8 +56,8 @@ export default async function CohortAdminPage({ params }: { params: Promise<{ id
         <h3 className="text-base font-semibold">Sessions and attendance</h3>
         <p className="text-xs text-slate-500">A session counts as held once its date has passed or attendance is marked. P is present, A is absent.</p>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs uppercase tracking-wide text-slate-500"><th className="px-4 py-2 font-medium">Manager</th>{data.sessions.map((s) => <th key={s.id} className="px-2 text-center font-medium" title={s.title}>S{s.n}</th>)}</tr>
+          <table className="w-full text-sm tabular-nums">
+            <thead><tr className="text-left text-[12px] text-slate-500 font-medium"><th className="px-4 py-2 font-medium">Manager</th>{data.sessions.map((s) => <th key={s.id} className="px-2 text-center font-medium" title={s.title}>S{s.n}</th>)}</tr>
               <tr className="text-xs"><td className="px-4 pb-2 text-slate-500">Date</td>{data.sessions.map((s) => <td key={s.id} className="px-1 pb-2"><SessionDate sessionId={s.id} value={s.held_on ?? ""} /></td>)}</tr></thead>
             <tbody>
               {data.managers.map((m) => (

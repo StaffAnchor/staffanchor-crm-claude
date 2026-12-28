@@ -80,8 +80,8 @@ export default function OfferJoiningDrilldown({
             {activeTile.rows.length === 0 ? (
               <p className="text-[14px] text-slate-400">No candidates in this bucket.</p>
             ) : (
-              <table className="w-full text-sm">
-                <thead className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wide border-b border-slate-100 dark:border-slate-800">
+              <table className="w-full text-sm tabular-nums">
+                <thead className="text-slate-500 dark:text-slate-400 text-[12px] border-b border-slate-100 dark:border-slate-800 font-medium">
                   <tr>
                     <th className="text-left pb-2">Candidate</th>
                     <th className="text-left pb-2">Client</th>

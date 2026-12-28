@@ -457,7 +457,7 @@ for (let off = 0; off < 5000; off += 1000) {
           <RunMatching roles={roles.map((r) => ({ id: r.id, title: r.role_title ?? "Role" }))} />
         </div>
         <Card padded={false} className="overflow-x-auto">
-          <table className="w-full text-[14px]">
+          <table className="w-full text-[14px] tabular-nums">
             <thead>
               <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
                 <th className="px-4 py-2.5 font-medium">Role</th>

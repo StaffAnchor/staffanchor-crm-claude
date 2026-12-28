@@ -120,9 +120,9 @@ export default function BillingView({ initialRows, fetchError }: { initialRows: 
         <p className="text-sm text-slate-400 py-8 text-center">No tranches here yet -- they&apos;re generated automatically once a candidate is marked placed.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-[14px]">
+          <table className="w-full text-[14px] tabular-nums">
             <thead>
-              <tr className="text-left text-xs text-slate-400 uppercase tracking-wide border-b border-slate-200 dark:border-slate-800">
+              <tr className="text-left text-[12px] text-slate-500 border-b border-slate-200 dark:border-slate-800 font-medium">
                 <th className="py-2 pr-3">Candidate</th>
                 <th className="py-2 pr-3">Mandate</th>
                 <th className="py-2 pr-3">Tranche</th>

@@ -143,8 +143,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-[15px] text-slate-500 dark:border-slate-700 dark:bg-slate-900">Nothing here for these filters.</p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-          <table className="w-full text-[14px]">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+          <table className="w-full text-[14px] tabular-nums">
+            <thead className="bg-slate-50 text-left text-[12px] text-slate-500 dark:bg-slate-800/50 dark:text-slate-400 font-medium">
               <tr>
                 <th className="px-4 py-2.5">When</th>
                 <th className="px-4 py-2.5">Person</th>

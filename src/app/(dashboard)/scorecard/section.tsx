@@ -74,7 +74,7 @@ export default async function ScorecardPage() {
         {byRoute.size === 0 ? (
           <p className="text-sm text-slate-500">Nothing recorded yet. Open a mandate and a candidate page, then come back.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="text-left text-xs text-slate-500">
                 <th className="py-1 font-medium">Page</th>

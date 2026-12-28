@@ -176,7 +176,7 @@ export default async function ProSessionsAdmin({ searchParams }: { searchParams:
           <p className="text-[14px] text-slate-500">No bookings yet.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-[14px]">
+            <table className="w-full text-[14px] tabular-nums">
               <thead>
                 <tr className="text-left text-xs text-slate-400">
                   <th className="py-1.5 pr-3 font-medium">When (IST)</th>

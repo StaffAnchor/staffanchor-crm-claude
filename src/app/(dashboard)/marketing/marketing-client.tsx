@@ -105,7 +105,7 @@ export default function MarketingClient({ rows, sources, salary }: { rows: Pipel
           <p className="mt-3 text-sm text-slate-500">No role-and-city group has 20 profiles with pay yet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm tabular-nums">
               <thead>
                 <tr className="text-left text-xs text-slate-500">
                   <th className="py-1 font-medium">Role</th>
@@ -146,7 +146,7 @@ export default function MarketingClient({ rows, sources, salary }: { rows: Pipel
           <p className="mt-3 text-sm text-slate-500">Nothing recorded yet. Visits, registrations and applications appear here as they happen.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm tabular-nums">
               <thead>
                 <tr className="text-left text-xs text-slate-500">
                   <th className="py-1 font-medium">Source</th>

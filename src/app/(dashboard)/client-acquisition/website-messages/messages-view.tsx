@@ -175,7 +175,7 @@ export default function MessagesView({ rows }: { rows: WebsiteMessage[] }) {
             ))}
           </div>
         )}
-        <table className="w-full text-[14px]">
+        <table className="w-full text-[14px] tabular-nums">
           <thead>
             <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
               <th className="px-4 py-2 font-medium">When</th>

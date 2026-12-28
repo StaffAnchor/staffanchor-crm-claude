@@ -53,7 +53,7 @@ export default async function FitCheckSection() {
     })
     .sort((a, b) => b.shared - a.shared);
 
-  const th = "px-3 py-2 text-left text-[12px] font-medium uppercase tracking-wide text-slate-500";
+  const th = "px-3 py-2 text-left text-[12px] font-medium text-slate-500";
   const td = "px-3 py-2 text-[14px] text-slate-700 dark:text-slate-200";
   return (
     <div className="space-y-8">
@@ -61,7 +61,7 @@ export default async function FitCheckSection() {
         <h2 className="text-[18px] font-semibold">Did our early read predict what clients did?</h2>
         <p className="mt-1 max-w-2xl text-[14px] text-slate-500">Every person shared with a client, grouped by what our fit read said at the time. If the read works, Strong Fit should be liked more often than Not a Fit. Small numbers move a lot, so look for a pattern over months, not single cases.</p>
         <div className="mt-3 overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-          <table className="min-w-full">
+          <table className="min-w-full tabular-nums">
             <thead><tr><th className={th}>Early read</th><th className={th}>Shared</th><th className={th}>Client liked</th><th className={th}>Client passed</th><th className={th}>Placed</th><th className={th}>Liked share</th></tr></thead>
             <tbody>
               {byLabel.map((x) => (
@@ -79,7 +79,7 @@ export default async function FitCheckSection() {
         <h2 className="text-[18px] font-semibold">What each client actually likes</h2>
         <p className="mt-1 max-w-2xl text-[14px] text-slate-500">Per client: who they liked or placed, who they passed, the average match score of each, and why they pass. Use it before sharing: if a client passes on &quot;too senior&quot;, do not send them the senior ones.</p>
         <div className="mt-3 overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-          <table className="min-w-full">
+          <table className="min-w-full tabular-nums">
             <thead><tr><th className={th}>Client</th><th className={th}>Shared</th><th className={th}>Liked</th><th className={th}>Passed</th><th className={th}>Placed</th><th className={th}>Avg score liked / passed</th><th className={th}>Why they pass</th></tr></thead>
             <tbody>
               {byClient.map((c) => (

@@ -161,9 +161,9 @@ export default function InvoiceImportView() {
         <div>
           <p className="text-[13px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Month on month</p>
           <div className="overflow-x-auto">
-            <table className="w-full text-[14px]">
+            <table className="w-full text-[14px] tabular-nums">
               <thead>
-                <tr className="text-left text-xs text-slate-400 uppercase tracking-wide border-b border-slate-200 dark:border-slate-800">
+                <tr className="text-left text-[12px] text-slate-500 border-b border-slate-200 dark:border-slate-800 font-medium">
                   <th className="py-2 pr-3">Month</th>
                   <th className="py-2 pr-3">Invoices</th>
                   <th className="py-2 pr-3">Gross</th>
@@ -205,9 +205,9 @@ export default function InvoiceImportView() {
           <p className="text-sm text-slate-400 py-6 text-center">No invoices imported yet.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-[14px]">
+            <table className="w-full text-[14px] tabular-nums">
               <thead>
-                <tr className="text-left text-xs text-slate-400 uppercase tracking-wide border-b border-slate-200 dark:border-slate-800">
+                <tr className="text-left text-[12px] text-slate-500 border-b border-slate-200 dark:border-slate-800 font-medium">
                   <th className="py-2 pr-3">Client</th>
                   <th className="py-2 pr-3">Invoice #</th>
                   <th className="py-2 pr-3">Date</th>

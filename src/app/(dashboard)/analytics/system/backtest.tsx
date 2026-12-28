@@ -127,7 +127,7 @@ export default async function BacktestSection() {
   const missedGood = scored.filter((s) => s.liked && s.group === "Ruled out").slice(0, 8);
   const wrongPicks = scored.filter((s) => !s.liked && (s.group === "Perfect" || s.group === "Close")).sort((a, b) => b.score - a.score).slice(0, 8);
 
-  const th = "px-3 py-2 text-left text-[12px] font-medium uppercase tracking-wide text-slate-500";
+  const th = "px-3 py-2 text-left text-[12px] font-medium text-slate-500";
   const td = "px-3 py-2 text-[14px] text-slate-700 dark:text-slate-200";
   const box = "mt-3 overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800";
   return (
@@ -156,7 +156,7 @@ export default async function BacktestSection() {
       <section>
         <h3 className="text-[16px] font-semibold">By group the rules gave them</h3>
         <div className={box}>
-          <table className="min-w-full">
+          <table className="min-w-full tabular-nums">
             <thead><tr><th className={th}>Group</th><th className={th}>People</th><th className={th}>Client liked</th><th className={th}>Liked share</th></tr></thead>
             <tbody>
               {byGroup.map((x) => (
@@ -174,7 +174,7 @@ export default async function BacktestSection() {
       <section>
         <h3 className="text-[16px] font-semibold">Which reasons for ruling someone out were right?</h3>
         <div className={box}>
-          <table className="min-w-full">
+          <table className="min-w-full tabular-nums">
             <thead><tr><th className={th}>Reason</th><th className={th}>Client later liked</th><th className={th}>Client passed</th><th className={th}>Read</th></tr></thead>
             <tbody>
               {Array.from(kinds.entries()).sort((a, b) => b[1].liked + b[1].passed - (a[1].liked + a[1].passed)).map(([k, v]) => (

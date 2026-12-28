@@ -25,8 +25,8 @@ export default async function DeletedMandatesPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-ros-lg overflow-hidden shadow-ros-sm">
-        <table className="w-full text-[14px]">
-          <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-slate-400 text-xs font-medium uppercase tracking-wide">
+        <table className="w-full text-[14px] tabular-nums">
+          <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-slate-500 text-[12px] font-medium">
             <tr>
               <th className="text-left px-4 py-2.5">Role</th>
               <th className="text-left px-3 py-2.5">Client</th>

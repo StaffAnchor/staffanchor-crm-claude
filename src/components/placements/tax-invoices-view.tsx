@@ -173,8 +173,8 @@ export default function TaxInvoicesView({ rows, missing }: { rows: TaxInvoice[];
       {error && <p className="mb-3 text-[13px] text-rose-700">{error}</p>}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-        <table className="w-full text-[13px]">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50">
+        <table className="w-full text-[13px] tabular-nums">
+          <thead className="bg-slate-50 text-left text-[12px] text-slate-500 dark:bg-slate-800/50 font-medium">
             <tr>
               <th className="px-3 py-2">Date</th>
               <th className="px-3 py-2">Number</th>

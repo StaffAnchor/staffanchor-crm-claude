@@ -258,7 +258,7 @@ export default function OutreachLogView({ initialRows, ownerNames }: { initialRo
         </Card>
       ) : (
         <Card padded={false} className="overflow-x-auto">
-          <table className="w-full text-[13px]">
+          <table className="w-full text-[13px] tabular-nums">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 text-left text-slate-400">
                 <th className="px-3 py-2 font-medium">Company</th>

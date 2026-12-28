@@ -132,7 +132,7 @@ export default async function FlowPage() {
         </div>
 
         <Card padded={false} className="overflow-x-auto">
-          <table className="w-full text-[14px]">
+          <table className="w-full text-[14px] tabular-nums">
             <thead>
               <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
                 <th className="px-4 py-2.5 font-medium">Stage</th>
@@ -167,7 +167,7 @@ export default async function FlowPage() {
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Stuck now</h2>
         <Card padded={false} className="overflow-x-auto">
-          <table className="w-full text-[14px]">
+          <table className="w-full text-[14px] tabular-nums">
             <thead>
               <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
                 <th className="px-4 py-2.5 font-medium">Candidate</th>
@@ -211,7 +211,7 @@ export default async function FlowPage() {
         <div className="space-y-3">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Load by owner</h2>
           <Card padded={false}>
-            <table className="w-full text-[14px]">
+            <table className="w-full text-[14px] tabular-nums">
               <thead>
                 <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
                   <th className="px-4 py-2.5 font-medium">Owner</th>
@@ -240,7 +240,7 @@ export default async function FlowPage() {
         <div className="space-y-3">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Time between stages</h2>
           <Card padded={false}>
-            <table className="w-full text-[14px]">
+            <table className="w-full text-[14px] tabular-nums">
               <thead>
                 <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
                   <th className="px-4 py-2.5 font-medium">Move</th>
@@ -293,7 +293,7 @@ export default async function FlowPage() {
         <div className="grid md:grid-cols-2 gap-6">
           <Card padded={false}>
             <p className="px-4 pt-3 pb-1 text-[14px] font-medium text-slate-800 dark:text-slate-200">AI use, last 30 days</p>
-            <table className="w-full text-[14px]">
+            <table className="w-full text-[14px] tabular-nums">
               <thead>
                 <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
                   <th className="px-4 py-2 font-medium">Task</th>
@@ -322,7 +322,7 @@ export default async function FlowPage() {
 
           <Card padded={false}>
             <p className="px-4 pt-3 pb-1 text-[14px] font-medium text-slate-800 dark:text-slate-200">Was the AI right?</p>
-            <table className="w-full text-[14px]">
+            <table className="w-full text-[14px] tabular-nums">
               <thead>
                 <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
                   <th className="px-4 py-2 font-medium">AI rated</th>

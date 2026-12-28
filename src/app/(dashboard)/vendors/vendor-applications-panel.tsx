@@ -104,8 +104,8 @@ export default function VendorApplicationsPanel({ applications }: { applications
       {error && (
         <p className="px-4 py-2 text-xs text-red-600 border-b border-red-100 bg-red-50">{error}</p>
       )}
-      <table className="w-full text-sm">
-        <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wide">
+      <table className="w-full text-sm tabular-nums">
+        <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-[12px] font-medium">
           <tr>
             <th className="text-left px-4 py-2.5 w-6" />
             <th className="text-left px-2 py-2.5">Applicant</th>

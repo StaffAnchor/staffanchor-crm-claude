@@ -75,7 +75,7 @@ export default function ReferralsAdmin({ referrals }: { referrals: AdminReferral
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full text-[14px]">
+        <table className="w-full text-[14px] tabular-nums">
           <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Candidate</th>

@@ -2115,8 +2115,8 @@ export default function CandidatesTable({
         />
       ) : (
       <div className="overflow-auto max-h-[calc(100vh-13rem)]">
-        <table className="w-full text-[14px]">
-          <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-slate-400 text-xs font-medium uppercase tracking-wide">
+        <table className="w-full text-[14px] tabular-nums">
+          <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-slate-500 text-[12px] font-medium">
             <tr>
               <th className="px-4 py-2.5 w-[52px] min-w-[52px] max-w-[52px] sticky left-0 top-0 z-30 bg-slate-50 dark:bg-slate-800">
                 <input

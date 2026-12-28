@@ -220,8 +220,8 @@ export default async function TargetsPage() {
         <div className="p-4 pb-2">
           <h2 className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Monthly targets</h2>
         </div>
-        <table className="w-full text-sm">
-          <thead className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wide border-y border-slate-100 dark:border-slate-800">
+        <table className="w-full text-sm tabular-nums">
+          <thead className="text-slate-500 dark:text-slate-400 text-[12px] border-y border-slate-100 dark:border-slate-800 font-medium">
             <tr>
               <th className="text-left px-4 py-2.5">Month</th>
               <th className="text-left px-4 py-2.5">Target</th>
@@ -271,8 +271,8 @@ export default async function TargetsPage() {
             Each week is grouped under the month its Monday falls in.
           </p>
         </div>
-        <table className="w-full text-sm">
-          <thead className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wide border-y border-slate-100 dark:border-slate-800">
+        <table className="w-full text-sm tabular-nums">
+          <thead className="text-slate-500 dark:text-slate-400 text-[12px] border-y border-slate-100 dark:border-slate-800 font-medium">
             <tr>
               <th className="text-left px-4 py-2.5">Week</th>
               <th className="text-left px-4 py-2.5">Month</th>

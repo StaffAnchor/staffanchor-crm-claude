@@ -111,9 +111,9 @@ export default function CompletionsCard({ initial, group, label }: { initial: Tr
             ) : live.people.length === 0 ? (
               <p className="text-[13px] text-slate-400">No calls or completions yet today.</p>
             ) : (
-              <table className="w-full text-[13px]">
+              <table className="w-full text-[13px] tabular-nums">
                 <thead>
-                  <tr className="text-left text-[12px] font-medium uppercase tracking-wide text-slate-400">
+                  <tr className="text-left text-[12px] font-medium text-slate-500">
                     <th className="pb-1 font-medium">Person</th>
                     <th className="pb-1 text-right font-medium" title="Calls logged today">Calls</th>
                     <th className="pb-1 text-right font-medium" title="Share of calls where someone picked up">Picked up</th>

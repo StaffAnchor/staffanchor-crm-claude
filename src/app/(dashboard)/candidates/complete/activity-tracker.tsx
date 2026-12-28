@@ -128,9 +128,9 @@ export default function ActivityTracker({ group, label }: { group: string | null
           <div className="mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <div className="overflow-x-auto">
               <p className="mb-1 text-[12px] font-medium text-slate-500">Day by day</p>
-              <table className="w-full min-w-[520px] text-[13px]">
+              <table className="w-full min-w-[520px] text-[13px] tabular-nums">
                 <thead>
-                  <tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+                  <tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium">
                     <th className="pb-1.5 text-left font-medium">Day</th>
                     <th className={th}>Calls</th>
                     <th className={th}>Picked up</th>
@@ -175,9 +175,9 @@ export default function ActivityTracker({ group, label }: { group: string | null
               {data.people.length === 0 ? (
                 <p className="text-[13px] text-slate-400">No calls or completions in this range.</p>
               ) : (
-                <table className="w-full min-w-[400px] text-[13px]">
+                <table className="w-full min-w-[400px] text-[13px] tabular-nums">
                   <thead>
-                    <tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+                    <tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium">
                       <th className="pb-1.5 text-left font-medium">Person</th>
                       <th className={th}>Calls</th>
                       <th className={th}>Picked up</th>

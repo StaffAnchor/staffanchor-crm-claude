@@ -185,8 +185,8 @@ export default function FeeAnalysisView({ a }: { a: FeeAnalysis }) {
       <section className={`${card} overflow-hidden`}>
         <header className="px-4 pt-4"><h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">By client</h3><p className="text-[13px] text-slate-500">Who pays, who drops, and how much of what we booked turns into cash.</p></header>
         <div className="overflow-x-auto">
-          <table className="mt-3 w-full min-w-[820px] text-[13px]">
-            <thead className="text-left text-xs uppercase tracking-wide text-slate-400"><tr>
+          <table className="mt-3 w-full min-w-[820px] text-[13px] tabular-nums">
+            <thead className="text-left text-[12px] text-slate-500 font-medium"><tr>
               <th className="px-4 py-2">Client</th><th className="px-2 py-2 text-right">Placed</th><th className="px-2 py-2 text-right">Dropped</th><th className="px-2 py-2 text-right">Drop %</th><th className="px-2 py-2 text-right">Booked</th><th className="px-2 py-2 text-right">Received</th><th className="px-2 py-2 text-right">Realised</th><th className="px-4 py-2">Stages</th>
             </tr></thead>
             <tbody>
@@ -210,8 +210,8 @@ export default function FeeAnalysisView({ a }: { a: FeeAnalysis }) {
       <section className={`${card} overflow-hidden`}>
         <header className="px-4 pt-4"><h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">By joining month</h3><p className="text-[13px] text-slate-500">Each month&apos;s placements and what became of their fees.</p></header>
         <div className="overflow-x-auto">
-          <table className="mt-3 w-full min-w-[720px] text-[13px]">
-            <thead className="text-left text-xs uppercase tracking-wide text-slate-400"><tr>
+          <table className="mt-3 w-full min-w-[720px] text-[13px] tabular-nums">
+            <thead className="text-left text-[12px] text-slate-500 font-medium"><tr>
               <th className="px-4 py-2">Month</th><th className="px-2 py-2 text-right">Placed</th><th className="px-2 py-2 text-right">Dropped</th><th className="px-2 py-2 text-right">Drop %</th><th className="px-2 py-2 text-right">Booked</th><th className="px-2 py-2 text-right">Received</th><th className="px-4 py-2">Stages</th>
             </tr></thead>
             <tbody>

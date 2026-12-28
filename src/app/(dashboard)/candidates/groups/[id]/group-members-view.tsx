@@ -158,8 +158,8 @@ export default function GroupMembersView({ groupId, members }: { groupId: string
       </div>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-ros-lg shadow-ros-sm overflow-x-auto">
-        <table className="w-full text-[14px]">
-          <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-slate-400 text-xs font-medium uppercase tracking-wide">
+        <table className="w-full text-[14px] tabular-nums">
+          <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-slate-500 text-[12px] font-medium">
             <tr>
               <th className="text-left px-4 py-2.5 whitespace-nowrap">Name</th>
               <th className="text-left px-3 py-2.5 whitespace-nowrap">Email</th>

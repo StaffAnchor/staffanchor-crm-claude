@@ -62,7 +62,7 @@ export default function PayoutsPanel({ payouts }: { payouts: Payout[] }) {
 
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-      <table className="w-full text-[14px]">
+      <table className="w-full text-[14px] tabular-nums">
         <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400">
           <tr>
             <th className="text-left font-medium px-3 py-2">Candidate</th>

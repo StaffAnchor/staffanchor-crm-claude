@@ -196,9 +196,9 @@ export default async function FunnelCard({ db, period }: { db: SupabaseClient; p
           {bySource.size === 0 ? (
             <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] text-slate-500 dark:bg-slate-800/60">No attempts in this period.</p>
           ) : (
-            <table className="w-full text-[13px]">
+            <table className="w-full text-[13px] tabular-nums">
               <thead>
-                <tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+                <tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium">
                   <th className="pb-1.5 text-left font-medium">Source</th>
                   <th className={th}>Tried</th>
                   <th className={th}>Paid</th>
@@ -225,9 +225,9 @@ export default async function FunnelCard({ db, period }: { db: SupabaseClient; p
         {promo.size === 0 ? (
           <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] text-slate-500 dark:bg-slate-800/60">No clicks yet in this period. Edge and recruiter-call promotions now sit on every job page, after applying, on city pages, the jobs list, the free tools and in the footer.</p>
         ) : (
-          <table className="w-full min-w-[420px] text-[13px]">
+          <table className="w-full min-w-[420px] text-[13px] tabular-nums">
             <thead>
-              <tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+              <tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium">
                 <th className="pb-1.5 text-left font-medium">Placement ({promoTotal} clicks)</th>
                 <th className={th}>Clicks</th>
                 <th className="pb-1.5 pl-4 text-left font-medium">What they clicked</th>
@@ -248,9 +248,9 @@ export default async function FunnelCard({ db, period }: { db: SupabaseClient; p
 
       <div className="mt-5 overflow-x-auto">
         <p className="mb-1 text-[12px] font-medium text-slate-500">From the moment they pressed pay (complete history)</p>
-        <table className="w-full min-w-[520px] text-[13px]">
+        <table className="w-full min-w-[520px] text-[13px] tabular-nums">
           <thead>
-            <tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+            <tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium">
               <th className="pb-1.5 text-left font-medium">Service</th>
               <th className={th}>Tried</th>
               <th className={th}>Reached payment</th>
@@ -279,9 +279,9 @@ export default async function FunnelCard({ db, period }: { db: SupabaseClient; p
         {!hasSteps ? (
           <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] text-slate-500 dark:bg-slate-800/60">Tracking of the steps before payment is switched on and fills in as people use the booking pages. Nothing has been recorded in this period yet.</p>
         ) : (
-          <table className="w-full min-w-[640px] text-[13px]">
+          <table className="w-full min-w-[640px] text-[13px] tabular-nums">
             <thead>
-              <tr className="border-b border-slate-100 text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+              <tr className="border-b border-slate-100 text-[12px] text-slate-500 dark:border-slate-800 font-medium">
                 <th className="pb-1.5 text-left font-medium">Service</th>
                 {STEPS.map((st) => <th key={st.key} className={th}>{st.label}</th>)}
               </tr>
@@ -313,9 +313,9 @@ export default async function FunnelCard({ db, period }: { db: SupabaseClient; p
           <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] text-slate-500 dark:bg-slate-800/60">No real person has dropped between pressing pay and paying in this period.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-[13px]">
+            <table className="w-full min-w-[640px] text-[13px] tabular-nums">
               <thead>
-                <tr className="border-b border-slate-100 text-left text-[12px] uppercase tracking-wide text-slate-400 dark:border-slate-800">
+                <tr className="border-b border-slate-100 text-left text-[12px] text-slate-500 dark:border-slate-800 font-medium">
                   <th className="pb-1.5 font-medium">When</th>
                   <th className="pb-1.5 font-medium">Person</th>
                   <th className="pb-1.5 font-medium">Service</th>

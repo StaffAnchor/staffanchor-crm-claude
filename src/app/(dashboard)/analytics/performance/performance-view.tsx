@@ -169,9 +169,9 @@ function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-[14px]">
+      <table className="w-full text-[14px] tabular-nums">
         <thead>
-          <tr className="text-left text-xs text-slate-400 uppercase tracking-wide border-b border-slate-200 dark:border-slate-800">
+          <tr className="text-left text-[12px] text-slate-500 border-b border-slate-200 dark:border-slate-800 font-medium">
             {head.map((h) => (
               <th key={h} className="py-2 pr-3">
                 {h}

@@ -18,7 +18,7 @@ const STATUS: Record<RevenueLine["status"], { label: string; cls: string }> = {
 const card = "rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900";
 const field = "h-9 rounded-lg border border-slate-300 bg-white px-2 text-[13px] dark:border-slate-600 dark:bg-slate-900";
 const chip = (on: boolean) => "rounded-full border px-3 py-1.5 text-[13px] font-medium " + (on ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200");
-const th = "px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500";
+const th = "px-3 py-2 text-left text-[12px] font-medium text-slate-500";
 
 function download(name: string, rows: (string | number | null)[][]) {
   // A leading quote stops a spreadsheet from running a name that starts like a formula.
@@ -136,7 +136,7 @@ export default function RevenueView({ lines, today }: { lines: RevenueLine[]; to
             </button>
           </div>
         </div>
-        <table className="mt-2 w-full text-[13px]">
+        <table className="mt-2 w-full text-[13px] tabular-nums">
           <thead>
             <tr>
               <th className={th}>{by === "client" ? "Client" : "Period"}</th>
@@ -185,7 +185,7 @@ export default function RevenueView({ lines, today }: { lines: RevenueLine[]; to
             </div>
           )}
         </div>
-        <table className="mt-2 w-full text-[13px]">
+        <table className="mt-2 w-full text-[13px] tabular-nums">
           <thead>
             <tr>
               <th className={th}>Client and person</th>
@@ -235,7 +235,7 @@ export default function RevenueView({ lines, today }: { lines: RevenueLine[]; to
             Download CSV
           </button>
         </div>
-        <table className="mt-2 w-full text-[13px]">
+        <table className="mt-2 w-full text-[13px] tabular-nums">
           <thead>
             <tr>
               <th className={th}>Billed on</th>
