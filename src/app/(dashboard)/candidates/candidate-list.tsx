@@ -10,6 +10,8 @@ import ContactGuard, { noteIntent, okToContact } from "@/components/claims/conta
 import type { PaidCall } from "@/lib/paid-calls";
 import { sourceChannelLabel } from "@/lib/candidate-source-label";
 import CandidatePanel, { type PanelFocus } from "./candidate-panel";
+import QuickNote from "./quick-note";
+import { startCall } from "@/lib/calls";
 import LazyCvPreview from "../mandates/[id]/lazy-cv-preview";
 import type { CandidateRow, MandateLink, OpenMandate, SourceJob } from "./candidates-table";
 
@@ -83,6 +85,7 @@ export default function CandidateList({
 }) {
   const [open, setOpen] = useState<{ id: string; focus: PanelFocus } | null>(null);
   const [cursor, setCursor] = useState(-1);
+  const [noteFor, setNoteFor] = useState<string | null>(null);
   const rows = useRef<(HTMLDivElement | null)[]>([]);
   const close = useCallback(() => setOpen(null), []);
   const profileHref = (id: string) => (fromQS ? `/candidates/${id}?from=${encodeURIComponent(fromQS)}` : `/candidates/${id}`);
@@ -111,6 +114,12 @@ export default function CandidateList({
         setOpen({ id: c.id, focus: "overview" });
       } else if (e.key === "x") {
         onToggle(c.id);
+      } else if (e.key === "c") {
+        e.preventDefault();
+        void startCall({ candidateId: c.id, phone: c.phone, source: "people_list" });
+      } else if (e.key === "n") {
+        e.preventDefault();
+        setNoteFor(c.id);
       } else if (e.key === "w") {
         const href = waHref(c.phone);
         if (href && okToContact(c.full_name, claimsByCandidate[c.id]?.claims)) {
@@ -130,7 +139,7 @@ export default function CandidateList({
       <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-2 text-[13px] text-slate-500 dark:border-slate-800">
         <input type="checkbox" aria-label="Select all on this page" checked={selected.size > 0 && selected.size === candidates.length} onChange={onToggleAll} className="rounded accent-teal-600" />
         <span className="flex-1">Select all on this page</span>
-        <span className="hidden md:inline">Keys: j / k move · Enter open · x select · w WhatsApp · / search</span>
+        <span className="hidden md:inline">Keys: j / k move · Enter open · x select · c call · n note · w WhatsApp · / search</span>
       </div>
       <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
         {candidates.map((c, i) => {
@@ -157,7 +166,7 @@ export default function CandidateList({
                 rows.current[i] = el;
               }}
               onClick={(e) => {
-                if ((e.target as HTMLElement).closest("a,button,input")) return;
+                if ((e.target as HTMLElement).closest("a,button,input,textarea")) return;
                 setCursor(i);
                 setOpen({ id: c.id, focus: "overview" });
               }}
@@ -222,7 +231,13 @@ export default function CandidateList({
                     <span className="truncate text-slate-500">{[job?.mandate_id === verdict.mandate_id ? null : verdict.role_title, verdict.fit_reason].filter(Boolean).join(" · ")}</span>
                   </p>
                 )}
-                <div className="absolute bottom-3 right-4 flex items-center gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                <div className={`absolute bottom-3 right-4 flex items-center gap-1.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${noteFor === c.id ? "opacity-100" : "opacity-0"}`}>
+                  {c.phone && (
+                    <button type="button" onClick={() => void startCall({ candidateId: c.id, phone: c.phone, source: "people_list" })} className="rounded-full border border-slate-200 p-1.5 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300" title="Call (c). Opens your phone dialer, then asks how it went." aria-label={`Call ${c.full_name}`}>
+                      <Phone className="h-4 w-4" />
+                    </button>
+                  )}
+                  <QuickNote candidateId={c.id} name={c.full_name} open={noteFor === c.id} onOpen={() => setNoteFor(c.id)} onClose={() => setNoteFor(null)} />
                   {c.resume_file_url && <LazyCvPreview candidateId={c.id} name={c.full_name} variant="row" />}
                   {wa && (
                     <a href={wa} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 p-1.5 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300" title="Opens WhatsApp. You type and send it yourself." aria-label={`WhatsApp ${c.full_name}`}>
