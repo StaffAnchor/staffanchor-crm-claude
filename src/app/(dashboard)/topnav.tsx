@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Plus, ChevronDown, Home, Briefcase, Building2, Users, BadgeCheck, MessageCircle, ListChecks } from "lucide-react";
+import { Plus, ChevronDown, Home, Briefcase, Building2, Users, BadgeCheck, MessageCircle, ListChecks, Handshake } from "lucide-react";
 import SignOutButton from "./sign-out-button";
 import ThemeToggle from "@/components/theme-toggle";
 import NotificationBell from "./notification-bell";
@@ -23,6 +23,7 @@ const NAV_GROUPS: { id: string; label: string; items: string[]; also?: string[] 
   { id: "roles", label: "Roles", items: ["/mandates"], also: ["/interviews", "/hiring", "/sales", "/retention"] },
   { id: "clients", label: "Clients", items: ["/clients"], also: ["/client-acquisition", "/employer-inquiries"] },
   { id: "people", label: "People", items: ["/candidates"], also: ["/saas-practice", "/referrals", "/recommended"] },
+  { id: "partners", label: "Partners", items: ["/partners"] },
   { id: "placements", label: "Placements", items: ["/placements"] },
   { id: "inbox", label: "Inbox", items: ["/whatsapp"] },
 ];
@@ -33,9 +34,15 @@ const GROUP_ICON: Record<string, React.ComponentType<{ className?: string; strok
   roles: Briefcase,
   clients: Building2,
   people: Users,
+  partners: Handshake,
   placements: BadgeCheck,
   inbox: MessageCircle,
 };
+
+// Amber count: things waiting for the owner's decision (partner sign-ups and role requests).
+function WaitingBadge({ n }: { n: number }) {
+  return <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-xs font-semibold tabular-nums text-white">{n}</span>;
+}
 
 // The left rail: the same six places, one per line with an icon, a big New button and the account at the bottom.
 // Below the xl width it shrinks to icons only. Phones keep the top bar.
@@ -47,6 +54,7 @@ function SideRail({
   role,
   initials,
   adminLinks,
+  partnersWaiting,
 }: {
   groups: { id: string; label: string; href: string }[];
   activeId: string | null;
@@ -55,6 +63,7 @@ function SideRail({
   role: string;
   initials: string;
   adminLinks: { href: string; label: string }[];
+  partnersWaiting: number;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -90,10 +99,12 @@ function SideRail({
               <span className="relative">
                 <Icon className={`h-[26px] w-[26px] ${on ? "text-teal-700 dark:text-teal-300" : ""}`} strokeWidth={on ? 2.4 : 1.8} />
                 {g.id === "inbox" && !on ? <span className="absolute -right-2 -top-2 xl:hidden"><WhatsAppNavBadge /></span> : null}
+                {g.id === "partners" && partnersWaiting > 0 ? <span className="absolute -right-2 -top-2 xl:hidden"><WaitingBadge n={partnersWaiting} /></span> : null}
               </span>
               <span className="hidden xl:inline">
                 {g.label}
                 {g.id === "inbox" && !on ? <WhatsAppNavBadge /> : null}
+                {g.id === "partners" && partnersWaiting > 0 ? <span className="ml-1.5"><WaitingBadge n={partnersWaiting} /></span> : null}
               </span>
             </Link>
           );
@@ -162,6 +173,7 @@ function SideRail({
 export default function TopNav({
   navLinks,
   adminLinks = [],
+  partnersWaiting = 0,
   fullName,
   email,
   role,
@@ -171,6 +183,8 @@ export default function TopNav({
   navLinks: NavLink[];
   /** Admin-only tools, kept out of the main bar and shown in the account menu. */
   adminLinks?: { href: string; label: string }[];
+  /** Admin only: partner sign-ups and role requests waiting for a decision. */
+  partnersWaiting?: number;
   fullName: string | null;
   email: string;
   role: string;
@@ -223,7 +237,7 @@ export default function TopNav({
 
   return (
     <>
-    <SideRail groups={groups} activeId={activeGroup?.id ?? null} fullName={fullName} email={email} role={role} initials={initials} adminLinks={adminLinks} />
+    <SideRail groups={groups} activeId={activeGroup?.id ?? null} fullName={fullName} email={email} role={role} initials={initials} adminLinks={adminLinks} partnersWaiting={partnersWaiting} />
     <header className="ros-glass border-b sticky top-0 z-30 md:pl-20 xl:pl-64">
       <div className="max-w-[1500px] mx-auto px-3 sm:px-5 py-2 md:py-0 md:h-14 flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-1.5 md:gap-4">
         <Link href="/home" className="flex items-center shrink-0 md:hidden">

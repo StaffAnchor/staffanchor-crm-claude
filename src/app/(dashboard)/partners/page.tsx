@@ -6,6 +6,7 @@ import InviteAgencyForm from "../vendors/invite-agency-form";
 import AssignAgencyControl from "../vendors/assign-agency-control";
 import EditCommissionControl from "../vendors/edit-commission-control";
 import PartnerApplicationsList from "../mandates/[id]/partner-applications-list";
+import InterestsList, { type InterestRow } from "./interests-list";
 import OnboardingBoard, { type OverviewRow } from "./onboarding-board";
 import type { PartnerApplicationRow } from "@/lib/partner-network";
 
@@ -33,7 +34,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (me?.role !== "admin") redirect("/candidates");
 
-  const [{ data: overviewData }, { data: pendingApps }, { data: roleApps }] = await Promise.all([
+  const [{ data: overviewData }, { data: pendingApps }, { data: roleApps }, { data: interestData }] = await Promise.all([
     supabase.rpc("admin_partner_overview"),
     supabase
       .from("vendor_applications")
@@ -41,11 +42,21 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       .eq("status", "applied")
       .order("created_at", { ascending: false }),
     supabase.rpc("admin_list_partner_applications", { p_mandate_id: null, p_status: "applied" }),
+    supabase
+      .from("partner_role_interests")
+      .select("id, pitch, created_at, mandate_id, mandates(role_title), vendor_applications(full_name, email, linkedin_url, status)")
+      .eq("status", "interested")
+      .order("created_at", { ascending: false }),
   ]);
+  const interests: InterestRow[] = ((interestData ?? []) as unknown as { id: string; pitch: string; created_at: string; mandate_id: string; mandates: { role_title: string } | null; vendor_applications: { full_name: string; email: string; linkedin_url: string | null; status: string } | null }[]).map((i) => ({
+    id: i.id, pitch: i.pitch, created_at: i.created_at, mandate_id: i.mandate_id, role_title: i.mandates?.role_title ?? "a role",
+    full_name: i.vendor_applications?.full_name ?? "Someone", email: i.vendor_applications?.email ?? "", linkedin_url: i.vendor_applications?.linkedin_url ?? null,
+    partner_status: i.vendor_applications?.status ?? "applied",
+  }));
   const overview = (overviewData ?? []) as (OverviewRow & { pending_role_applications: number; active_roles: number; candidates_submitted: number; last_submission_at: string | null })[];
   const roleApplications = (roleApps ?? []) as PartnerApplicationRow[];
 
-  const toReview = (pendingApps ?? []).length + roleApplications.length;
+  const toReview = (pendingApps ?? []).length + roleApplications.length + interests.length;
   const needAgreement = overview.filter((o) => o.agreement_status !== "accepted").length;
   const counts: Partial<Record<View, number>> = { review: toReview, onboarding: needAgreement };
 
@@ -70,6 +81,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Want to join ({applications.length})</h2>
           <p className="mb-2 text-[13px] text-slate-500">Applied at vendors.staffanchor.com. Approving emails them a sign-up link. Then send their agreement under Onboarding.</p>
           <VendorApplicationsPanel applications={applications} />
+        </section>
+        <section>
+          <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Asked for a role on the public page ({interests.length})</h2>
+          <p className="mb-2 text-[13px] text-slate-500">From vendors.staffanchor.com, with a note on why they fit. Approve them as a partner first, then for the role.</p>
+          <InterestsList rows={interests} />
         </section>
         <section>
           <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Applied for a role ({roleApplications.length})</h2>

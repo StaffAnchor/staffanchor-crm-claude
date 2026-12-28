@@ -96,5 +96,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     .update({ status: "active", activated_at: new Date().toISOString(), invite_token: null })
     .eq("id", agency.id);
 
+  // Roles this person asked for on the public partner page and you approved become theirs now.
+  await admin.rpc("claim_partner_interests", { p_agency_id: agency.id, p_profile_id: created.user.id });
+
   return NextResponse.json({ ok: true });
 }

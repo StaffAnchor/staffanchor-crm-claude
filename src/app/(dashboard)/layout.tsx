@@ -40,6 +40,8 @@ export default async function DashboardLayout({
     { href: "/home", label: "Home", enabled: true },
     { href: "/waiting-ok", label: "To do", enabled: true },
     { href: "/candidates", label: "Candidates", enabled: true },
+    // Recruitment partners: sign-ups, agreements and what they send. The owner only.
+    { href: "/partners", label: "Partners", enabled: profile?.role === "admin" },
     // Candidates colleagues have recommended to you for a role: your own space, see (dashboard)/recommended.
     { href: "/mandates", label: "Mandates", enabled: true },
     { href: "/clients", label: "Clients", enabled: true },
@@ -76,11 +78,19 @@ export default async function DashboardLayout({
     // into the account menu so the bar shows what is used every day.
     // The CRM assistant: ask anything, and approve what it proposes. Admins only.
   ];
+  let partnersWaiting = 0;
+  if (profile?.role === "admin") {
+    const [a, b, c] = await Promise.all([
+      supabase.from("vendor_applications").select("id", { count: "exact", head: true }).eq("status", "applied"),
+      supabase.from("partner_role_applications").select("id", { count: "exact", head: true }).eq("status", "applied"),
+      supabase.from("partner_role_interests").select("id", { count: "exact", head: true }).eq("status", "interested"),
+    ]);
+    partnersWaiting = (a.count ?? 0) + (b.count ?? 0) + (c.count ?? 0);
+  }
   const adminLinks =
     profile?.role === "admin"
       ? [
           { href: "/analytics", label: "Analytics" },
-          { href: "/partners", label: "Partners" },
           { href: "/team", label: "Team" },
           { href: "/sales-circle", label: "Sales Circle" },
           { href: "/marketing", label: "Marketing" },
@@ -102,6 +112,7 @@ export default async function DashboardLayout({
       <TopNav
         navLinks={navLinks}
         adminLinks={adminLinks}
+        partnersWaiting={partnersWaiting}
         fullName={profile?.full_name ?? null}
         email={profile?.email ?? user.email ?? ""}
         role={profile?.role ?? "recruiter"}

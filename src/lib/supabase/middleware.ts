@@ -13,7 +13,7 @@ export async function updateSession(request: NextRequest) {
   if (host === "vendors.staffanchor.com" || host.startsWith("vendors.staffanchor.com:")) {
     if (request.nextUrl.pathname === "/") {
       const url = request.nextUrl.clone();
-      url.pathname = "/vendor-apply";
+      url.pathname = "/partner-network";
       return NextResponse.rewrite(url);
     }
     return NextResponse.next({ request });
@@ -102,6 +102,10 @@ export async function updateSession(request: NextRequest) {
     // class of route as /shortlist above: authorizes itself via the
     // interview_scheduling_tokens token inside the RPCs, not a staff cookie.
     request.nextUrl.pathname.startsWith("/schedule") ||
+    // The public partner page (roles open for partners, email-code registration) and the endpoints behind it. They protect
+    // themselves: the server shows payout details only after an emailed code and a CV, never on the browser's say-so.
+    request.nextUrl.pathname === "/partner-network" ||
+    request.nextUrl.pathname.startsWith("/api/partner-public/") ||
     // The website message box: a public page shown in an iframe on the two public sites and the
     // public endpoint behind it, which protects itself (rate limit, size cap, honeypot).
     request.nextUrl.pathname.startsWith("/embed/") ||
