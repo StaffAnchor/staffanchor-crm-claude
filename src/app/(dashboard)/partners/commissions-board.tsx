@@ -9,6 +9,7 @@ export type CommissionRow = {
   id: string; mandate_id: string; role_title: string; client_name: string | null; candidate_name: string | null; partner_name: string | null; agency_name: string | null;
   status: CommissionStatus; commission_pct: number; guarantee_days: number; annual_ctc: number | null; amount: number | null; joined_on: string | null;
   eligible_on: string | null; hold_reason: string | null; held_auto: boolean; paid_on: string | null; payment_reference: string | null; cancel_reason: string | null; payout_status: string;
+  tds_pct: number | null; tds_amount: number | null; net_paid: number | null;
 };
 
 type Action = "approve" | "hold" | "release" | "cancel" | "mark_paid";
@@ -37,6 +38,8 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
   const [note, setNote] = useState("");
   const [ref, setRef] = useState("");
   const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
+  // Suggested starting rate; the right rate is decided with the CA and can differ by partner (for example a company, or no PAN).
+  const [tds, setTds] = useState("2");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -44,9 +47,18 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
 
   function open(row: CommissionRow, action: Action) { setDlg({ row, action }); setNote(""); setRef(""); setErr(null); }
 
-  async function run(row: CommissionRow, action: Action, n?: string, reference?: string, date?: string) {
+  const tdsNum = Number(tds);
+  const tdsOk = tds.trim() !== "" && Number.isFinite(tdsNum) && tdsNum >= 0 && tdsNum <= 30;
+  const gross = Number(dlg?.row.amount ?? 0);
+  const tdsCut = tdsOk ? Math.round(gross * tdsNum) / 100 : 0;
+
+  // TDS already deducted in the paid rows, so it is easy to see what to deposit.
+  const paidRows = rows.filter((r) => r.status === "paid" && r.tds_amount != null);
+  const tdsTotal = paidRows.reduce((t, r) => t + Number(r.tds_amount ?? 0), 0);
+
+  async function run(row: CommissionRow, action: Action, n?: string, reference?: string, date?: string, tdsPct?: number) {
     setBusy(true); setErr(null);
-    const { error } = await supabase.rpc("admin_decide_partner_commission", { p_id: row.id, p_action: action, p_note: n ?? null, p_reference: reference ?? null, p_paid_on: date ?? null });
+    const { error } = await supabase.rpc("admin_decide_partner_commission", { p_id: row.id, p_action: action, p_note: n ?? null, p_reference: reference ?? null, p_paid_on: date ?? null, p_tds_pct: tdsPct ?? null });
     setBusy(false);
     if (error) { setErr(error.message); return false; }
     setDlg(null); router.refresh(); return true;
@@ -59,6 +71,11 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
       <p className="mb-3 text-[13px] text-slate-500">
         A commission appears when a candidate a partner sent is marked Placed. It becomes payable only after the guarantee period, and only once you approve it. This page records a payment you made elsewhere; it never moves money.
       </p>
+      {paidRows.length > 0 && (
+        <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-[13px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          TDS deducted from partners so far: <span className="font-semibold tabular-nums">{rupees(tdsTotal)}</span> across {paidRows.length} payment{paidRows.length === 1 ? "" : "s"}. This is what you hold to deposit with the government.
+        </p>
+      )}
       <div className="mb-3 flex flex-wrap gap-1.5">
         {FILTERS.map((f) => (
           <button key={f.key} onClick={() => setFilter(f.key)} className={`rounded-full px-3 py-1 text-[13px] font-medium ${filter === f.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"}`}>
@@ -92,6 +109,7 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
                 <td className="px-3 py-2.5 text-right tabular-nums">
                   <p className="font-medium text-slate-900 dark:text-slate-100">{rupees(r.amount)}</p>
                   <p className="text-xs text-slate-400">{rupees(r.annual_ctc)} × {Number(r.commission_pct).toFixed(2)}%</p>
+                  {r.status === "paid" && r.tds_amount != null && <p className="text-xs text-slate-500">TDS {rupees(r.tds_amount)} ({Number(r.tds_pct)}%) · paid {rupees(r.net_paid)}</p>}
                 </td>
                 <td className="px-3 py-2.5 text-[13px]">
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${COMMISSION_TONE[r.status]}`}>{COMMISSION_LABEL[r.status]}</span>
@@ -128,7 +146,16 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
             <p className="mt-0.5 text-[13px] text-slate-500">{dlg.row.candidate_name} · {dlg.row.role_title} · {rupees(dlg.row.amount)}</p>
             {dlg.action === "mark_paid" ? (
               <div className="mt-4 space-y-3">
-                <p className="rounded-lg bg-slate-50 p-3 text-[13px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">Pay {dlg.row.partner_name} {rupees(dlg.row.amount)} from your bank first, then record it here. Verify their payout details under Onboarding before you pay.</p>
+                <p className="rounded-lg bg-slate-50 p-3 text-[13px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">Pay {dlg.row.partner_name} the amount after TDS from your bank first, then record it here. Verify their payout details under Onboarding before you pay.</p>
+                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">TDS rate deducted (%)
+                  <input value={tds} onChange={(e) => setTds(e.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-800" />
+                  <span className="mt-1 block text-xs font-normal text-slate-500">Confirm the right rate with your CA. Enter 0 if none was deducted.</span>
+                </label>
+                <dl className="grid grid-cols-3 gap-2 rounded-lg border border-slate-200 p-3 text-center text-[13px] tabular-nums dark:border-slate-700">
+                  <div><dt className="text-slate-500">Commission</dt><dd className="font-semibold">{rupees(gross)}</dd></div>
+                  <div><dt className="text-slate-500">TDS</dt><dd className="font-semibold text-amber-700">{tdsOk ? rupees(tdsCut) : "-"}</dd></div>
+                  <div><dt className="text-slate-500">Pay the partner</dt><dd className="font-semibold text-emerald-700">{tdsOk ? rupees(gross - tdsCut) : "-"}</dd></div>
+                </dl>
                 <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">Payment reference<input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Bank transfer or UTR number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800" /></label>
                 <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300">Date paid<input type="date" max={new Date().toISOString().slice(0, 10)} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800" /></label>
               </div>
@@ -143,8 +170,8 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setDlg(null)} disabled={busy} className="rounded-lg px-3 py-2 text-[13px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Back</button>
               <button
-                disabled={busy}
-                onClick={() => run(dlg.row, dlg.action, dlg.action === "mark_paid" ? undefined : note, dlg.action === "mark_paid" ? ref : undefined, dlg.action === "mark_paid" ? paidOn : undefined)}
+                disabled={busy || (dlg.action === "mark_paid" && !tdsOk)}
+                onClick={() => run(dlg.row, dlg.action, dlg.action === "mark_paid" ? undefined : note, dlg.action === "mark_paid" ? ref : undefined, dlg.action === "mark_paid" ? paidOn : undefined, dlg.action === "mark_paid" ? tdsNum : undefined)}
                 className={`rounded-lg px-4 py-2 text-[13px] font-medium text-white disabled:opacity-50 ${dlg.action === "cancel" ? "bg-rose-600 hover:bg-rose-700" : "bg-teal-700 hover:bg-teal-800"}`}
               >{busy ? "Saving…" : title[dlg.action]}</button>
             </div>

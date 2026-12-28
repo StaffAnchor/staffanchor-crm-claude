@@ -9,7 +9,7 @@ import PartnerApplicationsList from "../mandates/[id]/partner-applications-list"
 import PartnerAccessButton from "../mandates/[id]/partner-access-button";
 import { SubmissionsToCheck, SubmissionRecord, type SubmissionRow } from "./submissions-review";
 import InterestsList, { type InterestRow } from "./interests-list";
-import ClientNamesBoard, { type NdaOverviewRow, type RevealRow } from "./client-names-board";
+import ClientNamesBoard, { type NdaOverviewRow, type RevealRow, type SignedRow } from "./client-names-board";
 import CommissionsBoard, { type CommissionRow } from "./commissions-board";
 import OnboardingBoard, { type OverviewRow, type PayoutRow } from "./onboarding-board";
 import { VISIBILITY_LABEL, type PartnerApplicationRow, type Visibility } from "@/lib/partner-network";
@@ -210,12 +210,13 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   } else if (view === "commissions") {
     body = <CommissionsBoard rows={commissions} />;
   } else if (view === "clients") {
-    const [{ data: ndaData }, { data: revealData }, { data: clientData }] = await Promise.all([
+    const [{ data: ndaData }, { data: revealData }, { data: clientData }, { data: signedData }] = await Promise.all([
       supabase.rpc("admin_nda_overview"),
       supabase.rpc("admin_reveal_overview"),
       supabase.from("clients").select("id, name").order("name", { ascending: true }),
+      supabase.rpc("admin_nda_signatures"),
     ]);
-    body = <ClientNamesBoard ndas={(ndaData ?? []) as NdaOverviewRow[]} rows={(revealData ?? []) as RevealRow[]} clients={(clientData ?? []) as { id: string; name: string }[]} />;
+    body = <ClientNamesBoard ndas={(ndaData ?? []) as NdaOverviewRow[]} rows={(revealData ?? []) as RevealRow[]} clients={(clientData ?? []) as { id: string; name: string }[]} signed={(signedData ?? []) as SignedRow[]} />;
   } else if (view === "partners") {
     const [{ data: scorecards }, { data: freelancers }] = await Promise.all([
       supabase.rpc("get_vendor_agency_scorecards"),
