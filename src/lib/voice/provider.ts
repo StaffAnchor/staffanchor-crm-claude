@@ -2,8 +2,8 @@ import type { CallPlan } from "@/lib/voice/plan";
 import { parseSarvamCallEnd } from "@/lib/voice/sarvam";
 
 // The voice vendor sits behind this small interface so the rest of the system never depends on one company. "mock" works
-// without any account, for testing. Sarvam dials from a campaign, not one call at a time: the CRM exports the approved list
-// (see sarvam.ts) and receives each result on the webhook, so "sarvam" here only reads results; placeCall stays closed.
+// without any account, for testing. Sarvam is called one call at a time through its outbound-call API: the CRM decides when
+// each call is placed (so callbacks land at the time the person asked) and receives the result on the webhook.
 
 export type NormalizedEvent = {
   providerCallId: string;
@@ -17,9 +17,11 @@ export type NormalizedEvent = {
   callId?: string;
   /** What the agent itself filled in after the call (structured, so no transcript reading is needed). */
   vars?: Record<string, string>;
+  /** Why a call could not be placed, as the vendor says it. */
+  failure?: string;
 };
 
-export type PlaceCallInput = { callId: string; phone: string; plan: CallPlan; webhookUrl: string };
+export type PlaceCallInput = { callId: string; phone: string; plan: CallPlan; webhookUrl: string; /** What the agent is told at the start of the call. */ variables: Record<string, string> };
 
 export interface VoiceProvider {
   name: string;
@@ -44,9 +46,32 @@ const mock: VoiceProvider = {
 
 const sarvam: VoiceProvider = {
   name: "sarvam",
-  configured: () => !!process.env.SARVAM_API_KEY && !!process.env.SARVAM_AGENT_ID && process.env.SARVAM_CONNECTED === "yes",
-  async placeCall() {
-    throw new Error("Sarvam calls are started from a campaign: export the call list from this campaign and upload it in Sarvam. The CRM does not dial one by one.");
+  configured: () => {
+    const e = process.env;
+    return !!(e.SARVAM_API_KEY && e.SARVAM_ORG_ID && e.SARVAM_WORKSPACE_ID && e.SARVAM_AGENT_ID && e.SARVAM_AGENT_VERSION && e.SARVAM_CONNECTION_ID && e.SARVAM_AGENT_PHONE) && e.SARVAM_CONNECTED === "yes";
+  },
+  async placeCall(i) {
+    const e = process.env;
+    const res = await fetch(`https://apps.sarvam.ai/api/outbounds/v1/orgs/${e.SARVAM_ORG_ID}/workspaces/${e.SARVAM_WORKSPACE_ID}/outbounds`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-API-Key": e.SARVAM_API_KEY! },
+      body: JSON.stringify({
+        app_config: {
+          app_id: e.SARVAM_AGENT_ID,
+          app_version: Number(e.SARVAM_AGENT_VERSION),
+          connection_config: { connection_id: e.SARVAM_CONNECTION_ID, agent_phone_number: e.SARVAM_AGENT_PHONE },
+          agent_variables: i.variables,
+        },
+        user_config: { user_phone_number: i.phone },
+        // Our own call id comes back inside the result, so a result is matched to its call without guessing.
+        webhook_config: { url: i.webhookUrl, metadata: { call_id: i.callId } },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw new Error(`Sarvam did not accept the call (${res.status}): ${(await res.text().catch(() => "")).slice(0, 160)}`);
+    const j = (await res.json().catch(() => null)) as { attempt_id?: unknown } | null;
+    if (!j || typeof j.attempt_id !== "string") throw new Error("Sarvam accepted the call but returned no attempt id.");
+    return { providerCallId: j.attempt_id };
   },
   parseWebhook(body) {
     return parseSarvamCallEnd(body);

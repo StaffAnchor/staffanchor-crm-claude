@@ -6,8 +6,10 @@ import { phoneKey } from "@/lib/whatsapp-bot/engine";
 const IST_MS = 5.5 * 3600 * 1000;
 
 export type CallWindow = { start: string; end: string; days: number[] };
-/** Indian time, Monday to Saturday, 10am to 7pm. */
-export const DEFAULT_WINDOW: CallWindow = { start: "10:00", end: "19:00", days: [1, 2, 3, 4, 5, 6] };
+/** Indian time, Monday to Saturday, 11am to 7:30pm. */
+export const DEFAULT_WINDOW: CallWindow = { start: "11:00", end: "19:30", days: [1, 2, 3, 4, 5, 6] };
+/** A call lasts about this long, so none is started in the last minutes of the window. */
+export const CALL_MINUTES = 8;
 export const MAX_ATTEMPTS = 3;
 /** No new call to the same person within this many days of the last attempt, from any campaign. */
 export const COOLDOWN_DAYS = 7;
@@ -55,4 +57,19 @@ export function skipReason(i: EligibilityInput): string | null {
   if (!strong) return "Not a strong match";
   if (i.lastAttemptAt && i.now.getTime() - new Date(i.lastAttemptAt).getTime() < COOLDOWN_DAYS * 86_400_000) return `Called in the last ${COOLDOWN_DAYS} days`;
   return null;
+}
+
+/**
+ * The nearest moment inside the calling window at or after this time: the same time if it is already inside, otherwise
+ * the next opening (11am on the next calling day). Used so a requested callback always lands in calling hours.
+ */
+export function clampToWindow(d: Date, w: CallWindow = DEFAULT_WINDOW): Date {
+  if (inWindow(d, w)) return d;
+  const [sh, sm] = w.start.split(":").map(Number);
+  const local = new Date(d.getTime() + IST_MS);
+  for (let k = 0; k < 8; k++) {
+    const cand = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + k, sh, sm) - IST_MS);
+    if (cand.getTime() >= d.getTime() && w.days.includes(istParts(cand).dow)) return cand;
+  }
+  return d;
 }

@@ -118,6 +118,10 @@
     {
       "path": "/api/cron/agents",
       "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/cron/voice",
+      "schedule": "*/5 5-14 * * 1-6"
     }
   ]
 }

@@ -1,0 +1,108 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getProvider } from "@/lib/voice/provider";
+import { CALL_MINUTES, MAX_ATTEMPTS, inWindow } from "@/lib/voice/policy";
+import { budgetState, callCost, loadSettings } from "@/lib/voice/budget";
+import { buildCallVariables } from "@/lib/voice/sarvam";
+import { phoneKey } from "@/lib/whatsapp-bot/engine";
+import type { CallPlan } from "@/lib/voice/plan";
+
+// Places the calls that are due. Run every few minutes by the scheduler. A call is placed only when automatic calling is
+// switched on, inside the calling window, the campaign is approved, the day's budget has room, and the person is still
+// reachable (no opt-out, not already spoken to by a recruiter). Callbacks come first, because someone asked for them.
+
+const PER_RUN = 3;
+/** A call whose result never arrived is closed after this long, so it stops holding budget. */
+const STALE_MIN = 30;
+/** A callback may be tried a few more times than a first call. */
+const CALLBACK_EXTRA_TRIES = 3;
+
+type Row = {
+  id: string; candidate_id: string; attempts: number; plan: CallPlan; is_callback: boolean; callback_log_id: string | null;
+  candidates: { phone: string | null; phone_hold: boolean | null; voice_opt_out_at: string | null; current_job_title: string | null; current_employer: string | null; total_experience_years: number | null } | null;
+};
+
+export async function runVoiceDispatch(admin: SupabaseClient, origin: string, now = new Date()): Promise<{ placed: number; notes: string[] }> {
+  const notes: string[] = [];
+  const settings = await loadSettings(admin);
+
+  // Close calls that never reported back, counting one minute so the budget stays honest.
+  const stale = new Date(now.getTime() - STALE_MIN * 60_000).toISOString();
+  const { data: stuck } = await admin.from("voice_calls").select("id, cost_inr").eq("status", "dialing").lt("last_attempt_at", stale).limit(50);
+  for (const s of (stuck ?? []) as { id: string; cost_inr: number | null }[]) {
+    await admin.from("voice_calls").update({ status: "failed", skip_reason: "No result came back from the voice provider", cost_inr: Number(s.cost_inr ?? 0) + settings.rate_per_min_inr }).eq("id", s.id);
+  }
+
+  if (!settings.enabled) return { placed: 0, notes: ["Automatic calling is switched off."] };
+  if (!inWindow(new Date(now.getTime() + CALL_MINUTES * 60_000))) return { placed: 0, notes: ["Outside calling hours (11am to 7:30pm India time, Monday to Saturday)."] };
+  const secret = process.env.VOICE_WEBHOOK_SECRET;
+  if (!secret) return { placed: 0, notes: ["The webhook secret is not set, so results could not be received. Nothing was placed."] };
+
+  const budget = await budgetState(admin, now);
+  let available = budget.available;
+  let placed = 0;
+
+  const { data: camps } = await admin.from("voice_campaigns").select("id, provider, name_company, role_brief").in("status", ["approved", "running"]);
+  for (const camp of (camps ?? []) as { id: string; provider: string; name_company: boolean; role_brief: string | null }[]) {
+    if (placed >= PER_RUN) break;
+    const provider = getProvider(camp.provider);
+    if (!provider.configured()) {
+      notes.push(`${camp.provider} is not connected, so nothing was placed.`);
+      continue;
+    }
+    const { data: rows } = await admin
+      .from("voice_calls")
+      .select("id, candidate_id, attempts, plan, is_callback, callback_log_id, candidates(phone, phone_hold, voice_opt_out_at, current_job_title, current_employer, total_experience_years)")
+      .eq("campaign_id", camp.id)
+      .eq("status", "queued")
+      .or(`next_attempt_at.is.null,next_attempt_at.lte.${now.toISOString()}`)
+      .order("is_callback", { ascending: false })
+      .order("next_attempt_at", { ascending: true, nullsFirst: true })
+      .limit(PER_RUN * 3);
+
+    for (const r of (rows ?? []) as unknown as Row[]) {
+      if (placed >= PER_RUN) break;
+      if (available < budget.reservePerCall) {
+        notes.push("Today's calling budget is used up; the rest wait for tomorrow's share.");
+        return { placed, notes };
+      }
+      const c = r.candidates;
+      const key = phoneKey(c?.phone);
+      if (!c || c.voice_opt_out_at) {
+        await admin.from("voice_calls").update({ status: "opted_out", skip_reason: "Asked not to be called" }).eq("id", r.id);
+        continue;
+      }
+      if (!key || c.phone_hold) {
+        await admin.from("voice_calls").update({ status: "skipped", skip_reason: "No usable phone number" }).eq("id", r.id);
+        continue;
+      }
+      if (r.attempts >= MAX_ATTEMPTS + (r.is_callback ? CALLBACK_EXTRA_TRIES : 0)) {
+        await admin.from("voice_calls").update({ status: "no_answer", skip_reason: "No answer after the allowed tries" }).eq("id", r.id);
+        continue;
+      }
+      // A recruiter who has already spoken to them makes the agent's call unnecessary.
+      const since = new Date(now.getTime() - 3 * 86_400_000).toISOString();
+      const { data: human } = await admin.from("call_logs").select("id").eq("candidate_id", r.candidate_id).eq("outcome", "spoke").neq("source", "voice_agent").gte("started_at", since).limit(1);
+      if ((human ?? []).length) {
+        await admin.from("voice_calls").update({ status: "skipped", skip_reason: "A recruiter already spoke to them" }).eq("id", r.id);
+        if (r.callback_log_id) await admin.from("call_logs").update({ callback_done: true }).eq("id", r.callback_log_id);
+        continue;
+      }
+      try {
+        const webhookUrl = `${origin}/api/voice/webhook?p=${provider.name}&s=${encodeURIComponent(secret)}`;
+        const res = await provider.placeCall({ callId: r.id, phone: `+91${key}`, plan: r.plan, webhookUrl, variables: buildCallVariables(r.plan, c, camp) });
+        await admin.from("voice_calls").update({ status: "dialing", attempts: r.attempts + 1, last_attempt_at: now.toISOString(), next_attempt_at: null, provider_call_id: res.providerCallId }).eq("id", r.id);
+        if (r.callback_log_id) await admin.from("call_logs").update({ callback_done: true }).eq("id", r.callback_log_id);
+        available -= budget.reservePerCall;
+        placed++;
+      } catch (e) {
+        notes.push(e instanceof Error ? e.message : "A call could not be placed.");
+        // Do not hammer the vendor every few minutes if it is refusing.
+        await admin.from("voice_calls").update({ next_attempt_at: new Date(now.getTime() + 30 * 60_000).toISOString() }).eq("id", r.id);
+      }
+    }
+    await admin.from("voice_campaigns").update({ status: "running" }).eq("id", camp.id).eq("status", "approved");
+  }
+  return { placed, notes };
+}
+
+export { callCost };

@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronUp, Download, Loader2, Pause, Phone, Play, X
 import type { VoiceCandidate } from "@/lib/voice/campaign";
 import type { CallPlan, GapKey } from "@/lib/voice/plan";
 import type { VoiceOutcome } from "@/lib/voice/read";
+import { VoiceBudget } from "./voice-budget";
 
 export type VoiceCampaignRow = { id: string; name: string; status: string; name_company: boolean; created_at: string; approved_at: string | null; role_brief: string | null; role_brief_ai: boolean };
 export type VoiceCall = {
@@ -19,6 +20,8 @@ export type VoiceCall = {
   outcome: VoiceOutcome | null;
   applied_at: string | null;
   transcript: string | null;
+  next_attempt_at: string | null;
+  is_callback: boolean;
   candidates: { full_name: string | null } | null;
 };
 
@@ -79,9 +82,11 @@ export default function VoicePanel({ mandateId, roleTitle, companyName, candidat
         <Phone className="mt-0.5 h-4 w-4 shrink-0" />
         <div className="min-w-0 flex-1 text-[14px]">
           <p className="font-semibold">{connected ? `Voice agent is connected (${provider}).` : "Setup mode: no calls are placed yet."}</p>
-          <p className="mt-0.5 opacity-90">{connected ? "Approved campaigns are dialled in calling hours: 10am to 7pm India time, Monday to Saturday." : "You can build campaigns, check the script and test a call by pasting a transcript. Calls start once the voice provider is connected and a campaign is approved."}</p>
+          <p className="mt-0.5 opacity-90">{connected ? "Approved campaigns are dialled in calling hours: 11am to 7:30pm India time, Monday to Saturday." : "You can build campaigns, check the script and test a call by pasting a transcript. Calls start once the voice provider is connected and a campaign is approved."}</p>
         </div>
       </div>
+
+      <VoiceBudget />
 
       {msg && <p className={`rounded-lg px-3 py-2 text-[14px] ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700"}`} role="status">{msg.text}</p>}
 
@@ -241,6 +246,8 @@ function CallRow({ call, open, onToggle, busy, run }: { call: VoiceCall; open: b
         <span className="min-w-0 flex-1">
           <span className="text-[14px] font-medium text-slate-900 dark:text-slate-100">{call.candidates?.full_name ?? "Candidate"}</span>
           <span className="ml-2 text-[13px] text-slate-500">{CALL_LABEL[call.status] ?? call.status}{call.skip_reason ? `: ${call.skip_reason}` : ""}{call.attempts ? ` · ${call.attempts} ${call.attempts === 1 ? "try" : "tries"}` : ""}</span>
+          {call.status === "queued" && call.next_attempt_at && <span className="block text-[13px] text-teal-700">{call.is_callback ? "Callback booked for " : "Next try "}{new Date(call.next_attempt_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>}
+          {o?.verdict && <span className={`block text-[13px] ${o.verdict.decision === "call_now" ? "font-semibold text-teal-800" : "text-slate-600"}`}>{o.verdict.headline}{o.verdict.why.length ? `: ${o.verdict.why.slice(0, 3).join("; ")}` : ""}</span>}
           {call.applied_at && o && <span className="block text-[13px] text-emerald-700">Saved: {[o.proposal.interest ? `interest ${o.proposal.interest.level.replace("_", " ")}` : null, o.extra.inTouchWithClient === "yes" ? "already in touch with the company" : null, o.extra.interviewedByClient === "yes" ? "interviewed there before" : null, o.extra.doNotCall ? "asked not to be called" : null].filter(Boolean).join(" · ") || "summary"}</span>}
         </span>
         {open ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}

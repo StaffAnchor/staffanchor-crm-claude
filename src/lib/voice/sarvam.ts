@@ -1,6 +1,7 @@
 import { parseCtcLakhs } from "@/lib/whatsapp-bot/parse";
 import { emptyExtra, emptyProposal, type VoiceExtra, type VoiceOutcome, type VoiceVerdict } from "@/lib/voice/read";
 import type { NormalizedEvent } from "@/lib/voice/provider";
+import type { CallPlan } from "@/lib/voice/plan";
 
 // Everything specific to Sarvam in one place. Sarvam dials from a campaign: we hand it a list (a CSV whose columns map onto
 // the agent's variables) and it reports each finished call to our webhook with the variables the agent filled in after the
@@ -78,21 +79,28 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseSarvamCallEnd(body: unknown): SarvamEvent | null {
   if (!body || typeof body !== "object") return null;
   const vars = findVars(body);
-  const providerCallId = findKey(body, ["interaction_id", "job_id", "attempt_id", "call_id", "id"]);
+  // The one-call API reports "attempt_id" (the id its create call returned) and echoes our own id inside webhook_config.metadata.
+  const providerCallId = findKey(body, ["attempt_id", "interaction_id", "job_id", "call_id", "id"]);
   if (!providerCallId) return null;
-  const ident = findKey(body, ["user_identifier", "userIdentifier", "user_id_external"]);
+  const meta = (body as { webhook_config?: { metadata?: { call_id?: unknown } } }).webhook_config?.metadata?.call_id;
+  const ident = (typeof meta === "string" ? meta : undefined) ?? findKey(body, ["user_identifier", "userIdentifier", "user_id_external"]);
+  const turns = (body as { interaction_transcript?: unknown }).interaction_transcript;
+  const transcriptFromTurns = Array.isArray(turns)
+    ? turns.map((t) => t as { role?: unknown; en_text?: unknown }).filter((t) => typeof t.en_text === "string").map((t) => `${t.role === "user" ? "Candidate" : "Agent"}: ${t.en_text}`).join("\n")
+    : undefined;
   const duration = Number(findKey(body, ["duration_in_seconds", "duration_s", "duration"]) ?? NaN);
   const connectivity = (findKey(body, ["connectivity_status", "call_status", "status"]) ?? "").toLowerCase();
   const failure = (findKey(body, ["failure_reason"]) ?? "").toLowerCase();
   let status: NormalizedEvent["status"] = "completed";
-  if (/no.?answer|not.?connected|unanswered/.test(connectivity) || /no.?answer|busy|unreachable/.test(failure)) status = "no_answer";
+  if (/no.?answer|not.?connected|unanswered|^busy$/.test(connectivity) || /no.?answer|busy|unreachable/.test(failure)) status = "no_answer";
   else if (/fail|error/.test(connectivity) && !vars) status = "failed";
   return {
     providerCallId,
     callId: ident && UUID.test(ident) ? ident : undefined,
     status,
     durationS: Number.isFinite(duration) ? duration : undefined,
-    transcript: findKey(body, ["transcript_text", "transcript"]),
+    transcript: transcriptFromTurns || findKey(body, ["transcript_text", "transcript"]),
+    failure: failure || undefined,
     recordingUrl: findKey(body, ["audio_url", "recording_url"]),
     startedAt: findKey(body, ["start_datetime_iso", "started_at"]),
     endedAt: findKey(body, ["end_datetime_iso", "ended_at"]),
@@ -183,8 +191,14 @@ export function outcomeFromVars(v: SarvamVars, ctx: { recommendation?: string | 
 export function callbackFromText(text: string | null, now = new Date()): Date {
   const IST = 5.5 * 3600 * 1000;
   const local = new Date(now.getTime() + IST);
-  const t = (text ?? "").toLowerCase();
-  let dayShift = /tomorrow/.test(t) ? 1 : /today|tonight|this (evening|afternoon)/.test(t) ? 0 : 1;
+  // "two thirty" is read as 2:30 in case the agent wrote the time in words.
+  const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  const MIN: Record<string, string> = { thirty: "30", fifteen: "15", "forty five": "45", "forty-five": "45" };
+  const t = (text ?? "").toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?:\s+(thirty|fifteen|forty[ -]five))?/g, (_, h: string, m?: string) => `${NUM[h]}${m ? ":" + MIN[m] : ""}`);
+  const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const named = DAYS.findIndex((d) => t.includes(d) || t.includes(d.slice(0, 3) + " ") || t.endsWith(d.slice(0, 3)));
+  let dayShift = /day after tomorrow/.test(t) ? 2 : /tomorrow/.test(t) ? 1 : /today|tonight|this (evening|afternoon)/.test(t) ? 0 : 1;
+  if (named >= 0 && !/tomorrow|today/.test(t)) dayShift = (named - local.getUTCDay() + 7) % 7; // 0 = today, if the time is still ahead
   let hour = 11;
   let minute = 0;
   const m = t.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
@@ -197,9 +211,29 @@ export function callbackFromText(text: string | null, now = new Date()): Date {
     if (hour > 23) hour = 11;
   } else if (/evening/.test(t)) hour = 18;
   else if (/afternoon/.test(t)) hour = 15;
-  else if (/morning/.test(t)) hour = 10;
-  const target = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + dayShift, hour, minute) - IST;
-  // A time already past today rolls to tomorrow.
-  if (target <= now.getTime()) dayShift += 1;
-  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + dayShift, hour, minute) - IST);
+  else if (/morning/.test(t)) hour = 11;
+  const at = (shift: number) => new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + shift, hour, minute) - IST);
+  // A time already past rolls forward: a named weekday by a week, anything else by a day.
+  if (at(dayShift).getTime() <= now.getTime()) dayShift += named >= 0 && !/tomorrow|today/.test(t) ? 7 : 1;
+  return at(dayShift);
+}
+
+/** The values the agent is told at the start of a call. The names match the agent's own variables in Sarvam. */
+export function buildCallVariables(
+  plan: CallPlan,
+  cand: { current_job_title: string | null; current_employer: string | null; total_experience_years: number | null },
+  camp: { name_company: boolean; role_brief: string | null }
+): Record<string, string> {
+  const summary: string[] = [];
+  if (cand.current_job_title || cand.current_employer) summary.push(`Currently ${[cand.current_job_title, cand.current_employer && `at ${cand.current_employer}`].filter(Boolean).join(" ")}`);
+  if (cand.total_experience_years != null) summary.push(`About ${cand.total_experience_years} years of experience`);
+  return {
+    user_name: plan.firstName,
+    role_title: plan.roleTitle,
+    work_location: plan.cities.join(" or "),
+    // Only when this campaign may name the company; the agent still keeps it back until the person is open.
+    hiring_company: camp.name_company ? (plan.companyName ?? "") : "",
+    candidate_cv_summary: summary.join(". "),
+    role_brief: camp.role_brief ?? "",
+  };
 }

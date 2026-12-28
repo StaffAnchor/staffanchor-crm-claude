@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient as createAdmin } from "@supabase/supabase-js";
 import { getProvider } from "@/lib/voice/provider";
-import { RECORDING_DAYS } from "@/lib/voice/policy";
+import { MAX_ATTEMPTS, RECORDING_DAYS, clampToWindow } from "@/lib/voice/policy";
+import { callCost, loadSettings } from "@/lib/voice/budget";
 import { readVoiceCall } from "@/lib/voice/read";
 import { applyVoiceOutcome } from "@/lib/voice/apply";
 import { callbackFromText, outcomeFromVars, type SarvamVars } from "@/lib/voice/sarvam";
@@ -14,7 +15,9 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const secret = process.env.VOICE_WEBHOOK_SECRET;
   if (!secret) return NextResponse.json({ error: "Not configured" }, { status: 503 });
-  if (req.headers.get("x-voice-secret") !== secret) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
+  // Sarvam's one-call API cannot send a custom header, so the secret travels in the address we gave it (header also accepted).
+  const given = req.headers.get("x-voice-secret") ?? new URL(req.url).searchParams.get("s");
+  if (given !== secret) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) return NextResponse.json({ error: "Not configured" }, { status: 503 });
   const admin = createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false } });
@@ -32,16 +35,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not a call event" }, { status: 400 });
   }
 
-  const sel = "id, candidate_id, mandate_id, attempts, applied_at, voice_campaigns(status, name_company, created_by)";
+  const sel = "id, candidate_id, mandate_id, attempts, applied_at, cost_inr, is_callback, last_result_id, voice_campaigns(status, name_company, created_by)";
   let { data } = await admin.from("voice_calls").select(sel).eq("provider_call_id", ev.providerCallId).maybeSingle();
   // Sarvam dials from a list we exported, so the result finds its call by the identifier we put in that list.
   if (!data && ev.callId) ({ data } = await admin.from("voice_calls").select(sel).eq("id", ev.callId).maybeSingle());
-  const call = data as unknown as { id: string; candidate_id: string; mandate_id: string; attempts: number; applied_at: string | null; voice_campaigns: { status: string; name_company: boolean; created_by: string | null } | null } | null;
+  const call = data as unknown as { id: string; candidate_id: string; mandate_id: string; attempts: number; applied_at: string | null; cost_inr: number | null; is_callback: boolean; last_result_id: string | null; voice_campaigns: { status: string; name_company: boolean; created_by: string | null } | null } | null;
   if (!call) {
     await log("No matching call");
     return NextResponse.json({ error: "Unknown call" }, { status: 404 });
   }
+  // The vendor may deliver the same result twice: count its cost and act on it once.
+  if (call.last_result_id === ev.providerCallId) {
+    await log("Repeat delivery, ignored", call.id);
+    return NextResponse.json({ ok: true, repeat: true });
+  }
   await log("Matched", call.id);
+  const settings = await loadSettings(admin);
 
   const patch: Record<string, unknown> = { status: ev.status === "completed" ? "completed" : ev.status, provider_call_id: ev.providerCallId };
   if (ev.durationS != null) patch.duration_s = Math.round(ev.durationS);
@@ -53,15 +62,18 @@ export async function POST(req: Request) {
     patch.recording_expires_at = new Date(Date.now() + RECORDING_DAYS * 86_400_000).toISOString();
   }
   // Not answered: try again in the next calling window, up to three attempts in all.
-  if (ev.status === "no_answer") {
-    if (call.attempts < 3) {
-      patch.status = "queued";
-      patch.next_attempt_at = new Date(Date.now() + 4 * 3_600_000).toISOString();
-    }
+  const retryAt = () => clampToWindow(new Date(Date.now() + 3 * 3_600_000)).toISOString();
+  if (ev.status === "no_answer" && call.attempts < MAX_ATTEMPTS) {
+    patch.status = "queued";
+    patch.next_attempt_at = retryAt();
   }
+  if (ev.status === "failed") patch.skip_reason = (ev.failure ?? "The call could not be placed").slice(0, 200);
+  patch.cost_inr = Number(call.cost_inr ?? 0) + callCost(ev.status === "in_progress" ? "completed" : ev.status, ev.durationS, settings.rate_per_min_inr);
+  patch.last_result_id = ev.providerCallId;
   await admin.from("voice_calls").update(patch).eq("id", call.id);
 
   let applied = false;
+  let scheduled: string | null = null;
   const running = call.voice_campaigns && ["approved", "running"].includes(call.voice_campaigns.status);
   // Structured result from the agent itself: no transcript reading needed.
   if (ev.status === "completed" && ev.vars && running && !call.applied_at) {
@@ -71,15 +83,27 @@ export async function POST(req: Request) {
     const outcome = outcomeFromVars(vars, { recommendation });
     await applyVoiceOutcome(admin, call, ev.transcript ?? outcome.proposal.summary, outcome);
     applied = true;
-    // A callback the person asked for goes onto the Chaser list of whoever made the campaign.
     const owner = call.voice_campaigns?.created_by;
-    if (outcome.extra.answered === "not_now" && owner) {
-      await admin.from("call_logs").insert({
-        candidate_id: call.candidate_id, mandate_id: call.mandate_id, recruiter_id: owner,
-        started_at: ev.startedAt ?? new Date().toISOString(), finished_at: ev.endedAt ?? new Date().toISOString(),
-        outcome: "spoke", next_step: "callback", callback_at: callbackFromText(outcome.extra.callbackTime).toISOString(), callback_done: false,
-        note: `Voice agent: asked to be called ${outcome.extra.callbackTime ?? "later"}.`, source: "voice_agent",
-      });
+    if (outcome.extra.answered === "not_now") {
+      // They asked to be called later: book that time (moved into calling hours) and let the scheduler place the call.
+      const when = clampToWindow(callbackFromText(outcome.extra.callbackTime));
+      let logId: string | null = null;
+      if (owner) {
+        // A safety net for the recruiter: if the agent has not called by half an hour after the time, it shows on the Chaser list.
+        const { data: lg } = await admin.from("call_logs").insert({
+          candidate_id: call.candidate_id, mandate_id: call.mandate_id, recruiter_id: owner,
+          started_at: ev.startedAt ?? new Date().toISOString(), finished_at: ev.endedAt ?? new Date().toISOString(),
+          outcome: "spoke", next_step: "callback", callback_at: new Date(when.getTime() + 30 * 60_000).toISOString(), callback_done: false,
+          note: `Voice agent: asked to be called ${outcome.extra.callbackTime ?? "later"}. The agent will call again at ${when.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.`, source: "voice_agent",
+        }).select("id").single();
+        logId = (lg as { id: string } | null)?.id ?? null;
+      }
+      await admin.from("voice_calls").update({ status: "queued", next_attempt_at: when.toISOString(), is_callback: true, applied_at: null, callback_log_id: logId }).eq("id", call.id);
+      scheduled = when.toISOString();
+    } else if (outcome.verdict?.decision === "agent_retry" && call.attempts < MAX_ATTEMPTS) {
+      // Voicemail or a poor line: try again in the next calling window.
+      await admin.from("voice_calls").update({ status: "queued", next_attempt_at: retryAt(), applied_at: null }).eq("id", call.id);
+      scheduled = "retry";
     }
   } else if (ev.status === "completed" && ev.transcript && running && !call.applied_at) {
     let clientName: string | null = null;
@@ -93,5 +117,5 @@ export async function POST(req: Request) {
       applied = true;
     }
   }
-  return NextResponse.json({ ok: true, applied });
+  return NextResponse.json({ ok: true, applied, scheduled });
 }

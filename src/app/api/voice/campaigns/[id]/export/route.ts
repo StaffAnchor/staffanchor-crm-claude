@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireVoiceStaff } from "@/lib/voice/auth";
 import { phoneKey } from "@/lib/whatsapp-bot/engine";
-import { buildCohortCsv, COHORT_TRANSFORMATION, type CohortRow } from "@/lib/voice/sarvam";
+import { buildCallVariables, buildCohortCsv, COHORT_TRANSFORMATION, type CohortRow } from "@/lib/voice/sarvam";
 import type { CallPlan } from "@/lib/voice/plan";
 
 export const runtime = "nodejs";
@@ -42,20 +42,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       await who.admin.from("voice_calls").update({ status: cand?.voice_opt_out_at ? "opted_out" : "skipped", skip_reason: reason }).eq("id", r.id);
       continue;
     }
-    const summary: string[] = [];
-    if (cand.current_job_title || cand.current_employer) summary.push(`Currently ${[cand.current_job_title, cand.current_employer && `at ${cand.current_employer}`].filter(Boolean).join(" ")}`);
-    if (cand.total_experience_years != null) summary.push(`About ${cand.total_experience_years} years of experience`);
-    out.push({
-      phone: `+91${key}`,
-      call_id: r.id,
-      user_name: r.plan.firstName,
-      role_title: r.plan.roleTitle,
-      work_location: r.plan.cities.join(" or "),
-      // Only when this campaign is allowed to name the company; the agent still keeps it back until the person is open.
-      hiring_company: c.name_company ? (r.plan.companyName ?? "") : "",
-      candidate_cv_summary: summary.join(". "),
-      role_brief: c.role_brief ?? "",
-    });
+    out.push({ phone: `+91${key}`, call_id: r.id, ...(buildCallVariables(r.plan, cand, c) as Omit<CohortRow, "phone" | "call_id">) });
     handed.push(r.id);
   }
   if (handed.length) {
