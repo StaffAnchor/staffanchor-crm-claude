@@ -45,7 +45,7 @@ export default async function VendorScorecardPage() {
     <div className="max-w-[1100px] mx-auto px-5 py-6">
       <h1 className="text-[20px] font-semibold text-slate-900">My Scorecard</h1>
       <p className="text-[14px] text-slate-500 mt-0.5 mb-5">
-        Your own submission-to-placement performance across every mandate you've worked.
+        Your own submission-to-placement performance across every mandate you&apos;ve worked.
       </p>
 
       {error && (

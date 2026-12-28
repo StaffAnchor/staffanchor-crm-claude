@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import LiveClock from "@/components/ui/live-clock";
+import NotificationBell from "@/app/(dashboard)/notification-bell";
 
 function VendorSignOutButton() {
   const supabase = createClient();
@@ -25,6 +26,7 @@ const NAV_LINKS = [
   { href: "/vendor/candidates", label: "My Candidates" },
   { href: "/vendor/submissions", label: "My Submissions" },
   { href: "/vendor/scorecard", label: "My Scorecard" },
+  { href: "/vendor/commissions", label: "Commissions" },
   { href: "/vendor/payout", label: "Payout details" },
   { href: "/vendor/inbox", label: "Priority Actions" },
 ];
@@ -80,6 +82,10 @@ export default function VendorNav({
         <div className="flex-1" />
 
         <LiveClock />
+
+        <div className="[&>div>button]:text-slate-300 [&>div>button:hover]:bg-white/10 [&>div>button:hover]:text-white">
+          <NotificationBell />
+        </div>
 
         <span className="text-[13px] text-slate-400 hidden sm:block">{fullName ?? email}</span>
         <VendorSignOutButton />

@@ -109,12 +109,12 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
       <ul>
         {rows.slice(0, shown).map((m) => {
           const meta = [m.client_name, m.city, m.category ? CATEGORY_LABEL[m.category] ?? m.category : null].filter(Boolean).join(" · ");
-          const counts = [
-            `${m.linked} in the pipeline`,
-            m.submitted > 0 ? `${m.submitted} sent to the client` : null,
-            m.headcount > 1 ? `${m.placed} of ${m.headcount} filled` : null,
-            m.status === "open" || m.status === "draft" ? `${m.daysOpen}d ${m.status === "draft" ? "old" : "open"}` : null,
-          ].filter(Boolean).join(" · ");
+          const stats: { label: string; value: string; muted: boolean }[] = [
+            { label: "Pipeline", value: String(m.linked), muted: m.linked === 0 },
+            { label: "Sent", value: String(m.submitted), muted: m.submitted === 0 },
+            ...(m.headcount > 1 ? [{ label: "Filled", value: `${m.placed}/${m.headcount}`, muted: m.placed === 0 }] : []),
+            ...(m.status === "open" || m.status === "draft" ? [{ label: m.status === "draft" ? "Age" : "Open", value: `${m.daysOpen}d`, muted: false }] : []),
+          ];
           const initial = (m.client_name || "?").trim().charAt(0).toUpperCase();
           const isSel = selected.has(m.id);
           return (
@@ -133,15 +133,26 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
                     <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
                   </div>
                 </div>
-                <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300 lg:mt-0">
-                  {counts}
-                  {m.applied48 > 0 && (
-                    <Link href={`/mandates/${m.id}?stage=applied48`} className="relative z-10 ml-2 inline-flex items-center rounded-full bg-teal-600 px-2.5 py-0.5 text-[13px] font-semibold text-white hover:bg-teal-700" title="Show the people who applied in the last 48 hours">
-                      {m.applied48} applied in 48h
-                    </Link>
+                <div className="mt-2 lg:mt-0">
+                  <dl className="flex gap-5 tabular-nums">
+                    {stats.map((x) => (
+                      <div key={x.label} className="min-w-[2.75rem]">
+                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{x.label}</dt>
+                        <dd className={`text-[17px] font-semibold leading-tight ${x.muted ? "text-slate-300 dark:text-slate-600" : "text-slate-900 dark:text-slate-100"}`}>{x.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {(m.applied48 > 0 || m.status !== "open") && (
+                    <p className="mt-1.5 flex flex-wrap items-center gap-2">
+                      {m.applied48 > 0 && (
+                        <Link href={`/mandates/${m.id}?stage=applied48`} className="relative z-10 inline-flex items-center rounded-full bg-teal-600 px-2.5 py-0.5 text-[13px] font-semibold text-white hover:bg-teal-700" title="Show the people who applied in the last 48 hours">
+                          {m.applied48} applied in 48h
+                        </Link>
+                      )}
+                      {m.status !== "open" && <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${m.status === "on_hold" ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"}`}>{STATUS_WORD[m.status] ?? m.status}{m.is_archived ? ", archived" : ""}</span>}
+                    </p>
                   )}
-                  {m.status !== "open" && <span className={`ml-2 ${m.status === "on_hold" ? "text-amber-700 dark:text-amber-300" : "text-slate-500"}`}>{STATUS_WORD[m.status] ?? m.status}{m.is_archived ? ", archived" : ""}</span>}
-                </p>
+                </div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     {(m.signals.length > 0 || m.staffNames.length === 0) && (

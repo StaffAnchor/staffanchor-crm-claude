@@ -9,14 +9,16 @@ import PartnerApplicationsList from "../mandates/[id]/partner-applications-list"
 import PartnerAccessButton from "../mandates/[id]/partner-access-button";
 import { SubmissionsToCheck, SubmissionRecord, type SubmissionRow } from "./submissions-review";
 import InterestsList, { type InterestRow } from "./interests-list";
+import CommissionsBoard, { type CommissionRow } from "./commissions-board";
 import OnboardingBoard, { type OverviewRow, type PayoutRow } from "./onboarding-board";
 import { VISIBILITY_LABEL, type PartnerApplicationRow, type Visibility } from "@/lib/partner-network";
 
-type View = "review" | "roles" | "onboarding" | "partners" | "candidates";
+type View = "review" | "roles" | "onboarding" | "commissions" | "partners" | "candidates";
 const VIEWS: { key: View; label: string }[] = [
   { key: "review", label: "To review" },
   { key: "roles", label: "Roles" },
   { key: "onboarding", label: "Onboarding" },
+  { key: "commissions", label: "Commissions" },
   { key: "partners", label: "Partners" },
   { key: "candidates", label: "Candidates" },
 ];
@@ -37,7 +39,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (me?.role !== "admin") redirect("/candidates");
 
-  const [{ data: overviewData }, { data: toCheckData }, { data: pendingApps }, { data: roleApps }, { data: interestData }, { data: payoutData }] = await Promise.all([
+  const [{ data: overviewData }, { data: toCheckData }, { data: pendingApps }, { data: roleApps }, { data: interestData }, { data: payoutData }, { data: commissionData }, { data: activityData }] = await Promise.all([
     supabase.rpc("admin_partner_overview"),
     supabase.rpc("admin_list_partner_submissions", { p_outcome: "needs_review", p_limit: 100 }),
     supabase
@@ -52,6 +54,8 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       .eq("status", "interested")
       .order("created_at", { ascending: false }),
     supabase.rpc("admin_payout_overview"),
+    supabase.rpc("admin_partner_commissions"),
+    supabase.rpc("admin_partner_role_activity"),
   ]);
   const payout: Record<string, PayoutRow> = {};
   for (const p of (payoutData ?? []) as PayoutRow[]) payout[p.agency_id] = p;
@@ -67,7 +71,12 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
 
   const toReview = (pendingApps ?? []).length + roleApplications.length + interests.length + toCheck.length;
   const needAgreement = overview.filter((o) => o.agreement_status !== "accepted").length + payoutToReview;
-  const counts: Partial<Record<View, number>> = { review: toReview, onboarding: needAgreement };
+  const commissions = (commissionData ?? []) as CommissionRow[];
+  const commissionsNeedYou = commissions.filter((c) => c.status === "awaiting_approval" || c.status === "on_hold").length;
+  type Activity = { mandate_id: string; partner_name: string; sent: number; with_client: number; interviewing: number; placed: number; waiting_review: number };
+  const activity = new Map<string, Activity[]>();
+  for (const a of (activityData ?? []) as Activity[]) activity.set(a.mandate_id, [...(activity.get(a.mandate_id) ?? []), a]);
+  const counts: Partial<Record<View, number>> = { review: toReview, onboarding: needAgreement, commissions: commissionsNeedYou };
 
   let body: React.ReactNode = null;
 
@@ -113,7 +122,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       supabase
         .from("mandates")
         .select("id, role_title, client_name, status, partner_visibility, partner_commission_pct, partner_guarantee_days, partner_apply_deadline, partner_max_submissions")
-        .in("status", ["open", "draft", "paused"])
+        .in("status", ["open", "draft", "on_hold"])
         .order("created_at", { ascending: false })
         .limit(300),
       supabase.from("mandate_assignments").select("mandate_id"),
@@ -151,6 +160,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         </td>
         <td className="px-4 py-3 tabular-nums text-[13px] text-slate-600 dark:text-slate-400">
           {working.get(m.id) ?? 0} working{(waiting.get(m.id) ?? 0) > 0 && <span className="ml-1 text-amber-700">+{waiting.get(m.id)} asked</span>}
+          {(activity.get(m.id) ?? []).filter((a) => a.sent > 0).map((a) => (
+            <span key={a.partner_name} className="mt-0.5 block text-xs text-slate-500">{a.partner_name}: {a.sent} sent, {a.with_client} with client{a.placed > 0 ? `, ${a.placed} placed` : ""}{a.waiting_review > 0 ? `, ${a.waiting_review} to check` : ""}</span>
+          ))}
         </td>
         <td className="px-4 py-3 text-right"><PartnerAccessButton mandateId={m.id} label={m.partner_visibility === "internal" ? "Open for partners" : "Edit terms"} /></td>
       </tr>
@@ -193,6 +205,8 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         <OnboardingBoard rows={overview} payout={payout} />
       </div>
     );
+  } else if (view === "commissions") {
+    body = <CommissionsBoard rows={commissions} />;
   } else if (view === "partners") {
     const [{ data: scorecards }, { data: freelancers }] = await Promise.all([
       supabase.rpc("get_vendor_agency_scorecards"),

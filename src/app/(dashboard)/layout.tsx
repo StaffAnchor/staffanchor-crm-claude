@@ -80,15 +80,16 @@ export default async function DashboardLayout({
   ];
   let partnersWaiting = 0;
   if (profile?.role === "admin") {
-    const [a, b, c, d, e] = await Promise.all([
+    const [a, b, c, d, e, f] = await Promise.all([
       supabase.from("vendor_applications").select("id", { count: "exact", head: true }).eq("status", "applied"),
       supabase.from("partner_role_applications").select("id", { count: "exact", head: true }).eq("status", "applied"),
       supabase.from("partner_role_interests").select("id", { count: "exact", head: true }).eq("status", "interested"),
       supabase.from("partner_submissions").select("id", { count: "exact", head: true }).eq("outcome", "needs_review"),
       supabase.rpc("admin_payout_overview"),
+      supabase.rpc("admin_commission_attention"),
     ]);
     const payoutWaiting = ((e.data ?? []) as { status: string; change_pending: boolean }[]).filter((p) => p.status === "submitted" || p.change_pending).length;
-    partnersWaiting = (a.count ?? 0) + (b.count ?? 0) + (c.count ?? 0) + (d.count ?? 0) + payoutWaiting;
+    partnersWaiting = (a.count ?? 0) + (b.count ?? 0) + (c.count ?? 0) + (d.count ?? 0) + payoutWaiting + (typeof f.data === "number" ? f.data : 0);
   }
   const adminLinks =
     profile?.role === "admin"

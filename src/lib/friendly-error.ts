@@ -16,7 +16,7 @@ export function friendlyVendorError(raw: string | null | undefined, context?: st
 
   const lower = raw.toLowerCase();
   // Messages our own database functions write for partners are already plain English: show them as they are.
-  const own = ["reached the number of candidates", "valid email address for the candidate", "enter the candidate", "not assigned to this mandate", "already submitted this candidate", "already been submitted for this role"];
+  const own = ["reached the number of candidates", "valid email address for the candidate", "enter the candidate", "not assigned to this mandate", "already submitted this candidate", "already been submitted for this role", "not taking new candidates", "accept the partner agreement"];
   if (own.some((t) => lower.includes(t))) return raw;
   if (lower.includes("permission denied") || lower.includes("rls") || lower.includes("row-level security")) {
     return "You don't have access to this. If that seems wrong, reach out to your StaffAnchor recruiter.";
