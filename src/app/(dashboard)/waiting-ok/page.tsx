@@ -64,7 +64,10 @@ export default async function ToDoPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 px-5 py-6">
-      <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">To do</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">To do</h1>
+        <Link href="/agents" className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">Agents: briefs and chasers</Link>
+      </div>
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-[14px] text-rose-700">Couldn&apos;t load the list. Reload to try again.</p>}
       <section className="space-y-5">
         <h2 className="text-[17px] font-bold text-slate-900 dark:text-slate-100">Your turn <span className="font-normal text-slate-400">{count}</span></h2>

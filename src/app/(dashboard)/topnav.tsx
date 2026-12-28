@@ -19,7 +19,7 @@ type NavLink = { href: string; label: string; enabled: boolean };
 const NAV_GROUPS: { id: string; label: string; items: string[]; also?: string[] }[] = [
   // Each heading is its own place. Pages that belong to one but have no tab of their own (`also`) keep the right heading lit.
   { id: "home", label: "Home", items: ["/home"], also: ["/today", "/tasks"] },
-  { id: "todo", label: "To do", items: ["/waiting-ok"] },
+  { id: "todo", label: "To do", items: ["/waiting-ok"], also: ["/agents"] },
   { id: "roles", label: "Roles", items: ["/mandates"], also: ["/interviews", "/hiring", "/sales", "/retention"] },
   { id: "clients", label: "Clients", items: ["/clients"], also: ["/client-acquisition", "/employer-inquiries"] },
   { id: "people", label: "People", items: ["/candidates"], also: ["/saas-practice", "/referrals", "/recommended"] },
