@@ -23,7 +23,7 @@ const input = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text
 
 // Opens a role to recruitment partners, or keeps it internal. Admin only. The commission and guarantee are fixed once a
 // partner has applied, so what a partner saw when they applied is what they are paid on.
-export default function PartnerAccessButton({ mandateId }: { mandateId: string }) {
+export default function PartnerAccessButton({ mandateId, label = "Open for partners" }: { mandateId: string; label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<Loaded | null>(null);
@@ -97,7 +97,7 @@ export default function PartnerAccessButton({ mandateId }: { mandateId: string }
         }}
         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-[13px] font-medium px-3 py-1.5 transition-colors"
       >
-        <Handshake className="w-3.5 h-3.5" /> Open for partners
+        <Handshake className="w-3.5 h-3.5" /> {label}
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sm:p-6" onClick={() => setOpen(false)}>

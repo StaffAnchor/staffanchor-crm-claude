@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BadgeCheck, Briefcase, CalendarClock, CheckCircle2, ChevronDown, Clock, EyeOff, FileUp, Loader2, Lock, MapPin, ShieldCheck, Sparkles, Users, Wallet, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Briefcase, CalendarClock, CheckCircle2, ChevronDown, Clock, EyeOff, FileText, FileUp, Loader2, Lock, MapPin, ShieldCheck, Sparkles, Users, Wallet, X } from "lucide-react";
 import { commissionFor, formatRupees, payRange, percentText } from "@/lib/partner-network";
 import { experienceText } from "@/lib/public-listing";
 
@@ -26,6 +26,16 @@ export type PublicRole = {
   posted_at: string | null;
 };
 
+// Everything about the role a recruiter needs to start sourcing. Public: the server removes the client's name from every field.
+export type RoleBrief = {
+  level?: string; work_mode?: string; working_days?: string; shift?: string; week_off?: string; reports_to?: string;
+  team_handling?: string; team_size?: string; headcount?: number; sales_cycle?: string; deal_currency?: string; deal_size?: string;
+  company_size?: string; urgent?: boolean; own_device?: boolean; languages?: string[]; sells_to?: string[]; preferred_industries?: string[];
+  selling_style?: string; customer_profile?: string; must_haves?: string[]; good_to_haves?: string[];
+  first_3_months?: string; first_6_months?: string; first_year?: string;
+  jd_overview?: string; jd_responsibilities?: string; jd_profile?: string; jd_pay?: string;
+};
+
 type State = { stage: "visitor" } | { stage: "verified"; name: string; email: string } | { stage: "member"; name: string; email: string };
 
 const nice = (v: string) => {
@@ -41,7 +51,7 @@ async function post(url: string, body: unknown) {
   return { ok: res.ok && json.ok !== false, error: json.error ?? "Something went wrong. Please try again.", signIn: !!json.signIn };
 }
 
-export default function PartnerNetwork({ roles, state, applied }: { roles: PublicRole[]; state: State; applied: string[] }) {
+export default function PartnerNetwork({ roles, state, applied, briefs }: { roles: PublicRole[]; state: State; applied: string[]; briefs: Record<string, RoleBrief> }) {
   const router = useRouter();
   const member = state.stage === "member";
   const [joinOpen, setJoinOpen] = useState(false);
@@ -179,7 +189,7 @@ export default function PartnerNetwork({ roles, state, applied }: { roles: Publi
         ) : (
           <div className="mt-6 grid gap-5 md:grid-cols-2">
             {shown.map((r) => (
-              <RoleCard key={r.mandate_id} role={r} member={member} applied={applied.includes(r.mandate_id) || justApplied.includes(r.mandate_id)} autoOpen={member && wantRole === r.mandate_id} onNeedJoin={() => open(r.mandate_id)} onApplied={() => setJustApplied((a) => [...a, r.mandate_id])} />
+              <RoleCard key={r.mandate_id} role={r} brief={briefs[r.mandate_id] ?? null} member={member} applied={applied.includes(r.mandate_id) || justApplied.includes(r.mandate_id)} autoOpen={member && wantRole === r.mandate_id} onNeedJoin={() => open(r.mandate_id)} onApplied={() => setJustApplied((a) => [...a, r.mandate_id])} />
             ))}
           </div>
         )}
@@ -213,8 +223,9 @@ export default function PartnerNetwork({ roles, state, applied }: { roles: Publi
   );
 }
 
-function RoleCard({ role, member, applied, autoOpen, onNeedJoin, onApplied }: { role: PublicRole; member: boolean; applied: boolean; autoOpen: boolean; onNeedJoin: () => void; onApplied: () => void }) {
+function RoleCard({ role, brief, member, applied, autoOpen, onNeedJoin, onApplied }: { role: PublicRole; brief: RoleBrief | null; member: boolean; applied: boolean; autoOpen: boolean; onNeedJoin: () => void; onApplied: () => void }) {
   const [form, setForm] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const [pitch, setPitch] = useState("");
   const [busy, setBusy] = useState(false);
@@ -253,6 +264,11 @@ function RoleCard({ role, member, applied, autoOpen, onNeedJoin, onApplied }: { 
         {role.category && <span className="rounded-full bg-slate-50 px-2.5 py-1 ring-1 ring-slate-200">{nice(role.category)}</span>}
       </div>
       {role.overview && <p className="mt-3 line-clamp-3 text-[14px] leading-relaxed text-slate-600">{role.overview}</p>}
+      {brief && (
+        <button onClick={() => setBriefOpen(true)} className="mt-3 inline-flex items-center gap-1.5 self-start text-[14px] font-medium text-teal-700 hover:text-teal-600">
+          <FileText className="h-4 w-4" /> See who to look for and the full JD
+        </button>
+      )}
 
       {/* Payout: shown only to a registered visitor. For everyone else the server sent nothing, so this is a picture of a lock. */}
       {member && role.commission_pct !== null && role.guarantee_days !== null ? (
@@ -303,7 +319,127 @@ function RoleCard({ role, member, applied, autoOpen, onNeedJoin, onApplied }: { 
           </button>
         )}
       </div>
+      {briefOpen && brief && (
+        <BriefWindow
+          role={role} brief={brief} member={member} applied={applied}
+          onClose={() => setBriefOpen(false)}
+          onApply={() => { setBriefOpen(false); if (member) { setCancelled(false); setForm(true); } else onNeedJoin(); }}
+        />
+      )}
     </article>
+  );
+}
+
+const list = (a?: string[]) => (a ?? []).filter(Boolean);
+
+// The showcase window: the requirement in a form a recruiter can start sourcing from in a minute, then the complete JD.
+function BriefWindow({ role, brief, member, applied, onClose, onApply }: { role: PublicRole; brief: RoleBrief; member: boolean; applied: boolean; onClose: () => void; onApply: () => void }) {
+  const pay = payRange(role.budget_min, role.budget_max);
+  const exp = experienceText(role.experience_min, role.experience_max);
+  const place = role.cities?.length ? role.cities.join(", ") : null;
+  const deal = brief.deal_size ? `${brief.deal_currency ? `${brief.deal_currency} ` : ""}${brief.deal_size}` : null;
+  const team = [brief.team_handling && nice(brief.team_handling), brief.team_size].filter(Boolean).join(", ");
+  const hours = [brief.working_days, brief.shift].filter(Boolean).join(", ");
+  const facts: [string, string | null | undefined][] = [
+    ["Level", brief.level ? nice(brief.level) : null],
+    ["Experience", exp],
+    ["Where", [place, brief.work_mode ? nice(brief.work_mode) : null].filter(Boolean).join(", ") || null],
+    ["Candidate pay (fixed)", pay],
+    ["Average deal size", deal],
+    ["Sales cycle", brief.sales_cycle ? nice(brief.sales_cycle) : null],
+    ["Sells to", list(brief.sells_to).map(nice).join(", ") || null],
+    ["Company size", brief.company_size],
+    ["Team", team || null],
+    ["Reports to", brief.reports_to],
+    ["Hours", hours || null],
+    ["Languages", list(brief.languages).join(", ") || null],
+    ["Openings", brief.headcount && brief.headcount > 1 ? String(brief.headcount) : null],
+  ];
+  const must = list(brief.must_haves);
+  const nice2 = list(brief.good_to_haves);
+  const prefer = list(brief.preferred_industries).map(nice);
+  const first: [string, string | undefined][] = [["First 3 months", brief.first_3_months], ["First 6 months", brief.first_6_months], ["First year", brief.first_year]];
+  const para = (t: string) => t.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-6" onClick={onClose}>
+      <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3 border-b border-slate-100 px-6 py-4">
+          <div className="min-w-0">
+            <p className="text-[12px] font-medium uppercase tracking-wide text-teal-700">Role brief{brief.urgent ? " · Hiring urgently" : ""}</p>
+            <h3 className="text-[20px] font-semibold leading-snug tracking-tight">{role.title}</h3>
+            <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-slate-500"><EyeOff className="h-3.5 w-3.5" /> {role.company}</p>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+        </div>
+
+        <div className="min-h-0 space-y-6 overflow-y-auto px-6 py-5">
+          <section>
+            <h4 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">At a glance</h4>
+            <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {facts.filter(([, v]) => v).map(([k, v]) => (
+                <div key={k} className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-2">
+                  <dt className="text-[13px] text-slate-500">{k}</dt>
+                  <dd className="text-right text-[14px] font-medium text-slate-900">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          {(must.length > 0 || nice2.length > 0 || prefer.length > 0 || brief.customer_profile || brief.selling_style) && (
+            <section>
+              <h4 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Who to look for</h4>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                {must.length > 0 && (
+                  <div className="rounded-2xl bg-teal-50 p-4 ring-1 ring-teal-100">
+                    <p className="text-[13px] font-semibold text-teal-900">Must have</p>
+                    <ul className="mt-2 space-y-1.5 text-[14px] text-teal-950">{must.map((m, i) => <li key={i} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />{m}</li>)}</ul>
+                  </div>
+                )}
+                {nice2.length > 0 && (
+                  <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+                    <p className="text-[13px] font-semibold text-slate-800">Nice to have</p>
+                    <ul className="mt-2 space-y-1.5 text-[14px] text-slate-700">{nice2.map((m, i) => <li key={i} className="flex gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />{m}</li>)}</ul>
+                  </div>
+                )}
+              </div>
+              {prefer.length > 0 && <p className="mt-3 text-[14px] text-slate-700"><span className="font-medium text-slate-900">Best sourced from: </span>{prefer.join(", ")}</p>}
+              {brief.customer_profile && <p className="mt-2 text-[14px] text-slate-700"><span className="font-medium text-slate-900">Who they sell to: </span>{brief.customer_profile}</p>}
+              {brief.selling_style && <p className="mt-2 text-[14px] text-slate-700"><span className="font-medium text-slate-900">Selling style: </span>{brief.selling_style}</p>}
+            </section>
+          )}
+
+          {first.some(([, v]) => v) && (
+            <section>
+              <h4 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">What success looks like</h4>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {first.filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k} className="rounded-2xl border border-slate-200 p-3.5"><p className="text-[12px] font-semibold text-teal-700">{k}</p><p className="mt-1 text-[14px] leading-relaxed text-slate-700">{v}</p></div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section>
+            <h4 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Full job description</h4>
+            <div className="mt-3 space-y-5 text-[14px] leading-relaxed text-slate-700">
+              {([["About the role", brief.jd_overview], ["Responsibilities", brief.jd_responsibilities], ["Who we are looking for", brief.jd_profile], ["Pay and benefits", brief.jd_pay]] as [string, string | undefined][]).filter(([, v]) => v).map(([k, v]) => (
+                <div key={k}>
+                  <p className="text-[15px] font-semibold text-slate-900">{k}</p>
+                  <div className="mt-1 space-y-2">{para(v as string).map((t, i) => <p key={i}>{t}</p>)}</div>
+                </div>
+              ))}
+              {!brief.jd_overview && !brief.jd_responsibilities && !brief.jd_profile && <p className="text-slate-500">The complete JD for this role is being finalised.</p>}
+            </div>
+          </section>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+          <p className="max-w-sm text-[13px] text-slate-500">{member ? "Your commission and guarantee for this role are on the role card." : "Register free to see the commission and payout for this role."}</p>
+          {applied ? <span className="text-[14px] font-medium text-emerald-700">Request sent</span> : <button onClick={onApply} className={primary}>{member ? "Become a partner for this role" : "Register to become a partner"} <ArrowRight className="h-4 w-4" /></button>}
+        </div>
+      </div>
+    </div>
   );
 }
 

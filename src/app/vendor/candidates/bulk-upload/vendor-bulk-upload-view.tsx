@@ -25,6 +25,7 @@ type Row = {
   included: boolean;
   submitState: "idle" | "saving" | "saved" | "error";
   submitError?: string;
+  reviewNote?: string;
 };
 
 export default function VendorBulkUploadView({ mandates }: { mandates: { id: string; label: string }[] }) {
@@ -107,7 +108,7 @@ export default function VendorBulkUploadView({ mandates }: { mandates: { id: str
         continue;
       }
       updateRow(row.fileName, { submitState: "saving" });
-      const { error } = await supabase.rpc("vendor_submit_candidate", {
+      const { data: outcome, error } = await supabase.rpc("partner_submit_candidate", {
         p_mandate_id: mandateId,
         p_full_name: row.full_name.trim(),
         p_email: row.email.trim(),
@@ -122,7 +123,12 @@ export default function VendorBulkUploadView({ mandates }: { mandates: { id: str
       if (error) {
         updateRow(row.fileName, { submitState: "error", submitError: friendlyVendorError(error.message, "vendor-bulk-submit") });
       } else {
-        updateRow(row.fileName, { submitState: "saved" });
+        const result = (outcome ?? {}) as { result?: string; message?: string };
+        if (result.result === "duplicate") {
+          updateRow(row.fileName, { submitState: "error", submitError: result.message ?? "This candidate has already been submitted for this role." });
+        } else {
+          updateRow(row.fileName, { submitState: "saved", submitError: undefined, reviewNote: result.result === "review" ? "Under review: we will check this candidate against our records." : undefined });
+        }
       }
     }
     setSubmitting(false);
@@ -236,7 +242,7 @@ export default function VendorBulkUploadView({ mandates }: { mandates: { id: str
                   </label>
                   {row.submitState === "saved" && (
                     <span className="inline-flex items-center gap-1 text-[13px] text-emerald-700">
-                      <Check className="w-3.5 h-3.5" /> Saved
+                      <Check className="w-3.5 h-3.5" /> {row.reviewNote ? "Received" : "Saved"}
                     </span>
                   )}
                 </div>
@@ -252,6 +258,7 @@ export default function VendorBulkUploadView({ mandates }: { mandates: { id: str
                   </p>
                 )}
                 {row.submitError && <p className="text-[13px] text-red-600 mb-2">{row.submitError}</p>}
+                {row.reviewNote && <p className="text-[13px] text-amber-700 mb-2">{row.reviewNote}</p>}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input

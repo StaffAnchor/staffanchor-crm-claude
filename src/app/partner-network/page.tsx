@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { adminDb } from "@/lib/pro-sessions/core";
 import { visitorState } from "@/lib/partner-public";
-import PartnerNetwork, { type PublicRole } from "./partner-network";
+import PartnerNetwork, { type PublicRole, type RoleBrief } from "./partner-network";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,15 @@ export default async function PartnerNetworkPage() {
   const { data } = db ? await db.rpc("get_public_partner_roles", { p_include_payout: member }) : { data: [] };
   const roles = ((data ?? []) as PublicRole[]).map((r) => ({ ...r, budget_min: r.budget_min === null ? null : Number(r.budget_min), budget_max: r.budget_max === null ? null : Number(r.budget_max), commission_pct: r.commission_pct === null ? null : Number(r.commission_pct) }));
 
+  // The practical brief and full JD for each role. Public, and never names the client; the payout is not in it.
+  const { data: briefData } = db ? await db.rpc("get_public_partner_briefs") : { data: [] };
+  const briefs: Record<string, RoleBrief> = {};
+  for (const b of (briefData ?? []) as { mandate_id: string; brief: RoleBrief }[]) briefs[b.mandate_id] = b.brief;
+
   let applied: string[] = [];
   if (db && state.stage === "member") {
     const { data: mine } = await db.from("partner_role_interests").select("mandate_id").eq("application_id", state.applicationId);
     applied = (mine ?? []).map((m: { mandate_id: string }) => m.mandate_id);
   }
-  return <PartnerNetwork roles={roles} state={state.stage === "member" ? { stage: "member", name: state.name, email: state.email } : state} applied={applied} />;
+  return <PartnerNetwork roles={roles} state={state.stage === "member" ? { stage: "member", name: state.name, email: state.email } : state} applied={applied} briefs={briefs} />;
 }

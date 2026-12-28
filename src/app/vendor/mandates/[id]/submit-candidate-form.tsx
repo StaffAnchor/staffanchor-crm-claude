@@ -31,6 +31,7 @@ export default function SubmitCandidateForm({ mandateId }: { mandateId: string }
   // a candidate" button, with a lightweight confirmation next to it, makes
   // the success state unambiguous.
   const [justSubmitted, setJustSubmitted] = useState(false);
+  const [notice, setNotice] = useState("");
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [form, setForm] = useState({
     full_name: "",
@@ -72,7 +73,7 @@ export default function SubmitCandidateForm({ mandateId }: { mandateId: string }
       resumeFileUrl = storedPath;
     }
 
-    const { error: rpcError } = await supabase.rpc("vendor_submit_candidate", {
+    const { data: outcome, error: rpcError } = await supabase.rpc("partner_submit_candidate", {
       p_mandate_id: mandateId,
       p_full_name: form.full_name.trim(),
       p_email: form.email.trim(),
@@ -90,6 +91,13 @@ export default function SubmitCandidateForm({ mandateId }: { mandateId: string }
       setError(friendlyVendorError(rpcError.message, "submit-candidate"));
       return;
     }
+    const result = (outcome ?? {}) as { result?: string; message?: string };
+    // Already sent for this role: keep the form open so nothing is lost, and say so plainly.
+    if (result.result === "duplicate") {
+      setError(result.message ?? "This candidate has already been submitted for this role.");
+      return;
+    }
+    setNotice(result.result === "review" ? (result.message ?? "Received. We will check this candidate against our records and update you.") : "Candidate submitted. It will show up in your submissions list right away.");
 
     setForm({
       full_name: "",
@@ -109,7 +117,7 @@ export default function SubmitCandidateForm({ mandateId }: { mandateId: string }
     // of wondering if the form just silently reset.
     setOpen(false);
     setJustSubmitted(true);
-    setTimeout(() => setJustSubmitted(false), 6000);
+    setTimeout(() => setJustSubmitted(false), 9000);
   }
 
   if (!open) {
@@ -126,7 +134,7 @@ export default function SubmitCandidateForm({ mandateId }: { mandateId: string }
         </button>
         {justSubmitted && (
           <span className="text-[13px] text-teal-700 bg-teal-50 border border-teal-200 rounded-lg px-2.5 py-1.5">
-            Candidate submitted -- it&apos;ll show up in your submissions list right away.
+            {notice}
           </span>
         )}
       </div>

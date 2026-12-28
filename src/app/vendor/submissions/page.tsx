@@ -33,6 +33,9 @@ export default async function VendorSubmissionsPage() {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_my_vendor_submissions");
   const submissions: VendorSubmission[] = (error ? [] : data ?? []) as VendorSubmission[];
+  // Candidates sent in that are being checked, were already submitted for the role, or were not taken forward.
+  const { data: attemptData } = await supabase.rpc("partner_my_attempts");
+  const attempts = (attemptData ?? []) as { id: string; code: string; candidate_name: string; mandate_id: string; role_title: string; status: string; note: string | null; created_at: string }[];
 
   return (
     <div className="max-w-[1100px] mx-auto px-5 py-6">
@@ -46,6 +49,22 @@ export default async function VendorSubmissionsPage() {
       {error && (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-[14px] text-red-700">
           {friendlyVendorError(error.message, "submissions-list")}
+        </div>
+      )}
+
+      {attempts.length > 0 && (
+        <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/50 overflow-hidden">
+          <p className="px-4 py-2.5 text-[13px] font-semibold text-amber-800 border-b border-amber-100">Not on a role yet ({attempts.length})</p>
+          {attempts.map((a) => (
+            <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-amber-100 last:border-b-0">
+              <div className="min-w-0">
+                <p className="text-[14px] font-medium text-slate-900 truncate">{a.candidate_name} <span className="text-[12px] font-normal text-slate-400">{a.code}</span></p>
+                <p className="text-[13px] text-slate-500 truncate">{a.role_title}</p>
+                {a.note && <p className="text-[12px] text-slate-600">Note from StaffAnchor: {a.note}</p>}
+              </div>
+              <span className={`shrink-0 text-[12px] font-semibold rounded-full px-2.5 py-1 ${a.status === "Under review" ? "bg-amber-100 text-amber-800" : a.status === "Already submitted" ? "bg-slate-100 text-slate-600" : "bg-rose-50 text-rose-700"}`}>{a.status}</span>
+            </div>
+          ))}
         </div>
       )}
 

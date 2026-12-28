@@ -9,7 +9,7 @@ export type Visibility = "internal" | "selected" | "all";
 export const VISIBILITY_LABEL: Record<Visibility, string> = {
   internal: "Internal only",
   selected: "Selected partners",
-  all: "All approved partners",
+  all: "Everyone: public partner page and all approved partners",
 };
 
 export type PartnerApplicationRow = {

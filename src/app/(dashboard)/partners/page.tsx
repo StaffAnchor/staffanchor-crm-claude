@@ -6,13 +6,16 @@ import InviteAgencyForm from "../vendors/invite-agency-form";
 import AssignAgencyControl from "../vendors/assign-agency-control";
 import EditCommissionControl from "../vendors/edit-commission-control";
 import PartnerApplicationsList from "../mandates/[id]/partner-applications-list";
+import PartnerAccessButton from "../mandates/[id]/partner-access-button";
+import { SubmissionsToCheck, SubmissionRecord, type SubmissionRow } from "./submissions-review";
 import InterestsList, { type InterestRow } from "./interests-list";
 import OnboardingBoard, { type OverviewRow } from "./onboarding-board";
-import type { PartnerApplicationRow } from "@/lib/partner-network";
+import { VISIBILITY_LABEL, type PartnerApplicationRow, type Visibility } from "@/lib/partner-network";
 
-type View = "review" | "onboarding" | "partners" | "candidates";
+type View = "review" | "roles" | "onboarding" | "partners" | "candidates";
 const VIEWS: { key: View; label: string }[] = [
   { key: "review", label: "To review" },
+  { key: "roles", label: "Roles" },
   { key: "onboarding", label: "Onboarding" },
   { key: "partners", label: "Partners" },
   { key: "candidates", label: "Candidates" },
@@ -34,8 +37,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (me?.role !== "admin") redirect("/candidates");
 
-  const [{ data: overviewData }, { data: pendingApps }, { data: roleApps }, { data: interestData }] = await Promise.all([
+  const [{ data: overviewData }, { data: toCheckData }, { data: pendingApps }, { data: roleApps }, { data: interestData }] = await Promise.all([
     supabase.rpc("admin_partner_overview"),
+    supabase.rpc("admin_list_partner_submissions", { p_outcome: "needs_review", p_limit: 100 }),
     supabase
       .from("vendor_applications")
       .select("id, full_name, email, phone, linkedin_url, current_location, total_experience_years, b2b_sales_hiring_experience_years, enterprise_sales_hiring_experience_years, roles_hired_for, industries_hired_for, linkedin_connections_band, has_linkedin_recruiter_or_navigator, has_job_portal_access, interested_in_paid_job_portal_access, expected_hours_per_week, languages_known, available_to_start, additional_notes, resume_file_path, created_at")
@@ -55,8 +59,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   }));
   const overview = (overviewData ?? []) as (OverviewRow & { pending_role_applications: number; active_roles: number; candidates_submitted: number; last_submission_at: string | null })[];
   const roleApplications = (roleApps ?? []) as PartnerApplicationRow[];
+  const toCheck = (toCheckData ?? []) as SubmissionRow[];
 
-  const toReview = (pendingApps ?? []).length + roleApplications.length + interests.length;
+  const toReview = (pendingApps ?? []).length + roleApplications.length + interests.length + toCheck.length;
   const needAgreement = overview.filter((o) => o.agreement_status !== "accepted").length;
   const counts: Partial<Record<View, number>> = { review: toReview, onboarding: needAgreement };
 
@@ -78,6 +83,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     body = (
       <div className="space-y-8">
         <section>
+          <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Candidates to check ({toCheck.length})</h2>
+          <p className="mb-2 text-[13px] text-slate-500">A partner sent someone we already know, or someone another partner sent for a different role. Nothing is added and nobody is told who owns them until you decide.</p>
+          <SubmissionsToCheck rows={toCheck} />
+        </section>
+        <section>
           <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Want to join ({applications.length})</h2>
           <p className="mb-2 text-[13px] text-slate-500">Applied at vendors.staffanchor.com. Approving emails them a sign-up link. Then send their agreement under Onboarding.</p>
           <VendorApplicationsPanel applications={applications} />
@@ -91,6 +101,84 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Applied for a role ({roleApplications.length})</h2>
           <p className="mb-2 text-[13px] text-slate-500">Partners asking to work on a role you opened to them. Approving gives them that role.</p>
           <PartnerApplicationsList rows={roleApplications} showRole empty="No partner has applied for a role." />
+        </section>
+      </div>
+    );
+  } else if (view === "roles") {
+    const [{ data: mandateData }, { data: assignData }, { data: waitData }] = await Promise.all([
+      supabase
+        .from("mandates")
+        .select("id, role_title, client_name, status, partner_visibility, partner_commission_pct, partner_guarantee_days, partner_apply_deadline, partner_max_submissions")
+        .in("status", ["open", "draft", "paused"])
+        .order("created_at", { ascending: false })
+        .limit(300),
+      supabase.from("mandate_assignments").select("mandate_id"),
+      supabase.from("partner_role_applications").select("mandate_id").eq("status", "applied"),
+    ]);
+    type M = { id: string; role_title: string; client_name: string | null; status: string; partner_visibility: Visibility; partner_commission_pct: number | null; partner_guarantee_days: number | null; partner_apply_deadline: string | null; partner_max_submissions: number | null };
+    const mandates = (mandateData ?? []) as M[];
+    const working = new Map<string, number>();
+    for (const a of (assignData ?? []) as { mandate_id: string }[]) working.set(a.mandate_id, (working.get(a.mandate_id) ?? 0) + 1);
+    const waiting = new Map<string, number>();
+    for (const a of (waitData ?? []) as { mandate_id: string }[]) waiting.set(a.mandate_id, (waiting.get(a.mandate_id) ?? 0) + 1);
+    for (const i of interests) waiting.set(i.mandate_id, (waiting.get(i.mandate_id) ?? 0) + 1);
+    const openRoles = mandates.filter((m) => m.partner_visibility !== "internal");
+    const internalRoles = mandates.filter((m) => m.partner_visibility === "internal" && m.status === "open");
+    const row = (m: M) => (
+      <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+        <td className="px-4 py-3">
+          <Link href={`/mandates/${m.id}`} className="font-medium text-slate-900 hover:underline dark:text-slate-100">{m.role_title}</Link>
+          <p className="text-[13px] text-slate-500">{m.client_name ?? ""}</p>
+        </td>
+        <td className="px-4 py-3 text-[13px] text-slate-600 dark:text-slate-400">
+          {m.partner_visibility === "internal" ? "Internal only" : (
+            <>
+              <span className="font-medium text-slate-900 dark:text-slate-100">{m.partner_commission_pct != null ? `${Number(m.partner_commission_pct).toFixed(2)}%` : "-"}</span> of CTC, {m.partner_guarantee_days ?? "-"}-day guarantee
+              {m.partner_apply_deadline ? <span className="block text-slate-400">Open until {when(m.partner_apply_deadline)}</span> : null}
+              {m.partner_max_submissions ? <span className="block text-slate-400">Up to {m.partner_max_submissions} candidates</span> : null}
+            </>
+          )}
+        </td>
+        <td className="px-4 py-3 text-[13px]">
+          {m.partner_visibility === "internal" ? <span className="text-slate-400">Not shown</span>
+            : m.status !== "open" ? <span className="text-amber-700">Not shown: role is {m.status}</span>
+            : m.partner_visibility === "all" ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">On the public page</span>
+            : <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">Invited partners only</span>}
+        </td>
+        <td className="px-4 py-3 tabular-nums text-[13px] text-slate-600 dark:text-slate-400">
+          {working.get(m.id) ?? 0} working{(waiting.get(m.id) ?? 0) > 0 && <span className="ml-1 text-amber-700">+{waiting.get(m.id)} asked</span>}
+        </td>
+        <td className="px-4 py-3 text-right"><PartnerAccessButton mandateId={m.id} label={m.partner_visibility === "internal" ? "Open for partners" : "Edit terms"} /></td>
+      </tr>
+    );
+    const head = (
+      <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+        <tr>
+          <th className="px-4 py-2.5 text-left">Role</th>
+          <th className="px-4 py-2.5 text-left">Partner terms</th>
+          <th className="px-4 py-2.5 text-left">Where partners see it</th>
+          <th className="px-4 py-2.5 text-left">Partners</th>
+          <th className="px-4 py-2.5" />
+        </tr>
+      </thead>
+    );
+    body = (
+      <div className="space-y-8">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+          <p><span className="font-medium text-slate-900 dark:text-slate-100">How it shows on the public page.</span> A role set to <span className="font-medium">&ldquo;{VISIBILITY_LABEL.all}&rdquo;</span> and open appears at <a href="https://vendors.staffanchor.com" target="_blank" rel="noreferrer" className="text-teal-700 underline">vendors.staffanchor.com</a> with the title, location, experience and a description that never names the client. The commission, guarantee and example payout show only after a visitor verifies their email and uploads a CV.</p>
+          <p className="mt-1">&ldquo;Selected partners&rdquo; roles never appear on the public page. Only the partners you pick can see them in their portal. The commission and guarantee lock once the first partner asks for the role.</p>
+        </div>
+        <section>
+          <h2 className="mb-2 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Open to partners ({openRoles.length})</h2>
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+            <table className="w-full text-sm">{head}<tbody className="divide-y divide-slate-100 dark:divide-slate-800">{openRoles.map(row)}{openRoles.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">No role is open to partners yet. Pick one below.</td></tr>}</tbody></table>
+          </div>
+        </section>
+        <section>
+          <h2 className="mb-2 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Open roles kept internal ({internalRoles.length})</h2>
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+            <table className="w-full text-sm">{head}<tbody className="divide-y divide-slate-100 dark:divide-slate-800">{internalRoles.map(row)}{internalRoles.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Every open role is already open to partners.</td></tr>}</tbody></table>
+          </div>
         </section>
       </div>
     );
@@ -169,10 +257,21 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       </div>
     );
   } else {
-    const { data } = await supabase.rpc("admin_partner_candidates", { p_limit: 200 });
+    const [{ data }, { data: recordData }] = await Promise.all([
+      supabase.rpc("admin_partner_candidates", { p_limit: 200 }),
+      supabase.rpc("admin_list_partner_submissions", { p_outcome: null, p_limit: 200 }),
+    ]);
     const rows = (data ?? []) as CandidateRow[];
+    const record = (recordData ?? []) as SubmissionRow[];
     body = (
-      <div>
+      <div className="space-y-8">
+        <section>
+          <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Every submission ({record.length})</h2>
+          <p className="mb-2 text-[13px] text-slate-500">A permanent record of each time a partner sent someone, including the ones blocked as duplicates. It cannot be edited or deleted.</p>
+          <SubmissionRecord rows={record} />
+        </section>
+        <section>
+        <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Candidates on roles ({rows.length})</h2>
         <p className="mb-3 text-[13px] text-slate-500">Everyone partners have sent in. They are ordinary candidates in your main database, so they also show on People and in role pipelines.</p>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
           <table className="w-full text-sm">
@@ -202,6 +301,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </div>
+        </section>
       </div>
     );
   }
@@ -209,7 +309,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-[1200px] px-5 py-6">
       <h1 className="ros-page-title mb-1">Partners</h1>
-      <p className="mb-4 text-[14px] text-slate-500 dark:text-slate-400">Recruitment partners: approvals, getting them started, who is active, and the candidates they send. Open a role to partners from its Share menu.</p>
+      <p className="mb-4 text-[14px] text-slate-500 dark:text-slate-400">Recruitment partners: approvals, getting them started, who is active, and the candidates they send. Open roles to partners, set their commission and guarantee, and see how each shows on the public page, all from the Roles tab.</p>
       <div className="mb-5 flex flex-wrap items-center gap-1">
         {VIEWS.map((v) => (
           <Link key={v.key} href={v.key === "review" ? "/partners" : `/partners?view=${v.key}`} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium ${view === v.key ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"}`}>
