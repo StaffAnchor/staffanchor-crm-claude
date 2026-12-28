@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Loader2, Mail, FolderPlus, Send, MessageCircle } from "lucide-react";
+import { Loader2, Mail, FolderPlus, Send, MessageCircle, Bot } from "lucide-react";
 import WhatsAppShareModal from "@/components/whatsapp-share-modal";
 import { STAGES, applyStageChange, type Stage } from "@/lib/mandate-stage";
 import { useWhatsAppTemplates } from "@/lib/use-whatsapp-templates";
@@ -45,6 +45,40 @@ export default function MandateBulkActionsBar({
   // "WhatsApp the opportunity" with the approved template: preview who gets it, then send.
   const [oppPlan, setOppPlan] = useState<{ loading: boolean; error?: string; willSend?: number; noPhone?: number; optedOut?: number; claimed?: number; alreadySent?: number; over?: number } | null>(null);
   const [oppSending, setOppSending] = useState(false);
+
+  // "Call with AI recruiter" on everyone selected: check who can be called, show the count, then start on confirm.
+  const [aiPlan, setAiPlan] = useState<{ loading: boolean; error?: string; willCall?: number; noPhone?: number; optedOut?: number } | null>(null);
+  const [aiStarting, setAiStarting] = useState(false);
+
+  async function previewAiCalls() {
+    setAiPlan({ loading: true });
+    try {
+      const res = await fetch("/api/voice/call-now", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mandateId: mandateContext.mandateId, candidateIds: selectedCandidateIds(), dryRun: true }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.ok === false) setAiPlan({ loading: false, error: d.error ?? "Could not check these people." });
+      else setAiPlan({ loading: false, willCall: d.willCall, noPhone: d.skipped?.noPhone ?? 0, optedOut: d.skipped?.optedOut ?? 0 });
+    } catch {
+      setAiPlan({ loading: false, error: "Network error. Try again." });
+    }
+  }
+
+  async function startAiCalls() {
+    if (aiStarting) return;
+    setAiStarting(true);
+    try {
+      const res = await fetch("/api/voice/call-now", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mandateId: mandateContext.mandateId, candidateIds: selectedCandidateIds() }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.ok === false) setMessage({ type: "error", text: d.error ?? "That didn't work. Try again." });
+      else {
+        setMessage({ type: "success", text: d.message ?? "Started." });
+        setAiPlan(null);
+        setSelected(new Set());
+      }
+    } catch {
+      setMessage({ type: "error", text: "Network error. Try again." });
+    }
+    setAiStarting(false);
+  }
 
   const selectedCandidateIds = () =>
     Array.from(selected)
@@ -368,6 +402,15 @@ export default function MandateBulkActionsBar({
             <MessageCircle className="w-3 h-3" />
             Send WhatsApp (opens browser)
           </button>
+          <button
+            onClick={previewAiCalls}
+            disabled={aiStarting || aiPlan?.loading}
+            className="flex items-center gap-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 disabled:opacity-50 px-3 py-1.5 text-xs font-medium"
+            title="The AI recruiter phones each selected person about this role, a couple at a time, inside calling hours. You see the count first."
+          >
+            <Bot className="w-3 h-3" />
+            Call with AI recruiter
+          </button>
           {templates?.opportunity && (
             <button
               onClick={previewOpportunity}
@@ -422,6 +465,30 @@ export default function MandateBulkActionsBar({
           </button>
         </div>
       </div>
+
+      {aiPlan && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-[13px] text-teal-900">
+          {aiPlan.loading ? (
+            <span>Checking who can be called…</span>
+          ) : aiPlan.error ? (
+            <span className="text-rose-700">{aiPlan.error}</span>
+          ) : (aiPlan.willCall ?? 0) === 0 ? (
+            <span>Nobody to call: {aiPlan.noPhone ?? 0} without a usable phone number, {aiPlan.optedOut ?? 0} asked not to be called.</span>
+          ) : (
+            <span>
+              The AI recruiter will call <strong>{aiPlan.willCall}</strong> {aiPlan.willCall === 1 ? "person" : "people"}, a couple at a time, 11am to 7:30pm Monday to Saturday. Each call costs roughly ₹4 to ₹25 from the daily call budget, depending on how long they talk. Skipped: {aiPlan.noPhone ?? 0} no usable phone number, {aiPlan.optedOut ?? 0} asked not to be called.
+            </span>
+          )}
+          <span className="ml-auto flex gap-2">
+            {!aiPlan.loading && !aiPlan.error && (aiPlan.willCall ?? 0) > 0 && (
+              <button onClick={startAiCalls} disabled={aiStarting} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-600 disabled:opacity-60">
+                {aiStarting ? "Starting…" : `Call ${aiPlan.willCall}`}
+              </button>
+            )}
+            <button onClick={() => setAiPlan(null)} className="rounded-lg border border-teal-300 px-3 py-1.5 text-xs">Cancel</button>
+          </span>
+        </div>
+      )}
 
       {oppPlan && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900">

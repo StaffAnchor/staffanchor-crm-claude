@@ -2,27 +2,49 @@ import { NextResponse } from "next/server";
 import { requireVoiceStaff } from "@/lib/voice/auth";
 import { queueAiCall } from "@/lib/voice/ai-calls";
 import { runVoiceDispatch } from "@/lib/voice/dispatch";
+import { phoneKey } from "@/lib/whatsapp-bot/engine";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const UUID = /^[0-9a-f-]{36}$/i;
+const MAX_PEOPLE = 20;
 
-// "Call with AI recruiter" on one person in one role: puts them first in the queue and places the call right away when
-// that is allowed (inside calling hours 11am to 7:30pm Monday to Saturday, budget left, voice agent connected).
+// "Call with AI recruiter" on one person, or on several people picked in one role. Everyone chosen is queued; the calls
+// then go out a couple at a time, inside calling hours (11am to 7:30pm, Monday to Saturday), while the budget lasts, and
+// each next call starts as soon as one ends. With dryRun it only reports who would be called.
 export async function POST(req: Request) {
   const who = await requireVoiceStaff();
   if (who instanceof NextResponse) return who;
-  const b = (await req.json().catch(() => ({}))) as { candidateId?: string; mandateId?: string };
-  if (!UUID.test(b.candidateId ?? "") || !UUID.test(b.mandateId ?? "")) return NextResponse.json({ error: "Pick a person and a role." }, { status: 400 });
+  const b = (await req.json().catch(() => ({}))) as { candidateId?: string; candidateIds?: string[]; mandateId?: string; dryRun?: boolean };
+  const ids = Array.from(new Set(Array.isArray(b.candidateIds) ? b.candidateIds : b.candidateId ? [b.candidateId] : []));
+  if (!UUID.test(b.mandateId ?? "") || ids.length === 0 || !ids.every((i) => UUID.test(i))) return NextResponse.json({ error: "Pick a role and at least one person." }, { status: 400 });
+  if (ids.length > MAX_PEOPLE) return NextResponse.json({ error: `Pick up to ${MAX_PEOPLE} people at a time.` }, { status: 400 });
 
-  const q = await queueAiCall(who.admin, { kind: "manual", candidateId: b.candidateId!, mandateId: b.mandateId!, userId: who.userId });
-  if (!q.ok) return NextResponse.json({ error: q.error }, { status: 400 });
-  if (q.already) return NextResponse.json({ ok: true, state: "calling", message: "The AI recruiter is already on a call with them." });
+  const { data: people } = await who.admin.from("candidates").select("id, phone, phone_hold, voice_opt_out_at").in("id", ids);
+  const rows = (people ?? []) as { id: string; phone: string | null; phone_hold: boolean | null; voice_opt_out_at: string | null }[];
+  const optedOut = rows.filter((r) => r.voice_opt_out_at).length;
+  const noPhone = rows.filter((r) => !r.voice_opt_out_at && (!phoneKey(r.phone) || r.phone_hold)).length;
+  const callable = rows.filter((r) => !r.voice_opt_out_at && phoneKey(r.phone) && !r.phone_hold).map((r) => r.id);
+  const skipped = { noPhone, optedOut };
 
+  if (b.dryRun) return NextResponse.json({ ok: true, willCall: callable.length, skipped });
+  if (callable.length === 0) return NextResponse.json({ error: "Nobody here can be called: no usable phone number or they asked not to be called." }, { status: 400 });
+
+  let failed = 0;
+  let first: string | null = null;
+  for (const id of callable) {
+    const q = await queueAiCall(who.admin, { kind: "manual", candidateId: id, mandateId: b.mandateId!, userId: who.userId });
+    if (!q.ok) failed++;
+    else first ??= q.callId;
+  }
   const run = await runVoiceDispatch(who.admin, new URL(req.url).origin);
-  const { data } = await who.admin.from("voice_calls").select("status, next_attempt_at").eq("id", q.callId).maybeSingle();
-  const row = data as { status: string; next_attempt_at: string | null } | null;
-  if (row?.status === "dialing") return NextResponse.json({ ok: true, state: "calling", message: "Calling them now. The result will show on their profile when the call ends." });
-  const why = run.notes.find((n) => !n.startsWith("Automatic calling is switched off")) ?? "The call is queued and will go out as soon as it can.";
-  return NextResponse.json({ ok: true, state: "queued", message: why.startsWith("Outside calling hours") ? "Queued. It will go out when calling hours open (11am to 7:30pm, Monday to Saturday)." : why });
+  const { count: ringing } = await who.admin.from("voice_calls").select("id", { count: "exact", head: true }).eq("status", "dialing");
+  const reason = run.notes.find((n) => !n.startsWith("Automatic calling is switched off"));
+  const outside = reason?.startsWith("Outside calling hours");
+  const n = callable.length - failed;
+  const message =
+    run.placed > 0
+      ? n === 1 ? "Calling them now. The result will show on their profile when the call ends." : `Calling ${run.placed} now. The other ${n - run.placed} start as each call ends, a couple at a time. Results show on each profile.`
+      : outside ? `Queued ${n}. They go out when calling hours open (11am to 7:30pm, Monday to Saturday).` : reason ?? `Queued ${n}. They go out as soon as they can.`;
+  return NextResponse.json({ ok: true, state: run.placed > 0 ? "calling" : "queued", calling: run.placed, queued: Math.max(0, n - run.placed), ringing: ringing ?? 0, failed, skipped, message });
 }

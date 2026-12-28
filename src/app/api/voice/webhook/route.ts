@@ -7,6 +7,7 @@ import { readVoiceCall } from "@/lib/voice/read";
 import { applyVoiceOutcome } from "@/lib/voice/apply";
 import { callbackFromText, outcomeFromVars, type SarvamVars } from "@/lib/voice/sarvam";
 import { recordAiCall } from "@/lib/voice/ai-calls";
+import { runVoiceDispatch } from "@/lib/voice/dispatch";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -126,5 +127,7 @@ export async function POST(req: Request) {
       applied = true;
     }
   }
+  // A call has ended, so a slot is free: start the next waiting call now instead of waiting for the next scheduled run.
+  if (ev.status !== "in_progress") await runVoiceDispatch(admin, new URL(req.url).origin).catch(() => undefined);
   return NextResponse.json({ ok: true, applied, scheduled });
 }

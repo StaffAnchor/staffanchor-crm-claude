@@ -12,6 +12,8 @@ import type { CallPlan } from "@/lib/voice/plan";
 // reachable (no opt-out, not already spoken to by a recruiter). Callbacks come first, because someone asked for them.
 
 const PER_RUN = 3;
+/** At most this many calls ring at the same time (env VOICE_MAX_PARALLEL). The rest wait, and the next one starts as soon as a call ends. */
+const MAX_PARALLEL = Math.max(1, Math.min(10, Number(process.env.VOICE_MAX_PARALLEL) || 2));
 /** A call whose result never arrived is closed after this long, so it stops holding budget. */
 const STALE_MIN = 30;
 /** A callback may be tried a few more times than a first call. */
@@ -43,13 +45,16 @@ export async function runVoiceDispatch(admin: SupabaseClient, origin: string, no
   const budget = await budgetState(admin, now);
   let available = budget.available;
   let placed = 0;
+  const { count: ringing } = await admin.from("voice_calls").select("id", { count: "exact", head: true }).eq("status", "dialing");
+  let slots = MAX_PARALLEL - (ringing ?? 0);
+  if (slots <= 0) return { placed: 0, notes: [`${ringing} call${ringing === 1 ? " is" : "s are"} already ringing or in progress. The next one starts when it ends.`] };
 
   const { data: camps } = await admin.from("voice_campaigns").select("id, provider, name_company, role_brief, kind").in("status", ["approved", "running"]);
   // Paid calls first (a promise to a customer), then calls someone clicked, then the reviewed campaigns.
   const rank: Record<string, number> = { paid: 0, manual: 1, screening: 2 };
   const ordered = ((camps ?? []) as { id: string; provider: string; name_company: boolean; role_brief: string | null; kind: string }[]).sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2));
   for (const camp of ordered) {
-    if (placed >= PER_RUN) break;
+    if (placed >= PER_RUN || placed >= slots) break;
     // The on/off switch is for automatic campaigns. A call someone asked for, or one a customer paid for, is not switched off by it.
     if (!settings.enabled && camp.kind === "screening") continue;
     const agent = camp.kind === "screening" ? "screener" : "profile";
@@ -69,7 +74,7 @@ export async function runVoiceDispatch(admin: SupabaseClient, origin: string, no
       .limit(PER_RUN * 3);
 
     for (const r of (rows ?? []) as unknown as Row[]) {
-      if (placed >= PER_RUN) break;
+      if (placed >= PER_RUN || placed >= slots) break;
       if (available < budget.reservePerCall) {
         notes.push("Today's calling budget is used up; the rest wait for tomorrow's share.");
         return { placed, notes };
