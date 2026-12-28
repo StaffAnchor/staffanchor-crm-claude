@@ -1,5 +1,5 @@
 import { parseCtcLakhs } from "@/lib/whatsapp-bot/parse";
-import { emptyExtra, emptyProposal, type VoiceExtra, type VoiceOutcome } from "@/lib/voice/read";
+import { emptyExtra, emptyProposal, type VoiceExtra, type VoiceOutcome, type VoiceVerdict } from "@/lib/voice/read";
 import type { NormalizedEvent } from "@/lib/voice/provider";
 
 // Everything specific to Sarvam in one place. Sarvam dials from a campaign: we hand it a list (a CSV whose columns map onto
@@ -7,7 +7,7 @@ import type { NormalizedEvent } from "@/lib/voice/provider";
 // call. The agent and its variable names live in Sarvam; the names below must match them exactly.
 
 /** The columns of the call list, and how Sarvam maps them onto the agent's call-start variables. */
-export const COHORT_COLUMNS = ["phone", "call_id", "user_name", "role_title", "work_location", "hiring_company", "candidate_cv_summary"] as const;
+export const COHORT_COLUMNS = ["phone", "call_id", "user_name", "role_title", "work_location", "hiring_company", "candidate_cv_summary", "role_brief"] as const;
 export type CohortRow = Record<(typeof COHORT_COLUMNS)[number], string>;
 
 export const COHORT_TRANSFORMATION = {
@@ -20,6 +20,7 @@ export const COHORT_TRANSFORMATION = {
     work_location: { column_name: "work_location" },
     hiring_company: { column_name: "hiring_company" },
     candidate_cv_summary: { column_name: "candidate_cv_summary" },
+    role_brief: { column_name: "role_brief" },
   },
 } as const;
 
@@ -33,7 +34,7 @@ export function buildCohortCsv(rows: CohortRow[]): string {
 export type SarvamVars = Partial<Record<
   | "call_summary" | "screening_disposition" | "open_to_opportunities" | "callback_time" | "do_not_call"
   | "team_management_experience" | "current_team_size" | "notice_period" | "current_fixed_ctc" | "expected_fixed_ctc"
-  | "location_fit" | "shift_flexibility" | "reason_for_change" | "current_company_name" | "languages_spoken",
+  | "location_fit" | "shift_flexibility" | "reason_for_change" | "current_company_name" | "languages_spoken" | "role_answers",
   string
 >>;
 
@@ -103,8 +104,43 @@ const NOTICE: Record<string, string> = { immediate_to_30_days: "Up to 30 days", 
 const unclear = (s?: string) => !s || /^(unclear|unknown|none|n\/?a)$/i.test(s.trim());
 const words = (s: string) => s.replace(/_/g, " ");
 
+/**
+ * After a call: should a human call this person? It points, it never rejects anyone: "drop" only means no human call is
+ * needed, and a recruiter can always open the profile and call anyway.
+ */
+export function decideNext(v: SarvamVars, extra: VoiceExtra, ctx: { recommendation?: string | null } = {}): VoiceVerdict {
+  const d = (v.screening_disposition ?? "").toLowerCase();
+  const open = (v.open_to_opportunities ?? "").toLowerCase();
+  if (extra.doNotCall) return { decision: "never", headline: "Asked not to be called again", why: ["Marked do not call on every future campaign."] };
+  if (extra.answered === "wrong_person") return { decision: "check_number", headline: "Wrong person answered", why: ["Check the phone number before trying again."] };
+  if (extra.answered === "not_now") return { decision: "callback", headline: `Asked to be called ${extra.callbackTime ?? "later"}`, why: ["A callback is booked on the Chaser list."] };
+  if (extra.answered === "voicemail" || extra.answered === "unclear") return { decision: "agent_retry", headline: "Not reached properly", why: ["The agent will try again in the next calling window."] };
+  if (d === "not_interested" || open === "no") {
+    return { decision: "drop", headline: "Not looking for a change", why: [!unclear(v.reason_for_change) ? `Reason: ${v.reason_for_change}` : "No human call needed."] };
+  }
+
+  const flags: string[] = [];
+  const good: string[] = [];
+  if (!unclear(v.team_management_experience)) (/^(2|3|4|5|6|7|8|9|10)|plus|more/.test(v.team_management_experience!) && !/under|less|0_|1_/.test(v.team_management_experience!) ? good : flags).push(`Team management: ${words(v.team_management_experience!)}`);
+  if (!unclear(v.notice_period)) (v.notice_period === "immediate_to_30_days" ? good : flags).push(`Notice: ${NOTICE[v.notice_period!] ?? words(v.notice_period!)}`);
+  const lf = (v.location_fit ?? "").toLowerCase();
+  if (lf && !unclear(lf)) (/not|unwilling|cannot/.test(lf) ? flags : good).push(`Location: ${words(lf)}`);
+  const sh = (v.shift_flexibility ?? "").toLowerCase();
+  if (sh === "partial" || sh === "not_comfortable") flags.push(`Shifts and weekends: ${words(sh)}`);
+  else if (sh === "comfortable") good.push("Fine with shifts and weekends");
+  const weakFit = ctx.recommendation === "Not a Fit";
+  if (weakFit) flags.push("The CRM's own match read says Not a Fit");
+
+  if (d === "qualified" && flags.length === 0) return { decision: "call_now", headline: "Strong on the call: a person should call now", why: good.slice(0, 4) };
+  if (d === "qualified") return { decision: "review", headline: "Qualified, with points to check on a call", why: [...flags, ...good].slice(0, 5) };
+  if (d === "not_qualified") {
+    return { decision: flags.length && !weakFit && flags.length < 2 ? "review" : "drop", headline: flags.length && !weakFit && flags.length < 2 ? "Close, one point to check" : "Did not meet the must-haves", why: (flags.length ? flags : ["The agent judged the basics not met."]).slice(0, 4) };
+  }
+  return { decision: "review", headline: "Spoke, but the result is unclear", why: ["Read the summary before deciding."] };
+}
+
 /** The agent's result variables, turned into what the rest of the CRM already stores from a call. */
-export function outcomeFromVars(v: SarvamVars): VoiceOutcome {
+export function outcomeFromVars(v: SarvamVars, ctx: { recommendation?: string | null } = {}): VoiceOutcome {
   const proposal = emptyProposal();
   const extra: VoiceExtra = emptyExtra();
 
@@ -136,10 +172,11 @@ export function outcomeFromVars(v: SarvamVars): VoiceOutcome {
   if (!unclear(v.current_team_size)) bits.push(`Team size: ${v.current_team_size}`);
   if (!unclear(v.shift_flexibility)) bits.push(`Shifts and weekends: ${words(v.shift_flexibility!)}`);
   if (!unclear(v.reason_for_change)) bits.push(`Reason for change: ${v.reason_for_change}`);
-  proposal.summary = [v.call_summary?.trim(), bits.join(". ")].filter(Boolean).join("\n").slice(0, 900);
+  const role = !unclear(v.role_answers) ? `Role questions: ${v.role_answers!.trim()}` : "";
+  proposal.summary = [v.call_summary?.trim(), bits.join(". "), role].filter(Boolean).join("\n").slice(0, 1600);
   if (unclear(v.expected_fixed_ctc)) proposal.unclear.push("expected pay not stated");
   if (unclear(v.notice_period)) proposal.unclear.push("notice period not stated");
-  return { proposal, extra };
+  return { proposal, extra, verdict: decideNext(v, extra, ctx) };
 }
 
 /** "tomorrow 2:30 PM" style text from the agent, as a time in India. Falls back to tomorrow 11 am. */

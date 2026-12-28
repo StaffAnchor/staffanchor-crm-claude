@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildPlan, gapsFor, type CallPlan, type GapKey } from "@/lib/voice/plan";
 import { skipReason } from "@/lib/voice/policy";
+import { buildRoleBrief, renderBrief } from "@/lib/voice/role-brief";
 
 // Works out, for one role, who the voice agent may call and what it would ask each person, and turns a chosen list into a
 // draft campaign. Nothing is dialled here.
@@ -93,9 +94,11 @@ export async function createDraftCampaign(admin: SupabaseClient, input: { mandat
   const { mandate, candidateIds } = input;
   const { list, links } = await evaluateCandidates(admin, mandate.id, candidateIds);
   const byId = new Map(links.map((l) => [l.candidate_id, l.candidates!]));
+  // The role-specific questions are written once for the whole campaign and shown to the recruiter before approval.
+  const brief = await buildRoleBrief(admin, mandate.id);
   const { data: camp, error } = await admin
     .from("voice_campaigns")
-    .insert({ mandate_id: mandate.id, name: input.name, name_company: input.nameCompany, provider: input.provider, created_by: input.userId })
+    .insert({ mandate_id: mandate.id, name: input.name, name_company: input.nameCompany, provider: input.provider, created_by: input.userId, role_brief: brief.questions.length ? renderBrief(brief.questions) : null, role_brief_ai: brief.byAi })
     .select("id")
     .single();
   if (error || !camp) throw new Error("Couldn't create the campaign.");

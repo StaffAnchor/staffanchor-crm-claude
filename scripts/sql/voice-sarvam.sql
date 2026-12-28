@@ -10,3 +10,7 @@ create table if not exists public.voice_webhook_events (
 );
 alter table public.voice_webhook_events enable row level security;
 create index if not exists voice_webhook_events_received_idx on public.voice_webhook_events (received_at desc);
+
+-- The role-specific questions written for a campaign, shown to the recruiter before approval and sent to the agent.
+alter table public.voice_campaigns add column if not exists role_brief text;
+alter table public.voice_campaigns add column if not exists role_brief_ai boolean not null default false;

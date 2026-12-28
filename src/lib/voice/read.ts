@@ -18,7 +18,13 @@ export type VoiceExtra = {
   callbackTime: string | null;
   doNotCall: boolean;
 };
-export type VoiceOutcome = { proposal: CallProposal; extra: VoiceExtra };
+/** What to do about this person after the call: the one answer a recruiter needs. */
+export type VoiceVerdict = {
+  decision: "call_now" | "review" | "callback" | "agent_retry" | "drop" | "never" | "check_number";
+  headline: string;
+  why: string[];
+};
+export type VoiceOutcome = { proposal: CallProposal; extra: VoiceExtra; verdict?: VoiceVerdict };
 
 export const emptyProposal = (): CallProposal => ({ summary: "", fields: {}, segment: {}, ratings: {}, messageOk: null, openness: null, selling: null, interest: null, dealbreakers: [], preferred: [], otherOffers: null, unclear: [] });
 export const emptyExtra = (): VoiceExtra => ({ answered: "unclear", inTouchWithClient: "unknown", interviewedByClient: "unknown", interviewedWhen: null, interviewAvailability: null, callbackTime: null, doNotCall: false });

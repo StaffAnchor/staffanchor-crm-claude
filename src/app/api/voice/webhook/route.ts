@@ -66,7 +66,9 @@ export async function POST(req: Request) {
   // Structured result from the agent itself: no transcript reading needed.
   if (ev.status === "completed" && ev.vars && running && !call.applied_at) {
     const vars = ev.vars as SarvamVars;
-    const outcome = outcomeFromVars(vars);
+    const { data: link } = await admin.from("candidate_mandate_links").select("match_assessment").eq("candidate_id", call.candidate_id).eq("mandate_id", call.mandate_id).maybeSingle();
+    const recommendation = (link as { match_assessment: { recommendation?: string } | null } | null)?.match_assessment?.recommendation ?? null;
+    const outcome = outcomeFromVars(vars, { recommendation });
     await applyVoiceOutcome(admin, call, ev.transcript ?? outcome.proposal.summary, outcome);
     applied = true;
     // A callback the person asked for goes onto the Chaser list of whoever made the campaign.

@@ -29,7 +29,7 @@ const ACTION_CLS: Record<ScreenAction, string> = {
   suggest_pass: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
 };
 
-const KIND_ORDER: ChaseKind[] = ["callback_due", "missed_call", "no_call_yet", "client_feedback"];
+const KIND_ORDER: ChaseKind[] = ["voice_call_now", "voice_review", "callback_due", "missed_call", "no_call_yet", "client_feedback"];
 const post = (url: string, body?: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }).then(async (r) => ({ ok: r.ok, json: (await r.json().catch(() => ({}))) as Record<string, unknown> }));
 
 export default function AgentsView({ screenings, chase, snoozed, loadError }: { screenings: Screening[]; chase: ChaseItem[]; snoozed: number; loadError: boolean }) {

@@ -27,7 +27,7 @@ async function render({ mandateId, canApprove }: { mandateId: string; canApprove
 
   const [{ list, links }, camps, calls] = await Promise.all([
     evaluateCandidates(admin, mandateId),
-    supabase.from("voice_campaigns").select("id, name, status, name_company, created_at, approved_at").eq("mandate_id", mandateId).order("created_at", { ascending: false }),
+    supabase.from("voice_campaigns").select("id, name, status, name_company, created_at, approved_at, role_brief, role_brief_ai").eq("mandate_id", mandateId).order("created_at", { ascending: false }),
     supabase.from("voice_calls").select("id, campaign_id, candidate_id, status, skip_reason, attempts, plan, outcome, applied_at, transcript, candidates(full_name)").eq("mandate_id", mandateId).order("created_at"),
   ]);
 

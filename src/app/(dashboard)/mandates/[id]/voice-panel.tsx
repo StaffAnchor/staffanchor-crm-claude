@@ -7,7 +7,7 @@ import type { VoiceCandidate } from "@/lib/voice/campaign";
 import type { CallPlan, GapKey } from "@/lib/voice/plan";
 import type { VoiceOutcome } from "@/lib/voice/read";
 
-export type VoiceCampaignRow = { id: string; name: string; status: string; name_company: boolean; created_at: string; approved_at: string | null };
+export type VoiceCampaignRow = { id: string; name: string; status: string; name_company: boolean; created_at: string; approved_at: string | null; role_brief: string | null; role_brief_ai: boolean };
 export type VoiceCall = {
   id: string;
   campaign_id: string;
@@ -189,6 +189,23 @@ export default function VoicePanel({ mandateId, roleTitle, companyName, candidat
                     <button type="button" disabled={busy !== null} onClick={() => run(`ca${c.id}`, async () => { await post(`/api/voice/campaigns/${c.id}`, { action: "cancel" }); return "Cancelled."; })} className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 px-3 text-[13px] font-semibold text-rose-700"><X className="h-3.5 w-3.5" /> Cancel</button>
                   )}
                 </div>
+                {c.role_brief && (
+                  <details className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+                    <summary className="cursor-pointer text-[13px] font-semibold text-slate-700 dark:text-slate-300">Role questions the agent will ask {c.role_brief_ai ? "(written for this role)" : "(from the role's screening questions)"}</summary>
+                    <ol className="mt-2 list-decimal space-y-2 pl-5 text-[13px] text-slate-700 dark:text-slate-300">
+                      {c.role_brief.split(" | ").map((q, i) => {
+                        const m = q.replace(/^\d+\.\s*Ask:\s*/, "").split(/ If vague: | A strong answer: /);
+                        return (
+                          <li key={i}>
+                            {m[0]}
+                            {m[1] && <span className="block text-slate-500">If vague: {m[1]}</span>}
+                            {m[2] && <span className="block text-slate-500">Strong answer: {m[2]}</span>}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </details>
+                )}
                 <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                   {cc.map((k) => <CallRow key={k.id} call={k} open={open === k.id} onToggle={() => setOpen(open === k.id ? null : k.id)} busy={busy} run={run} />)}
                 </ul>

@@ -17,8 +17,8 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   const { id } = await ctx.params;
   if (!UUID.test(id)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
 
-  const { data: camp } = await who.admin.from("voice_campaigns").select("id, status, name, name_company").eq("id", id).maybeSingle();
-  const c = camp as { id: string; status: string; name: string; name_company: boolean } | null;
+  const { data: camp } = await who.admin.from("voice_campaigns").select("id, status, name, name_company, role_brief").eq("id", id).maybeSingle();
+  const c = camp as { id: string; status: string; name: string; name_company: boolean; role_brief: string | null } | null;
   if (!c) return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
   if (!["approved", "running"].includes(c.status)) return NextResponse.json({ error: "Approve the campaign first. Only an approved campaign can be exported." }, { status: 409 });
 
@@ -54,6 +54,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       // Only when this campaign is allowed to name the company; the agent still keeps it back until the person is open.
       hiring_company: c.name_company ? (r.plan.companyName ?? "") : "",
       candidate_cv_summary: summary.join(". "),
+      role_brief: c.role_brief ?? "",
     });
     handed.push(r.id);
   }
