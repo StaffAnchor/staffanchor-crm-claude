@@ -20,6 +20,7 @@ function VendorSignOutButton() {
 }
 
 const NAV_LINKS = [
+  { href: "/vendor/opportunities", label: "Open Roles" },
   { href: "/vendor/mandates", label: "My Mandates" },
   { href: "/vendor/candidates", label: "My Candidates" },
   { href: "/vendor/submissions", label: "My Submissions" },
@@ -51,7 +52,7 @@ export default function VendorNav({
             />
           </span>
           <span className="text-[14px] font-semibold text-teal-400 tracking-tight hidden md:block">
-            Vendor Portal
+            Partner Portal
           </span>
         </div>
 

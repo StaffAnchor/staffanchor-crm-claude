@@ -28,7 +28,7 @@ export default async function VendorMandatesPage() {
       <h1 className="text-[20px] font-semibold text-slate-900">My Mandates</h1>
       <p className="text-[14px] text-slate-500 mt-0.5 mb-5">
         {mandates.length === 0
-          ? "You haven't been staffed on any mandates yet."
+          ? "You aren't working on any roles yet. Apply for one under Open Roles."
           : `${mandates.length} mandate${mandates.length === 1 ? "" : "s"} assigned to you`}
       </p>
 
@@ -41,7 +41,7 @@ export default async function VendorMandatesPage() {
       {mandates.length === 0 && !error ? (
         <div className="rounded-2xl border border-slate-200 bg-white py-16 flex flex-col items-center justify-center text-center">
           <p className="text-[14px] text-slate-500">
-            Nothing here yet -- once StaffAnchor staffs you on a mandate, it&apos;ll show up here.
+            Nothing here yet. Apply for a role under Open Roles, and once StaffAnchor approves you it shows up here.
           </p>
         </div>
       ) : (

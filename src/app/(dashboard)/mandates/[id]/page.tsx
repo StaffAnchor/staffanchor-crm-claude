@@ -39,6 +39,7 @@ import ArchiveMandateButton from "./archive-mandate-button";
 import UnarchiveMandateButton from "./unarchive-mandate-button";
 import MandateStaffingControl from "./mandate-staffing-control";
 import ShareKitButton from "./share-kit-button";
+import PartnerAccessButton from "./partner-access-button";
 import AppliedRecentButton from "./applied-recent-button";
 import { hoursAgoIso } from "@/lib/hours-ago";
 import QuickApplyFunnelPanel from "./quick-apply-funnel-panel";
@@ -470,6 +471,7 @@ export default async function MandateDetailPage({
             <p className="px-3 pb-0.5 pt-1 text-[12px] font-medium uppercase tracking-wide text-slate-400">Find candidates</p>
             {mandate.status === "open" && mandate.short_code && <CopyShareLinkButton shortCode={mandate.short_code} />}
             <ShareKitButton mandateId={id} />
+            {viewerRole === "admin" && <PartnerAccessButton mandateId={id} />}
             <p className="px-3 pb-0.5 pt-2 text-[12px] font-medium uppercase tracking-wide text-slate-400">Show the client</p>
             <Link href="#sharing" className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
               Client link and portal

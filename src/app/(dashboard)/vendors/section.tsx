@@ -4,6 +4,8 @@ import InviteAgencyForm from "./invite-agency-form";
 import AssignAgencyControl from "./assign-agency-control";
 import VendorApplicationsPanel from "./vendor-applications-panel";
 import EditCommissionControl from "./edit-commission-control";
+import PartnerApplicationsList from "../mandates/[id]/partner-applications-list";
+import type { PartnerApplicationRow } from "@/lib/partner-network";
 
 // The vendor directory: turns "vendor" from an implicit profiles.role value
 // into a real, manageable company-level relationship. Admin-only, same gate
@@ -52,6 +54,9 @@ export default async function VendorsPage() {
     })
   );
 
+  // Partners asking to work on a specific role, across all roles. Approving gives them that role.
+  const { data: roleApplications } = await supabase.rpc("admin_list_partner_applications", { p_mandate_id: null, p_status: "applied" });
+
   const { data: freelancerProfiles } = await supabase
     .from("profiles")
     .select("id, full_name, email, vendor_agency_id")
@@ -89,11 +94,21 @@ export default async function VendorsPage() {
   return (
     <div className="max-w-[1500px] mx-auto px-5 py-8 space-y-6">
       <div>
-        <h1 className="ros-page-title mb-1">Vendor agencies</h1>
+        <h1 className="ros-page-title mb-1">Recruitment partners</h1>
         <p className="text-[14px] text-slate-500 dark:text-slate-400">
-          External staffing partners who submit candidates through the vendor portal, managed as companies rather
-          than loose individual accounts.
+          External recruitment partners who apply for the roles you open to them and submit candidates through the partner portal.
+          Open a role to partners from its Share menu.
         </p>
+      </div>
+
+      <div>
+        <div className="flex items-baseline justify-between gap-4 mb-2">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Role applications ({(roleApplications ?? []).length})
+          </h2>
+          <p className="text-[13px] text-slate-400">Partners asking to work on a role you opened to them.</p>
+        </div>
+        <PartnerApplicationsList rows={(roleApplications ?? []) as PartnerApplicationRow[]} showRole empty="No partner has applied for a role." />
       </div>
 
       {/* Applications queue -- promoted to a full-width table (was a narrow

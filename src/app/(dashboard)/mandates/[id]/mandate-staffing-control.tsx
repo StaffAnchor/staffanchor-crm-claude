@@ -104,7 +104,7 @@ export default function MandateStaffingControl({
             className="group inline-flex items-center gap-1 text-slate-700 dark:text-slate-300"
           >
             {p.full_name ?? p.email}
-            {p.role === "freelancer" && <span className="text-xs uppercase text-slate-400">vendor</span>}
+            {p.role === "freelancer" && <span className="text-xs uppercase text-slate-400">partner</span>}
             {busyId === p.id ? (
               <Loader2 className="w-3 h-3 animate-spin text-slate-400" />
             ) : (
@@ -132,7 +132,7 @@ export default function MandateStaffingControl({
               <option value="">Select...</option>
               {candidates.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {(p.full_name ?? p.email) + (p.role === "freelancer" ? " (vendor)" : "")}
+                  {(p.full_name ?? p.email) + (p.role === "freelancer" ? " (partner)" : "")}
                 </option>
               ))}
             </select>
