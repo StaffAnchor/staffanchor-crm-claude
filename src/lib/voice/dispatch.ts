@@ -46,7 +46,7 @@ export async function runVoiceDispatch(admin: SupabaseClient, origin: string, no
   let available = budget.available;
   let placed = 0;
   const { count: ringing } = await admin.from("voice_calls").select("id", { count: "exact", head: true }).eq("status", "dialing");
-  let slots = MAX_PARALLEL - (ringing ?? 0);
+  const slots = MAX_PARALLEL - (ringing ?? 0);
   if (slots <= 0) return { placed: 0, notes: [`${ringing} call${ringing === 1 ? " is" : "s are"} already ringing or in progress. The next one starts when it ends.`] };
 
   const { data: camps } = await admin.from("voice_campaigns").select("id, provider, name_company, role_brief, kind").in("status", ["approved", "running"]);
