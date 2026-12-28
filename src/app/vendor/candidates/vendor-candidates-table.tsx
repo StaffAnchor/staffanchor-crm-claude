@@ -84,15 +84,15 @@ export default function VendorCandidatesTable({
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+        <table className="w-full text-[14px] tabular-nums">
+          <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
             <tr>
-              <th className="text-left px-4 py-2.5">Candidate</th>
-              <th className="text-left px-4 py-2.5">Location</th>
-              <th className="text-left px-4 py-2.5">Experience</th>
-              <th className="text-left px-4 py-2.5">Mandate(s)</th>
-              <th className="text-left px-4 py-2.5">Resume</th>
-              <th className="text-left px-4 py-2.5" />
+              <th className="text-left px-3 py-2">Candidate</th>
+              <th className="text-left px-3 py-2">Location</th>
+              <th className="text-left px-3 py-2">Experience</th>
+              <th className="text-left px-3 py-2">Mandate(s)</th>
+              <th className="text-left px-3 py-2">Resume</th>
+              <th className="text-left px-3 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -100,7 +100,7 @@ export default function VendorCandidatesTable({
               const signedUrl = r.resume_file_url ? signedUrlByPath[r.resume_file_url] : undefined;
               return (
                 <tr key={r.candidate_id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2.5">
                     <Link
                       href={`/vendor/candidates/${r.candidate_id}`}
                       className="font-medium text-slate-900 hover:text-teal-600"
@@ -109,11 +109,11 @@ export default function VendorCandidatesTable({
                     </Link>
                     <p className="text-[12px] text-slate-400">{r.email}</p>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{r.current_location ?? "—"}</td>
-                  <td className="px-4 py-3 text-slate-600 tabular-nums">
+                  <td className="px-3 py-2.5 text-slate-600">{r.current_location ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-slate-600 tabular-nums">
                     {r.total_experience_years !== null ? `${r.total_experience_years}y` : "—"}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2.5">
                     <div className="flex flex-col gap-1">
                       {r.mandates.map((m) => (
                         <div key={m.mandate_id} className="flex items-center gap-1.5">
@@ -129,14 +129,14 @@ export default function VendorCandidatesTable({
                       ))}
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2.5">
                     {signedUrl ? (
                       <ResumePreview signedUrl={signedUrl} fileName={`${r.full_name}-resume`} label="View" />
                     ) : (
                       <span className="text-slate-300 text-[13px]">—</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-2.5 text-right">
                     <Link
                       href={`/vendor/candidates/${r.candidate_id}`}
                       className="text-[13px] font-medium text-teal-600 hover:text-teal-700"

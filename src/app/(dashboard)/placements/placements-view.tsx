@@ -354,7 +354,7 @@ export default function PlacementsView({
       </div>
 
       <div className="overflow-x-auto border-y border-slate-200/80 dark:border-slate-800">
-        <table className="w-full text-[14px]">
+        <table className="w-full text-[14px] tabular-nums">
           <thead className="border-b border-slate-200/80 text-[13px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
             <tr>
               <th className="w-8 px-2 py-2"></th>

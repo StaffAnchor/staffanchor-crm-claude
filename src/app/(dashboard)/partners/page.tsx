@@ -141,11 +141,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     const internalRoles = mandates.filter((m) => m.partner_visibility === "internal" && m.status === "open");
     const row = (m: M) => (
       <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-        <td className="px-4 py-3">
+        <td className="px-3 py-2.5">
           <Link href={`/mandates/${m.id}`} className="font-medium text-slate-900 hover:underline dark:text-slate-100">{m.role_title}</Link>
           <p className="text-[13px] text-slate-500">{m.client_name ?? ""}</p>
         </td>
-        <td className="px-4 py-3 text-[13px] text-slate-600 dark:text-slate-400">
+        <td className="px-3 py-2.5 text-[13px] text-slate-600 dark:text-slate-400">
           {m.partner_visibility === "internal" ? "Internal only" : (
             <>
               <span className="font-medium text-slate-900 dark:text-slate-100">{m.partner_commission_pct != null ? `${Number(m.partner_commission_pct).toFixed(2)}%` : "-"}</span> of CTC, {m.partner_guarantee_days ?? "-"}-day guarantee
@@ -154,29 +154,29 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             </>
           )}
         </td>
-        <td className="px-4 py-3 text-[13px]">
+        <td className="px-3 py-2.5 text-[13px]">
           {m.partner_visibility === "internal" ? <span className="text-slate-400">Not shown</span>
             : m.status !== "open" ? <span className="text-amber-700">Not shown: role is {m.status}</span>
             : m.partner_visibility === "all" ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">On the public page</span>
             : <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">Invited partners only</span>}
         </td>
-        <td className="px-4 py-3 tabular-nums text-[13px] text-slate-600 dark:text-slate-400">
+        <td className="px-3 py-2.5 tabular-nums text-[13px] text-slate-600 dark:text-slate-400">
           {working.get(m.id) ?? 0} working{(waiting.get(m.id) ?? 0) > 0 && <span className="ml-1 text-amber-700">+{waiting.get(m.id)} asked</span>}
           {(activity.get(m.id) ?? []).filter((a) => a.sent > 0).map((a) => (
             <span key={a.partner_name} className="mt-0.5 block text-xs text-slate-500">{a.partner_name}: {a.sent} sent, {a.with_client} with client{a.placed > 0 ? `, ${a.placed} placed` : ""}{a.waiting_review > 0 ? `, ${a.waiting_review} to check` : ""}</span>
           ))}
         </td>
-        <td className="px-4 py-3 text-right"><PartnerAccessButton mandateId={m.id} label={m.partner_visibility === "internal" ? "Open for partners" : "Edit terms"} /></td>
+        <td className="px-3 py-2.5 text-right"><PartnerAccessButton mandateId={m.id} label={m.partner_visibility === "internal" ? "Open for partners" : "Edit terms"} /></td>
       </tr>
     );
     const head = (
-      <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+      <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
         <tr>
-          <th className="px-4 py-2.5 text-left">Role</th>
-          <th className="px-4 py-2.5 text-left">Partner terms</th>
-          <th className="px-4 py-2.5 text-left">Where partners see it</th>
-          <th className="px-4 py-2.5 text-left">Partners</th>
-          <th className="px-4 py-2.5" />
+          <th className="px-3 py-2 text-left">Role</th>
+          <th className="px-3 py-2 text-left">Partner terms</th>
+          <th className="px-3 py-2 text-left">Where partners see it</th>
+          <th className="px-3 py-2 text-left">Partners</th>
+          <th className="px-3 py-2" />
         </tr>
       </thead>
     );
@@ -189,13 +189,13 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         <section>
           <h2 className="mb-2 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Open to partners ({openRoles.length})</h2>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-            <table className="w-full text-sm">{head}<tbody className="divide-y divide-slate-100 dark:divide-slate-800">{openRoles.map(row)}{openRoles.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">No role is open to partners yet. Pick one below.</td></tr>}</tbody></table>
+            <table className="w-full text-[14px] tabular-nums">{head}<tbody className="divide-y divide-slate-100 dark:divide-slate-800">{openRoles.map(row)}{openRoles.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">No role is open to partners yet. Pick one below.</td></tr>}</tbody></table>
           </div>
         </section>
         <section>
           <h2 className="mb-2 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Open roles kept internal ({internalRoles.length})</h2>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-            <table className="w-full text-sm">{head}<tbody className="divide-y divide-slate-100 dark:divide-slate-800">{internalRoles.map(row)}{internalRoles.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Every open role is already open to partners.</td></tr>}</tbody></table>
+            <table className="w-full text-[14px] tabular-nums">{head}<tbody className="divide-y divide-slate-100 dark:divide-slate-800">{internalRoles.map(row)}{internalRoles.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">Every open role is already open to partners.</td></tr>}</tbody></table>
           </div>
         </section>
       </div>
@@ -227,15 +227,15 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+            <table className="w-full text-[14px] tabular-nums">
+              <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
                 <tr>
-                  <th className="px-4 py-2.5 text-left">Partner</th>
-                  <th className="px-4 py-2.5 text-left">Status</th>
-                  <th className="px-4 py-2.5 text-left">Agreement</th>
-                  <th className="px-4 py-2.5 text-left">Roles</th>
-                  <th className="px-4 py-2.5 text-left">Sent / Placed / Rejected</th>
-                  <th className="px-4 py-2.5 text-left">Commission</th>
+                  <th className="px-3 py-2 text-left">Partner</th>
+                  <th className="px-3 py-2 text-left">Status</th>
+                  <th className="px-3 py-2 text-left">Agreement</th>
+                  <th className="px-3 py-2 text-left">Roles</th>
+                  <th className="px-3 py-2 text-left">Sent / Placed / Rejected</th>
+                  <th className="px-3 py-2 text-left">Commission</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -243,17 +243,17 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   const s = sc.get(o.agency_id);
                   return (
                     <tr key={o.agency_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5">
                         <p className="font-medium text-slate-900 dark:text-slate-100">{o.agency_name}</p>
                         <p className="text-[13px] text-slate-500">{o.contact_email}</p>
                       </td>
-                      <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tone[o.agency_status] ?? ""}`}>{o.agency_status}</span></td>
-                      <td className="px-4 py-3 text-[13px] text-slate-600 dark:text-slate-400">
+                      <td className="px-3 py-2.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tone[o.agency_status] ?? ""}`}>{o.agency_status}</span></td>
+                      <td className="px-3 py-2.5 text-[13px] text-slate-600 dark:text-slate-400">
                         {o.agreement_status === "accepted" ? `Accepted ${o.agreement_accepted_at ? when(o.agreement_accepted_at) : ""}` : o.agreement_status === "sent" ? "Waiting" : "Not sent"}
                       </td>
-                      <td className="px-4 py-3 tabular-nums text-slate-600 dark:text-slate-400">{o.active_roles}{o.pending_role_applications > 0 && <span className="ml-1 text-amber-700">+{o.pending_role_applications} applied</span>}</td>
-                      <td className="px-4 py-3 tabular-nums text-slate-600 dark:text-slate-400">{s ? `${s.total_submitted} / ${s.placed} / ${s.rejected}` : `${o.candidates_submitted} / 0 / 0`}</td>
-                      <td className="px-4 py-3"><EditCommissionControl agencyId={o.agency_id} currentValue={o.commission_percentage} /></td>
+                      <td className="px-3 py-2.5 tabular-nums text-slate-600 dark:text-slate-400">{o.active_roles}{o.pending_role_applications > 0 && <span className="ml-1 text-amber-700">+{o.pending_role_applications} applied</span>}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-slate-600 dark:text-slate-400">{s ? `${s.total_submitted} / ${s.placed} / ${s.rejected}` : `${o.candidates_submitted} / 0 / 0`}</td>
+                      <td className="px-3 py-2.5"><EditCommissionControl agencyId={o.agency_id} currentValue={o.commission_percentage} /></td>
                     </tr>
                   );
                 })}
@@ -301,27 +301,27 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         <h2 className="mb-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Candidates on roles ({rows.length})</h2>
         <p className="mb-3 text-[13px] text-slate-500">Everyone partners have sent in. They are ordinary candidates in your main database, so they also show on People and in role pipelines.</p>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+          <table className="w-full text-[14px] tabular-nums">
+            <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-2.5 text-left">Candidate</th>
-                <th className="px-4 py-2.5 text-left">Role</th>
-                <th className="px-4 py-2.5 text-left">Sent by</th>
-                <th className="px-4 py-2.5 text-left">Stage</th>
-                <th className="px-4 py-2.5 text-left">Sent</th>
+                <th className="px-3 py-2 text-left">Candidate</th>
+                <th className="px-3 py-2 text-left">Role</th>
+                <th className="px-3 py-2 text-left">Sent by</th>
+                <th className="px-3 py-2 text-left">Stage</th>
+                <th className="px-3 py-2 text-left">Sent</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {rows.map((c) => (
                 <tr key={`${c.candidate_id}-${c.mandate_id}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2.5">
                     <Link href={`/candidates/${c.candidate_id}`} className="font-medium text-teal-700 hover:underline dark:text-teal-300">{c.candidate_name}</Link>
                     <p className="text-[13px] text-slate-500">{[c.job_title, c.employer].filter(Boolean).join(" at ")}</p>
                   </td>
-                  <td className="px-4 py-3"><Link href={`/mandates/${c.mandate_id}`} className="text-slate-700 hover:underline dark:text-slate-300">{c.role_title}</Link></td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{c.partner_name}{c.agency_name && c.agency_name !== c.partner_name ? <span className="text-slate-400"> · {c.agency_name}</span> : null}</td>
-                  <td className="px-4 py-3 capitalize text-slate-600 dark:text-slate-400">{c.stage.replace(/_/g, " ")}</td>
-                  <td className="px-4 py-3 text-slate-500">{when(c.submitted_at)}</td>
+                  <td className="px-3 py-2.5"><Link href={`/mandates/${c.mandate_id}`} className="text-slate-700 hover:underline dark:text-slate-300">{c.role_title}</Link></td>
+                  <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{c.partner_name}{c.agency_name && c.agency_name !== c.partner_name ? <span className="text-slate-400"> · {c.agency_name}</span> : null}</td>
+                  <td className="px-3 py-2.5 capitalize text-slate-600 dark:text-slate-400">{c.stage.replace(/_/g, " ")}</td>
+                  <td className="px-3 py-2.5 text-slate-500">{when(c.submitted_at)}</td>
                 </tr>
               ))}
               {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">No partner has sent a candidate yet.</td></tr>}

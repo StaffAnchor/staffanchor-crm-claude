@@ -68,32 +68,32 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+        <table className="w-full text-[14px] tabular-nums">
+          <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
             <tr>
-              <th className="px-4 py-2.5 text-left">Candidate and role</th>
-              <th className="px-4 py-2.5 text-left">Partner</th>
-              <th className="px-4 py-2.5 text-right">Amount</th>
-              <th className="px-4 py-2.5 text-left">Status</th>
-              <th className="px-4 py-2.5" />
+              <th className="px-3 py-2 text-left">Candidate and role</th>
+              <th className="px-3 py-2 text-left">Partner</th>
+              <th className="px-3 py-2 text-right">Amount</th>
+              <th className="px-3 py-2 text-left">Status</th>
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {shown.map((r) => (
               <tr key={r.id} className="align-top hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                <td className="px-4 py-3">
+                <td className="px-3 py-2.5">
                   <p className="font-medium text-slate-900 dark:text-slate-100">{r.candidate_name ?? "Candidate"}</p>
                   <p className="text-[13px] text-slate-500">{r.role_title}{r.client_name ? ` · ${r.client_name}` : ""}</p>
                 </td>
-                <td className="px-4 py-3 text-[13px] text-slate-600 dark:text-slate-400">
+                <td className="px-3 py-2.5 text-[13px] text-slate-600 dark:text-slate-400">
                   {r.partner_name ?? "-"}
                   {r.agency_name && <span className="block text-slate-400">{r.agency_name}</span>}
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">
+                <td className="px-3 py-2.5 text-right tabular-nums">
                   <p className="font-medium text-slate-900 dark:text-slate-100">{rupees(r.amount)}</p>
                   <p className="text-xs text-slate-400">{rupees(r.annual_ctc)} × {Number(r.commission_pct).toFixed(2)}%</p>
                 </td>
-                <td className="px-4 py-3 text-[13px]">
+                <td className="px-3 py-2.5 text-[13px]">
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${COMMISSION_TONE[r.status]}`}>{COMMISSION_LABEL[r.status]}</span>
                   {r.status === "guarantee_active" && <p className="mt-1 tabular-nums text-slate-500">Payable from {niceDate(r.eligible_on)}</p>}
                   {r.status === "awaiting_joining" && <p className="mt-1 text-slate-500">Set the joining date on the placement</p>}
@@ -102,7 +102,7 @@ export default function CommissionsBoard({ rows }: { rows: CommissionRow[] }) {
                   {r.status === "paid" && <p className="mt-1 tabular-nums text-slate-500">{niceDate(r.paid_on)} · {r.payment_reference}</p>}
                   {r.status === "cancelled" && <p className="mt-1 max-w-[260px] text-slate-400">{r.cancel_reason}</p>}
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-3 py-2.5 text-right">
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {r.status === "awaiting_approval" && <button onClick={() => run(r, "approve")} disabled={busy} className="rounded-lg bg-teal-700 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-teal-800 disabled:opacity-50">Approve</button>}
                     {r.status === "approved" && <button onClick={() => open(r, "mark_paid")} className="rounded-lg bg-teal-700 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-teal-800">Record payment</button>}

@@ -116,15 +116,15 @@ export function SubmissionRecord({ rows }: { rows: SubmissionRow[] }) {
   if (rows.length === 0) return <div className="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-[14px] text-slate-400 dark:border-slate-700 dark:bg-slate-900">Nothing has been submitted yet.</div>;
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-      <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+      <table className="w-full text-[14px] tabular-nums">
+        <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
           <tr>
-            <th className="px-4 py-2.5 text-left">ID</th>
-            <th className="px-4 py-2.5 text-left">Date</th>
-            <th className="px-4 py-2.5 text-left">Partner</th>
-            <th className="px-4 py-2.5 text-left">Candidate</th>
-            <th className="px-4 py-2.5 text-left">Role</th>
-            <th className="px-4 py-2.5 text-left">Result</th>
+            <th className="px-3 py-2 text-left">ID</th>
+            <th className="px-3 py-2 text-left">Date</th>
+            <th className="px-3 py-2 text-left">Partner</th>
+            <th className="px-3 py-2 text-left">Candidate</th>
+            <th className="px-3 py-2 text-left">Role</th>
+            <th className="px-3 py-2 text-left">Result</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -132,12 +132,12 @@ export function SubmissionRecord({ rows }: { rows: SubmissionRow[] }) {
             const o = OUTCOME_LABEL[r.outcome] ?? { text: r.outcome, tone: "bg-slate-100 text-slate-600" };
             return (
               <tr key={r.id} className="align-top">
-                <td className="px-4 py-3 text-[13px] tabular-nums text-slate-500">{r.code}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-[13px] text-slate-500">{when(r.created_at)}</td>
-                <td className="px-4 py-3 text-[13px]">{r.partner_name ?? "-"}{r.agency_name ? <span className="block text-slate-400">{r.agency_name}</span> : null}</td>
-                <td className="px-4 py-3 text-[13px]"><span className="font-medium text-slate-900 dark:text-slate-100">{r.full_name}</span><span className="block text-slate-400">{r.email}</span></td>
-                <td className="px-4 py-3 text-[13px]"><Link href={`/mandates/${r.mandate_id}`} className="text-teal-700 hover:underline">{r.role_title}</Link></td>
-                <td className="px-4 py-3 text-[13px]">
+                <td className="px-3 py-2.5 text-[13px] tabular-nums text-slate-500">{r.code}</td>
+                <td className="px-3 py-2.5 whitespace-nowrap text-[13px] text-slate-500">{when(r.created_at)}</td>
+                <td className="px-3 py-2.5 text-[13px]">{r.partner_name ?? "-"}{r.agency_name ? <span className="block text-slate-400">{r.agency_name}</span> : null}</td>
+                <td className="px-3 py-2.5 text-[13px]"><span className="font-medium text-slate-900 dark:text-slate-100">{r.full_name}</span><span className="block text-slate-400">{r.email}</span></td>
+                <td className="px-3 py-2.5 text-[13px]"><Link href={`/mandates/${r.mandate_id}`} className="text-teal-700 hover:underline">{r.role_title}</Link></td>
+                <td className="px-3 py-2.5 text-[13px]">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${o.tone}`}>{o.text}</span>
                   {r.match_kind && r.outcome !== "accepted" && <span className="mt-1 block text-slate-400">{KIND_LABEL[r.match_kind] ?? ""}{r.match_snapshot?.original_code ? ` (${r.match_snapshot.original_code})` : ""}</span>}
                   {r.decision_note && <span className="mt-1 block text-slate-500">Note: {r.decision_note}</span>}

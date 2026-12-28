@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SavedViews from "@/components/saved-views";
 import { loadWaiting } from "@/lib/waiting-queue";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
@@ -193,6 +194,7 @@ export default async function ClientsPage({
           </div>
         </div>
 
+        <div className="px-4 pt-3 empty:hidden"><SavedViews storageKey="sa_clients_views_v1" basePath="/clients" /></div>
         <div className="relative flex items-center gap-3 border-b border-slate-200/80 px-4 py-3.5 dark:border-slate-800">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[20px] font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-200">+</span>
           <span className="min-w-0 flex-1 truncate text-[18px] text-slate-500 dark:text-slate-400">Who is the new client?</span>

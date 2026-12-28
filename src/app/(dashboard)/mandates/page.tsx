@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import CreateMandateForm from "./create-mandate-form";
 import { type MandateSummary, type HealthSignal } from "./mandates-grid";
 import RolesFeed from "./roles-feed";
+import SavedViews from "@/components/saved-views";
 import { Card } from "@/components/ui/card";
 import MandateRequestLinkPanel from "@/components/mandate-request-link-panel";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -339,6 +340,7 @@ export default async function MandatesPage({
           <Link href="#new-mandate" className="rounded-full bg-teal-600 px-5 py-2 text-[15px] font-bold text-white transition-colors hover:bg-teal-500">New role</Link>
         </div>
 
+        <div className="px-4 pt-3 empty:hidden"><SavedViews storageKey="sa_roles_views_v1" basePath="/mandates" /></div>
         <RolesFeed mandates={mandateSummaries} />
 
         <div className="space-y-6 border-t border-slate-200/80 px-4 py-6 dark:border-slate-800">

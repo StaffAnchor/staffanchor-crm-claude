@@ -64,18 +64,18 @@ export default function ClientNamesBoard({ ndas, rows, clients }: { ndas: NdaOve
       <section>
         <h2 className="mb-2 text-[15px] font-semibold text-slate-900 dark:text-slate-100">NDA documents ({active.length} in use)</h2>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
-              <tr><th className="px-4 py-2.5 text-left">NDA</th><th className="px-4 py-2.5 text-left">For</th><th className="px-4 py-2.5 text-left">Uploaded</th><th className="px-4 py-2.5 text-right">Signed by</th><th className="px-4 py-2.5" /></tr>
+          <table className="w-full text-[14px] tabular-nums">
+            <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+              <tr><th className="px-3 py-2 text-left">NDA</th><th className="px-3 py-2 text-left">For</th><th className="px-3 py-2 text-left">Uploaded</th><th className="px-3 py-2 text-right">Signed by</th><th className="px-3 py-2" /></tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {ndas.map((n) => (
                 <tr key={n.id} className={n.active ? "" : "opacity-50"}>
-                  <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{n.title}{!n.active && <span className="ml-2 text-xs font-normal text-slate-400">replaced</span>}</td>
-                  <td className="px-4 py-3 text-[13px] text-slate-600 dark:text-slate-400">{n.kind === "general" ? "Every partner" : n.client_name}</td>
-                  <td className="px-4 py-3 text-[13px] tabular-nums text-slate-500">{niceDate(n.created_at)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{n.signed_count}</td>
-                  <td className="px-4 py-3 text-right"><a href={`/api/partners/nda/${n.id}/file`} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-teal-700 hover:underline">Open</a></td>
+                  <td className="px-3 py-2.5 font-medium text-slate-900 dark:text-slate-100">{n.title}{!n.active && <span className="ml-2 text-xs font-normal text-slate-400">replaced</span>}</td>
+                  <td className="px-3 py-2.5 text-[13px] text-slate-600 dark:text-slate-400">{n.kind === "general" ? "Every partner" : n.client_name}</td>
+                  <td className="px-3 py-2.5 text-[13px] tabular-nums text-slate-500">{niceDate(n.created_at)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{n.signed_count}</td>
+                  <td className="px-3 py-2.5 text-right"><a href={`/api/partners/nda/${n.id}/file`} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-teal-700 hover:underline">Open</a></td>
                 </tr>
               ))}
               {ndas.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">No NDA uploaded yet. Upload one below. Nothing can be revealed until you do.</td></tr>}
@@ -119,9 +119,9 @@ export default function ClientNamesBoard({ ndas, rows, clients }: { ndas: NdaOve
       <section>
         <h2 className="mb-2 text-[15px] font-semibold text-slate-900 dark:text-slate-100">Who can see which client ({rows.length})</h2>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
-              <tr><th className="px-4 py-2.5 text-left">Role and client</th><th className="px-4 py-2.5 text-left">Partner</th><th className="px-4 py-2.5 text-left">Ready?</th><th className="px-4 py-2.5 text-left">Status</th><th className="px-4 py-2.5" /></tr>
+          <table className="w-full text-[14px] tabular-nums">
+            <thead className="border-b border-slate-200 bg-slate-50/70 text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+              <tr><th className="px-3 py-2 text-left">Role and client</th><th className="px-3 py-2 text-left">Partner</th><th className="px-3 py-2 text-left">Ready?</th><th className="px-3 py-2 text-left">Status</th><th className="px-3 py-2" /></tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {rows.map((r) => {
@@ -129,14 +129,14 @@ export default function ClientNamesBoard({ ndas, rows, clients }: { ndas: NdaOve
                 const k = `${r.mandate_id}:${r.partner_id}`;
                 return (
                   <tr key={k} className="align-top hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-slate-100">{r.role_title}</p><p className="text-[13px] text-slate-500">{r.client_name}</p></td>
-                    <td className="px-4 py-3 text-[13px] text-slate-600 dark:text-slate-400">{r.partner_name}{r.agency_name && <span className="block text-slate-400">{r.agency_name}</span>}</td>
-                    <td className="px-4 py-3 text-[13px]">
+                    <td className="px-3 py-2.5"><p className="font-medium text-slate-900 dark:text-slate-100">{r.role_title}</p><p className="text-[13px] text-slate-500">{r.client_name}</p></td>
+                    <td className="px-3 py-2.5 text-[13px] text-slate-600 dark:text-slate-400">{r.partner_name}{r.agency_name && <span className="block text-slate-400">{r.agency_name}</span>}</td>
+                    <td className="px-3 py-2.5 text-[13px]">
                       <span className={r.agreement_ok ? "text-emerald-700" : "text-amber-700"}>{r.agreement_ok ? "Agreement accepted" : "Agreement not accepted"}</span>
                       <span className="block text-slate-500">{r.ndas_needed === 0 ? "No NDA uploaded" : `NDAs signed ${r.ndas_signed} of ${r.ndas_needed}`}</span>
                     </td>
-                    <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{st.label}</span></td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2.5"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{st.label}</span></td>
+                    <td className="px-3 py-2.5 text-right">
                       {(r.reveal_status === "none" || r.reveal_status === "hidden") && (
                         <button onClick={() => act(r, "reveal")} disabled={!!busy || !r.agreement_ok || r.ndas_needed === 0} title={!r.agreement_ok ? "They need to accept the agreement first" : r.ndas_needed === 0 ? "Upload an NDA first" : undefined} className="rounded-lg bg-teal-700 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-teal-800 disabled:opacity-40">
                           {busy === `reveal:${k}` ? "Working…" : "Reveal client"}
