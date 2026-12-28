@@ -28,3 +28,19 @@ export async function emailPartnerDecision(to: { email: string; name: string | n
     text: approved ? `You are approved to work on ${roleTitle}. ${PORTAL}/vendor/mandates` : `Thank you for applying for ${roleTitle}. We have chosen not to take it forward this time.`,
   });
 }
+
+export async function emailPartnerAgreement(to: { email: string; name: string | null }, commission: number, guaranteeDays: number, signupUrl: string | null) {
+  const hi = to.name?.split(/\s+/)[0] || "there";
+  const body = `<p>Hi ${esc(hi)},</p>
+<p>Welcome to the StaffAnchor partner network. Before you start, please read and accept our partner agreement. It takes a couple of minutes.</p>
+<p>It covers how we work together, that our clients stay confidential, how candidates are credited, and how you are paid: <strong>${commission}% of the candidate's annual CTC</strong>, after the ${guaranteeDays}-day guarantee period.</p>
+${signupUrl ? `<p>First set up your account, then open the agreement:</p>${button(signupUrl, "Set up my account")}` : ""}
+${button(`${PORTAL}/vendor/agreement`, "Read and accept the agreement")}`;
+  await sendEmail({ to: to.email, subject: "Your StaffAnchor partner agreement", html: renderEmailShell({ preheader: "Please read and accept", bodyHtml: body }), text: `Please read and accept the StaffAnchor partner agreement: ${PORTAL}/vendor/agreement${signupUrl ? ` (set up your account first: ${signupUrl})` : ""}` });
+}
+
+export async function emailPartnerSignup(to: { email: string; name: string | null }, signupUrl: string) {
+  const hi = to.name?.split(/\s+/)[0] || "there";
+  const body = `<p>Hi ${esc(hi)},</p><p>Here is a fresh link to set up your StaffAnchor partner account. It works for 14 days.</p>${button(signupUrl, "Set up my account")}`;
+  await sendEmail({ to: to.email, subject: "Set up your StaffAnchor partner account", html: renderEmailShell({ preheader: "Your sign-up link", bodyHtml: body }), text: `Set up your StaffAnchor partner account: ${signupUrl} (works for 14 days)` });
+}

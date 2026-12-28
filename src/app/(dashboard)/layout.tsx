@@ -80,6 +80,7 @@ export default async function DashboardLayout({
     profile?.role === "admin"
       ? [
           { href: "/analytics", label: "Analytics" },
+          { href: "/partners", label: "Partners" },
           { href: "/team", label: "Team" },
           { href: "/sales-circle", label: "Sales Circle" },
           { href: "/marketing", label: "Marketing" },
