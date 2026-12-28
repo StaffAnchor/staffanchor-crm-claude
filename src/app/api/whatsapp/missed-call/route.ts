@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { missedCallTemplate, oneLine, sendWhatsAppFreeform, sendWhatsAppTemplate } from "@/lib/whatsapp";
-import { renderMissedCallMessage } from "@/lib/whatsapp-template-text";
+import { renderMissedCallFreeMessage, renderMissedCallMessage } from "@/lib/whatsapp-template-text";
 import { phoneKey, WINDOW_MS } from "@/lib/whatsapp-threads";
 
 export const runtime = "nodejs";
@@ -38,19 +38,27 @@ export async function POST(req: NextRequest) {
   const { data: contact } = await admin.from("whatsapp_contacts").select("opted_out").eq("phone_key", key).maybeSingle();
   if (contact?.opted_out) return NextResponse.json({ error: "They opted out of messages." }, { status: 409 });
 
-  let about = "an opening that fits your profile";
+  let roleTitle = "";
+  let applied = false;
   if (call.mandate_id) {
     const { data: m } = await supabase.from("mandates").select("role_title").eq("id", call.mandate_id).maybeSingle();
-    const title = oneLine(String(m?.role_title ?? ""));
-    if (title) about = `the ${title} role`;
+    roleTitle = oneLine(String(m?.role_title ?? ""));
+    // "Applied" = came in through the job link or answered this role's application questions. A recruiter adding someone is not an application.
+    const { data: log } = await admin.from("audit_log").select("id").eq("action", "quick_apply_submitted").eq("entity_id", cand.id).eq("detail->>mandate_id", call.mandate_id).limit(1);
+    const { data: ans } = await admin.from("mandate_application_answers").select("candidate_id").eq("candidate_id", cand.id).eq("mandate_id", call.mandate_id).limit(1);
+    applied = !!(log && log.length > 0) || !!(ans && ans.length > 0);
   }
   const first = oneLine(String(cand.full_name ?? "").trim().split(/\s+/)[0] || "there");
   const recruiter = oneLine(String(me.full_name ?? "").trim().split(/\s+/)[0] || "your recruiter");
-  const text = renderMissedCallMessage(first, recruiter, about);
+  const about = roleTitle ? `the ${roleTitle} role` : "an opening that fits your profile";
+  // The approved template talks about their application, so it is only used for people who applied to this role.
+  const useTemplate = applied && !!roleTitle;
+  const text = applied && roleTitle ? renderMissedCallMessage(first, recruiter, roleTitle) : renderMissedCallFreeMessage(first, recruiter, about);
 
   const { data: recent } = await admin.from("whatsapp_messages").select("id").eq("direction", "inbound").ilike("to_phone", `%${key}`).gte("created_at", new Date(Date.now() - WINDOW_MS).toISOString()).limit(1);
   const windowOpen = !!recent && recent.length > 0;
   const template = missedCallTemplate();
+  if (!windowOpen && !useTemplate) return NextResponse.json({ error: "They didn't apply for this role, and their chat window is closed, so the approved message can't be used. Try again once they reply." }, { status: 409 });
   if (!windowOpen && !template) return NextResponse.json({ ok: false, needsTemplate: true, error: "The missed-call message isn't set up yet. It needs an approved WhatsApp template." });
 
   const names = [FREE_NAME, ...(template ? [template] : [])];
@@ -59,7 +67,7 @@ export async function POST(req: NextRequest) {
 
   if (b.preview === true) return NextResponse.json({ ok: true, preview: { text, route: windowOpen ? "free" : "template" } });
 
-  const res = windowOpen ? await sendWhatsAppFreeform({ to: key, body: text }) : await sendWhatsAppTemplate({ to: key, templateName: template as string, bodyParams: [first, recruiter, about] });
+  const res = windowOpen ? await sendWhatsAppFreeform({ to: key, body: text }) : await sendWhatsAppTemplate({ to: key, templateName: template as string, bodyParams: [first, recruiter, roleTitle] });
   await admin.from("whatsapp_messages").insert({
     candidate_id: cand.id,
     direction: "outbound",

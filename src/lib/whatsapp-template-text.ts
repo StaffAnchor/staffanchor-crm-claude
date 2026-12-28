@@ -65,9 +65,14 @@ export const renderReferralRoleMessage = (first: string, role: string, city: str
 export const renderFollowUpMessage = (first: string) =>
   `Hi ${first}, thank you for your message to StaffAnchor, and sorry for the delay. Please reply to this message and a recruiter will continue the conversation with you here.`;
 
-// After a call nobody answered. {{3}} reads "the Account Executive role" or "an opening that fits your profile"; the client is never named.
-export const renderMissedCallMessage = (first: string, recruiter: string, about: string) =>
-  `Hi ${first}, this is ${recruiter} from StaffAnchor. I tried calling you about ${about} and could not connect. Please reply with a good time to call you back, or tap a button below.`;
+// After a call nobody answered, to someone who applied for the role: the approved Utility template (it refers to their application).
+export const renderMissedCallMessage = (first: string, recruiter: string, role: string) =>
+  `Hi ${first}, this is ${recruiter} from StaffAnchor regarding your application for the ${role} role. We attempted to reach you on your registered number but could not connect. Please let us know a convenient time to call you back.`;
+
+// Same idea for someone who did not apply, only ever sent inside their open 24-hour chat window. {about} reads "the Account Executive role"
+// or "an opening that fits your profile"; the client is never named.
+export const renderMissedCallFreeMessage = (first: string, recruiter: string, about: string) =>
+  `Hi ${first}, this is ${recruiter} from StaffAnchor. I tried calling you about ${about} and could not connect. Please reply with a good time to call you back.`;
 
 /** What to create in Meta's template manager, with the buttons each one needs. */
 export const CAMPAIGN_TEMPLATES = {
@@ -99,8 +104,8 @@ export const CAMPAIGN_TEMPLATES = {
     envVar: "WHATSAPP_TEMPLATE_MISSED_CALL",
     suggestedName: "missed_call_v1",
     category: "Utility",
-    body: "Hi {{1}}, this is {{2}} from StaffAnchor. I tried calling you about {{3}} and could not connect. Please reply with a good time to call you back, or tap a button below.",
-    variables: "{{1}} first name, {{2}} recruiter first name, {{3}} for example the Account Executive role",
+    body: "Hi {{1}}, this is {{2}} from StaffAnchor regarding your application for the {{3}} role. We attempted to reach you on your registered number but could not connect. Please let us know a convenient time to call you back.",
+    variables: "{{1}} first name, {{2}} recruiter first name, {{3}} role title, for example Account Executive",
     buttons: 'Quick replies "Call me now", "Call me later" and "Stop messages"',
   },
   followUp: {
