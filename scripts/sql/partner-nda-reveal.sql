@@ -135,7 +135,7 @@ language sql stable security definer set search_path to 'public' as $f$
     left join public.vendor_agencies va on va.id = p.vendor_agency_id
     left join public.partner_client_reveals r on r.mandate_id = ma.mandate_id and r.partner_id = ma.freelancer_id
    where coalesce(public.current_user_role(), '') = 'admin'
-   order by m.role_title, partner_name;
+   order by m.role_title, 5;
 $f$;
 
 create or replace function public.admin_reveal_client(p_mandate_id uuid, p_partner_id uuid) returns text
@@ -184,7 +184,7 @@ end $f$;
 create or replace function public.partner_my_ndas()
 returns table(id uuid, kind text, title text, role_title text, signed boolean, signed_at timestamptz, signed_name text)
 language sql stable security definer set search_path to 'public' as $f$
-  with me as (select id, vendor_agency_id from public.profiles where id = auth.uid() and role = 'freelancer'),
+  with me as (select p.id, p.vendor_agency_id from public.profiles p where p.id = auth.uid() and p.role = 'freelancer'),
   visible as (
     select n.id, n.kind, n.title, null::text as role_title from public.partner_ndas n where n.active and n.kind = 'general'
     union
@@ -197,7 +197,7 @@ language sql stable security definer set search_path to 'public' as $f$
   select v.id, v.kind, v.title, v.role_title, s.id is not null, s.signed_at, s.signer_name
     from visible v cross join me
     left join public.partner_nda_signatures s on s.nda_id = v.id and s.agency_id = me.vendor_agency_id
-   order by (s.id is not null), v.kind;
+   order by 5, v.kind;
 $f$;
 
 create or replace function public.partner_can_read_nda(p_nda_id uuid) returns boolean
