@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loadWaiting } from "@/lib/waiting-queue";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -78,6 +79,9 @@ export default async function ClientsPage({
         .eq("kind", "contact")
         .is("handled_at", null);
       websiteOpen += chatContacts ?? 0;
+      // Employers who wrote on WhatsApp and have not had a reply from a person.
+      const waiting = await loadWaiting(svc).catch(() => []);
+      websiteOpen += waiting.filter((w) => w.kind === "employer").length;
     }
   }
 

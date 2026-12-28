@@ -1,5 +1,8 @@
 import { Building2, Inbox, CheckCircle2, XCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { loadWaiting, type WaitingItem } from "@/lib/waiting-queue";
+import WhatsAppEmployers from "./whatsapp-employers";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -44,6 +47,15 @@ export default async function EmployerInquiriesPage() {
     ? allRows.filter((r) => !r.owner_id || r.owner_id === viewerUser?.id)
     : allRows;
 
+  // Employers who wrote on WhatsApp and are still waiting for a person (not shown to partners).
+  let whatsappEmployers: WaitingItem[] = [];
+  const svcKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const svcUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!isPartnerViewer && svcKey && svcUrl) {
+    const svc = createServiceClient(svcUrl, svcKey, { auth: { persistSession: false } });
+    whatsappEmployers = (await loadWaiting(svc).catch(() => [] as WaitingItem[])).filter((w) => w.kind === "employer");
+  }
+
   // For the owner-assignment dropdown -- specialties let the UI suggest a
   // matching B2B/B2C/Non-Sales specialist first for a given inquiry's category.
   const { data: teamMembers } = await supabase
@@ -74,10 +86,12 @@ export default async function EmployerInquiriesPage() {
         <div>
           <h1 className="ros-page-title">Employer Inquiries</h1>
           <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-            Genuine hiring enquiries from staffanchor.com. Jobseeker queries and spam are filed in their own tabs
+            Genuine hiring enquiries from staffanchor.com and from WhatsApp. Jobseeker queries and spam are filed in their own tabs
           </p>
         </div>
       </div>
+
+      <WhatsAppEmployers items={whatsappEmployers} />
 
       <div className="bg-slate-50/60 dark:bg-slate-800/50 rounded-ros-lg p-2 mb-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
