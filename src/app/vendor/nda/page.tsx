@@ -1,15 +1,17 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import NdaCard, { type NdaRow, type Prefill } from "./nda-card";
+import NdaCard, { type NdaRow } from "./nda-card";
+import type { SavedSignature, SigningPrefill } from "@/components/signing-fields";
 
 // The NDAs a partner has to sign, and the ones already signed. A client's name is shown only after the right NDAs are signed.
 export default async function PartnerNdaPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const [{ data }, { data: pre }] = await Promise.all([supabase.rpc("partner_my_ndas"), supabase.rpc("partner_nda_prefill")]);
+  const [{ data }, { data: pre }, { data: sig }] = await Promise.all([supabase.rpc("partner_my_ndas"), supabase.rpc("partner_nda_prefill"), supabase.rpc("partner_my_signature")]);
   const rows = (data ?? []) as NdaRow[];
-  const prefill = (pre ?? { name: "", company: "", address: "" }) as Prefill;
+  const prefill = { name: "", company: "", address: "", place: "", ...(pre ?? {}) } as SigningPrefill;
+  const saved = (sig ?? null) as SavedSignature;
   const todo = rows.filter((r) => !r.signed);
   const done = rows.filter((r) => r.signed);
 
@@ -23,7 +25,7 @@ export default async function PartnerNdaPage() {
       <section className="mt-6">
         <h2 className="mb-2 text-[15px] font-semibold text-slate-900">To sign ({todo.length})</h2>
         <div className="space-y-3">
-          {todo.map((r) => <NdaCard key={r.id} row={r} prefill={prefill} />)}
+          {todo.map((r) => <NdaCard key={r.id} row={r} prefill={prefill} saved={saved} />)}
           {todo.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-[14px] text-slate-500">Nothing to sign right now.</p>}
         </div>
       </section>
@@ -31,7 +33,7 @@ export default async function PartnerNdaPage() {
       {done.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-2 text-[15px] font-semibold text-slate-900">Signed ({done.length})</h2>
-          <div className="space-y-3">{done.map((r) => <NdaCard key={r.id} row={r} prefill={prefill} />)}</div>
+          <div className="space-y-3">{done.map((r) => <NdaCard key={r.id} row={r} prefill={prefill} saved={saved} />)}</div>
         </section>
       )}
     </main>

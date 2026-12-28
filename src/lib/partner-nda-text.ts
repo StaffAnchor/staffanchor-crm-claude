@@ -6,7 +6,7 @@ export const NDA_VERSION = "partner-nda-v1";
 export const NDA_TITLE = "Partner Non-Disclosure Agreement";
 
 // StaffAnchor's side is signed in advance by the authorised signatory, with the company stamp (the same stamp used on invoices).
-export const COMPANY_SIGNATORY = { name: "Gagan Sharma", designation: "Authorised Signatory", place: "Noida" };
+export const COMPANY_SIGNATORY = { name: "Gagan Sharma", designation: "Director", place: "Noida" };
 
 export const RECITALS = [
   "The Company provides recruitment and staffing services to its clients and, in doing so, holds confidential information that belongs to its clients and to the candidates it works with.",

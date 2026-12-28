@@ -107,6 +107,9 @@ export default function OnboardingBoard({ rows, payout = {} }: { rows: OverviewR
                 {r.agreement_id && (
                   <Link href={`/partners/agreement/${r.agreement_id}`} target="_blank" className="text-[13px] font-medium text-teal-700 hover:underline dark:text-teal-300">View agreement</Link>
                 )}
+                {r.agreement_id && accepted && (
+                  <a href={`/api/vendor/agreement/${r.agreement_id}/signed?download=1`} className="text-[13px] font-medium text-teal-700 hover:underline dark:text-teal-300">Signed copy</a>
+                )}
               </div>
             </div>
 
