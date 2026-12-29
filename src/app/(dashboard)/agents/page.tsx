@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 import { chaserQueue } from "@/lib/agents/chaser";
+import { aiCallList } from "@/lib/agents/ai-calls";
 import AgentsView, { type Screening } from "./agents-view";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,9 @@ export default async function AgentsPage() {
   if (!me) redirect("/login");
   if (!["admin", "recruiter", "partner"].includes(me.role)) redirect("/home");
 
-  const [{ data: screenings, error }, chase] = await Promise.all([
+  const { data: snoozeRows } = await supabase.from("agent_snoozes").select("key").eq("user_id", me.id).gt("until", new Date().toISOString());
+  const snoozedKeys = new Set(((snoozeRows ?? []) as { key: string }[]).map((s) => s.key));
+  const [{ data: screenings, error }, chase, aiCalls] = await Promise.all([
     supabase
       .from("agent_screenings")
       .select("id, link_id, mandate_id, verdict, action, headline, strengths, gaps, questions, by_ai, created_at, candidates(full_name, current_job_title, current_employer, total_experience_years), mandates(role_title, status)")
@@ -22,8 +25,9 @@ export default async function AgentsPage() {
       .order("created_at", { ascending: false })
       .limit(80),
     chaserQueue(supabase, me.id),
+    aiCallList(supabase, snoozedKeys),
   ]);
   const open = ((screenings ?? []) as unknown as Screening[]).filter((s) => s.mandates?.status === "open");
 
-  return <AgentsView screenings={open} chase={chase.items} snoozed={chase.snoozed} loadError={!!error} />;
+  return <AgentsView screenings={open} chase={chase.items.filter((c) => c.kind !== "voice_call_now" && c.kind !== "voice_review")} snoozed={chase.snoozed} aiCalls={aiCalls.items} aiHidden={aiCalls.hidden} loadError={!!error} />;
 }

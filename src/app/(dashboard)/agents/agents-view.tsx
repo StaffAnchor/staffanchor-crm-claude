@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ACTION_LABEL, CHASE_LABEL, type ChaseKind, type ScreenAction } from "@/lib/agents/labels";
 import type { ChaseItem } from "@/lib/agents/chaser";
+import type { AiCallItem, AiGroupKey } from "@/lib/agents/ai-calls";
 
 export type Screening = {
   id: string;
@@ -29,12 +30,18 @@ const ACTION_CLS: Record<ScreenAction, string> = {
   suggest_pass: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
 };
 
-const KIND_ORDER: ChaseKind[] = ["voice_call_now", "voice_review", "callback_due", "missed_call", "no_call_yet", "client_feedback"];
+const AI_GROUPS: { key: AiGroupKey; title: string; hint: string; dot: string }[] = [
+  { key: "call", title: "Call now", hint: "The AI recruiter found a strong fit with nothing to check.", dot: "bg-emerald-500" },
+  { key: "review", title: "Not sure, you decide", hint: "Qualified with points to check, or the call was unclear. Read the reason first.", dot: "bg-amber-500" },
+  { key: "wait", title: "Wait", hint: "A callback is booked, the agent will retry, or the phone number needs checking.", dot: "bg-slate-400" },
+  { key: "skip", title: "Do not call", hint: "Not looking for a change, missed the must-haves, or asked not to be called.", dot: "bg-rose-400" },
+];
+const KIND_ORDER: ChaseKind[] = ["callback_due", "missed_call", "no_call_yet", "client_feedback"];
 const post = (url: string, body?: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }).then(async (r) => ({ ok: r.ok, json: (await r.json().catch(() => ({}))) as Record<string, unknown> }));
 
-export default function AgentsView({ screenings, chase, snoozed, loadError }: { screenings: Screening[]; chase: ChaseItem[]; snoozed: number; loadError: boolean }) {
+export default function AgentsView({ screenings, chase, snoozed, aiCalls, aiHidden, loadError }: { screenings: Screening[]; chase: ChaseItem[]; snoozed: number; aiCalls: AiCallItem[]; aiHidden: number; loadError: boolean }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"screener" | "chaser">("screener");
+  const [tab, setTab] = useState<"screener" | "chaser" | "after">("screener");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ key: string; callId: string; text: string; route: string } | null>(null);
@@ -90,11 +97,11 @@ export default function AgentsView({ screenings, chase, snoozed, loadError }: { 
     <div className="mx-auto max-w-3xl space-y-6 px-5 py-6">
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">Agents</h1>
-        <p className="mt-1 text-[14px] text-slate-500">Two helpers that read and remember, so you can do the talking. They never contact anyone by themselves.</p>
+        <p className="mt-1 text-[14px] text-slate-500">Helpers that read and remember, so you can do the talking. They never contact anyone by themselves.</p>
       </div>
 
       <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700" role="tablist">
-        {([["screener", "Screener", screenings.length], ["chaser", "Chaser", chase.length]] as const).map(([id, label, n]) => (
+        {([["screener", "Screener", screenings.length], ["after", "After AI calls", aiCalls.filter((a) => a.group === "call" || a.group === "review").length], ["chaser", "Chaser", chase.length]] as const).map(([id, label, n]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`-mb-px border-b-2 px-3 py-2 text-[15px] font-semibold ${tab === id ? "border-teal-600 text-teal-800 dark:text-teal-300" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
             {label} <span className="font-normal text-slate-400">{n}</span>
           </button>
@@ -147,6 +154,40 @@ export default function AgentsView({ screenings, chase, snoozed, loadError }: { 
               ))}
             </ul>
           )}
+        </section>
+      )}
+
+      {tab === "after" && (
+        <section className="space-y-6">
+          <p className="max-w-xl text-[14px] text-slate-600 dark:text-slate-400">Everyone the AI recruiter has called in an open role in the last 30 days, and what to do about each person. The verdict is the agent&apos;s read of a short call, so glance at the reason before you drop anyone. Snooze hides an item for 2 days.</p>
+          {aiCalls.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-8 text-center text-[14px] text-slate-500 dark:border-slate-700">No AI calls have been read yet.{aiHidden ? ` ${aiHidden} snoozed.` : ""} Results appear here once the agent has called someone.</p>}
+          {AI_GROUPS.map((g) => {
+            const rows = aiCalls.filter((a) => a.group === g.key);
+            if (!rows.length) return null;
+            return (
+              <div key={g.key}>
+                <h2 className="mb-0.5 flex items-center gap-2 text-[14px] font-semibold text-slate-700 dark:text-slate-300"><span className={`h-2 w-2 rounded-full ${g.dot}`} />{g.title} <span className="font-normal text-slate-400">{rows.length}</span></h2>
+                <p className="mb-2 text-[12px] text-slate-500">{g.hint}</p>
+                <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+                  {rows.map((a) => (
+                    <li key={a.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">{a.who}{a.role ? <span className="ml-2 text-[13px] font-normal text-slate-500">{a.role}</span> : null}</p>
+                        <p className="text-[13px] text-slate-700 dark:text-slate-300">{a.headline}</p>
+                        {a.why.length > 0 && <p className="text-[13px] text-slate-500">{a.why.join(" · ")}</p>}
+                        <p className="text-[12px] text-slate-400">{a.days === 0 ? "Today" : `${a.days} ${a.days === 1 ? "day" : "days"} ago`}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Link href={a.href} className={btn}>Open</Link>
+                        <button className={btn} disabled={busy === a.snoozeKey} onClick={() => snooze(a.snoozeKey)}>Snooze</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          {aiHidden > 0 && aiCalls.length > 0 && <p className="text-[12px] text-slate-400">{aiHidden} snoozed, hidden for now.</p>}
         </section>
       )}
 
