@@ -457,8 +457,8 @@ export default function MandateCandidatesCards({
     const isActive = activeRowId === l.id;
     return (
       <li key={l.id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${claimRowTint(claimsByCandidate[c.id]?.claims, isActive) ?? (isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50")} ${done ? "opacity-70" : ""}`}>
-        <div className="group flex items-start gap-2.5 px-3 py-3">
-          <input type="checkbox" checked={selected.has(l.id)} onChange={() => setSelected((p) => toggle(p, l.id))} aria-label={`Select ${c.full_name}`} className={`mt-1 h-3.5 w-3.5 shrink-0 accent-teal-600 ${selected.size ? "" : "opacity-40 group-hover:opacity-100"}`} />
+        <div className="group relative flex items-start gap-2.5 px-3 py-3">
+          <input type="checkbox" checked={selected.has(l.id)} onChange={() => setSelected((p) => toggle(p, l.id))} aria-label={`Select ${c.full_name}`} className={`absolute left-[1.375rem] top-[1.5rem] z-10 h-4 w-4 cursor-pointer accent-teal-600 ${selected.size ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />
           <button
             type="button"
             onClick={() => { setActiveId(l.id); setMobileOpen(true); void markViewed(l); }}
@@ -466,7 +466,7 @@ export default function MandateCandidatesCards({
             title={`${c.full_name}: ${src.label}${src.detail ? ` · ${src.detail}` : ""}`}
             className="flex min-w-0 flex-1 gap-2.5 text-left"
           >
-            <span aria-hidden title={l.match_assessment?.recommendation ?? "Not read yet"} className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ring-2 ${fitRing(l.match_assessment?.recommendation)}`}>{initialsOf(tidyName(c.full_name))}</span>
+            <span aria-hidden title={l.match_assessment?.recommendation ?? "Not read yet"} className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ring-2 transition-opacity ${selected.size ? "opacity-0" : "group-hover:opacity-0"} ${fitRing(l.match_assessment?.recommendation)}`}>{initialsOf(tidyName(c.full_name))}</span>
             <span className="min-w-0 flex-1">
             <span className="flex items-baseline justify-between gap-2">
               <span className="flex min-w-0 items-baseline gap-1.5">
@@ -478,11 +478,15 @@ export default function MandateCandidatesCards({
             </span>
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || "Current title not known"}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
-            <span className={`mt-0.5 block truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
-            <span className="mt-1 flex flex-wrap items-center gap-1">
-              <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${stageLook(l.stage).soft}`}>{stageLook(l.stage).label}</span>
-              {!reviews && l.ok_status && !l.in_shortlist && !done && <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff, viewerId ?? undefined)}</span>}
+            <span className="mt-0.5 flex items-center justify-between gap-2">
+              <span className={`min-w-0 truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${stageLook(l.stage).soft}`}>{stageLook(l.stage).label}</span>
             </span>
+            {!reviews && l.ok_status && !l.in_shortlist && !done && (
+              <span className="mt-1 flex flex-wrap items-center gap-1">
+                <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${okCls[l.ok_status]}`}>{turnText(l, staff, viewerId ?? undefined)}</span>
+              </span>
+            )}
             {reviews && lastNote(l) && <span className="mt-0.5 line-clamp-2 text-[13px] text-slate-700 dark:text-slate-300">{lastNote(l)}</span>}
             <ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} quiet />
             {owedCall(l) && <span className="mt-1 block"><PaidCallBadge call={paidByCandidate[c.id]} /></span>}
