@@ -267,6 +267,28 @@ function CallRow({ call, open, onToggle, busy, run }: { call: VoiceCall; open: b
               </div>
             </div>
           )}
+          {o?.changes && o.changes.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
+              <p className="font-medium text-amber-900 dark:text-amber-200">Different from the profile</p>
+              <p className="text-[13px] text-amber-800 dark:text-amber-300">Nothing was overwritten. Numbers heard on a call can be misheard, so check, then choose.</p>
+              <ul className="mt-2 space-y-1.5">
+                {o.changes.map((c) => (
+                  <li key={c.field} className="flex flex-wrap items-center gap-2 text-slate-700 dark:text-slate-200">
+                    <span className="min-w-[8rem] font-medium">{c.label}</span>
+                    <span>{c.from} <span className="text-slate-400">→</span> <strong>{c.to}</strong></span>
+                    {c.status === "pending" ? (
+                      <span className="ml-auto flex gap-2">
+                        <button type="button" disabled={busy !== null} onClick={() => run(`ac${call.id}${c.field}`, async () => { await post("/api/voice/accept-change", { callId: call.id, field: c.field, accept: true }); setOutcome((cur) => cur && { ...cur, changes: cur.changes?.map((x) => (x.field === c.field ? { ...x, status: "accepted" as const } : x)) }); return `${c.label} updated on the profile.`; })} className="inline-flex h-7 items-center rounded-lg bg-teal-600 px-2.5 text-[13px] font-semibold text-white hover:bg-teal-700">Update profile</button>
+                        <button type="button" disabled={busy !== null} onClick={() => run(`kp${call.id}${c.field}`, async () => { await post("/api/voice/accept-change", { callId: call.id, field: c.field, accept: false }); setOutcome((cur) => cur && { ...cur, changes: cur.changes?.map((x) => (x.field === c.field ? { ...x, status: "kept" as const } : x)) }); return `Kept the old ${c.label.toLowerCase()}.`; })} className="inline-flex h-7 items-center rounded-lg border border-slate-300 px-2.5 text-[13px] font-semibold">Keep old</button>
+                      </span>
+                    ) : (
+                      <span className="ml-auto text-[13px] text-slate-500">{c.status === "accepted" ? "Profile updated" : "Kept the old value"}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {o && (
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
               <p className="font-medium text-slate-800 dark:text-slate-100">What the system took from the call</p>

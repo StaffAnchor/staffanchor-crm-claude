@@ -6,7 +6,7 @@ import { generateTextWithFallback } from "@/lib/ai-providers";
 // The AI writes the questions from the role's own description plus the field playbooks below; if it is paused or fails, the
 // role's existing screening questions are used instead, so a campaign never goes out without role-specific questions.
 
-export type BriefQuestion = { ask: string; probe: string; strong: string };
+export type BriefQuestion = { ask: string; probe: string; strong: string; must?: boolean };
 
 const PLAYBOOKS = `Field playbooks (use the one that fits the role; combine them if the role spans fields):
 - Government, PSU and public-sector sales: which buyers (central ministries, state departments, named PSUs, defence, smart-city bodies); how deals were won (open tender or L1, GeM, nomination, through a system integrator or OEM partner); empanelments held; typical deal size; length of the sales cycle and the budget cycle; repeat orders; how they handle payment delays.
@@ -35,7 +35,7 @@ function fallbackFromScreening(sq: unknown): BriefQuestion[] {
   return (sq as { text?: unknown; answer_type?: unknown; source?: unknown }[])
     .filter((q) => typeof q.text === "string" && q.source !== "system" && !/laptop|home workspace|shift timing|hybrid/i.test(q.text as string))
     .slice(0, 4)
-    .map((q) => ({ ask: clip(q.text, 220), probe: "Ask for a specific example with names and numbers.", strong: "A concrete example with figures." }));
+    .map((q, i) => ({ ask: clip(q.text, 220), probe: "Ask for a specific example with names and numbers.", strong: "A concrete example with figures.", must: i < 2 }));
 }
 
 /** Up to four expert questions for the role, or the role's own screening questions if the AI is unavailable. */
@@ -64,18 +64,21 @@ Rules:
 - Each question is one thing only, in plain spoken English a candidate in India would find natural, under 30 words.
 - "probe" is the single follow-up to use when the answer is vague (ask for names, numbers or a real example).
 - "strong" is what a strong answer sounds like, in under 20 words, so the recruiter can judge later.
+- "must" is true for the two questions whose answers decide whether this person goes forward to the client, and false for the others. Exactly two are true.
 - Never name the hiring company. Never mention pay or budget. Never invent facts about the role.
 
-Return ONLY JSON: {"questions":[{"ask":"","probe":"","strong":""}]}`;
+Return ONLY JSON: {"questions":[{"ask":"","probe":"","strong":"","must":true}]}`;
 
   try {
     const r = await generateTextWithFallback(prompt, { json: true, thinkingBudget: 0 });
     const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, "").trim()) as { questions?: unknown };
     const qs = (Array.isArray(j.questions) ? j.questions : [])
       .map((q) => q as Record<string, unknown>)
-      .map((q) => ({ ask: clip(q.ask, 220), probe: clip(q.probe, 200), strong: clip(q.strong, 160) }))
+      .map((q) => ({ ask: clip(q.ask, 220), probe: clip(q.probe, 200), strong: clip(q.strong, 160), must: q.must === true }))
       .filter((q) => q.ask.length > 10)
       .slice(0, 4);
+    // If the AI marked none (or all), the two questions in the middle of the flow are the ones that must be asked.
+    if (qs.length >= 2 && (qs.every((q) => q.must) || !qs.some((q) => q.must))) qs.forEach((q, i) => { q.must = i < 2; });
     if (qs.length >= 2) return { questions: qs, byAi: true };
   } catch {
     // fall through
@@ -85,5 +88,50 @@ Return ONLY JSON: {"questions":[{"ask":"","probe":"","strong":""}]}`;
 
 /** The one block of text the voice agent receives. */
 export function renderBrief(qs: BriefQuestion[]): string {
-  return qs.map((q, i) => `${i + 1}. Ask: ${q.ask} If vague: ${q.probe} A strong answer: ${q.strong}`).join(" | ");
+  return qs.map((q, i) => `${i + 1}. ${q.must ? "[MUST ASK] " : ""}Ask: ${q.ask} If vague: ${q.probe} A strong answer: ${q.strong}`).join(" | ");
+}
+
+/**
+ * Two or three spoken sentences about the role: what the company does in general terms, who it wants, one real hook. The
+ * agent says them right after it names the company, so the company is never named in here. Written once, then kept on the
+ * role, where a recruiter can edit it.
+ */
+export async function buildRolePitch(admin: SupabaseClient, mandateId: string): Promise<string> {
+  const { data } = await admin
+    .from("mandates")
+    .select("role_title, client_name, jd_overview, jd_responsibilities, jd_candidate_profile, must_haves, selling_style, deal_size_band, sub_domains, work_mode, cities")
+    .eq("id", mandateId)
+    .maybeSingle();
+  const m = data as (Mandate & { client_name: string | null; work_mode: string | null; cities: string[] | null }) | null;
+  if (!m) return "";
+  const prompt = `Write what a friendly recruiter would say on the phone, in two or three short spoken sentences (under 55 words in all), to describe this role right after naming the hiring company. Say what the company does in plain general terms, who we are looking for, and one real hook such as remote work or deal size. Use only the facts below; never invent anything. Never write the company's name${m.client_name ? ` ("${clip(m.client_name, 60)}")` : ""}, and never mention pay. No lists, no jargon, no quotation marks.
+
+ROLE: ${clip(m.role_title, 120)}
+ABOUT THE ROLE: ${clip(m.jd_overview, 700)}
+RESPONSIBILITIES: ${clip(m.jd_responsibilities, 500)}
+WHO WE WANT: ${clip(m.jd_candidate_profile, 500)}
+MUST-HAVES: ${(m.must_haves ?? []).map((x) => clip(x, 100)).join("; ")}
+SELLING STYLE: ${clip(m.selling_style, 80)}  DEAL SIZE BAND: ${clip(m.deal_size_band, 60)}  AREAS: ${(m.sub_domains ?? []).join(", ")}  WORK MODE: ${clip(m.work_mode, 40)}  CITIES: ${(m.cities ?? []).join(", ")}
+
+Return ONLY JSON: {"pitch":""}`;
+  try {
+    const r = await generateTextWithFallback(prompt, { json: true, thinkingBudget: 0 });
+    const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, "").trim()) as { pitch?: unknown };
+    const pitch = clip(j.pitch, 420);
+    if (pitch.length >= 30 && !(m.client_name && pitch.toLowerCase().includes(m.client_name.toLowerCase()))) return pitch;
+  } catch {
+    // fall through
+  }
+  const fallback = clip(m.jd_overview, 260);
+  return fallback && !(m.client_name && fallback.toLowerCase().includes(m.client_name.toLowerCase())) ? fallback : "";
+}
+
+/** The role's saved pitch, written now if there is none yet. */
+export async function ensureRolePitch(admin: SupabaseClient, mandateId: string): Promise<string> {
+  const { data } = await admin.from("mandates").select("call_pitch").eq("id", mandateId).maybeSingle();
+  const have = (data as { call_pitch: string | null } | null)?.call_pitch?.trim();
+  if (have) return have;
+  const pitch = await buildRolePitch(admin, mandateId);
+  if (pitch) await admin.from("mandates").update({ call_pitch: pitch }).eq("id", mandateId).is("call_pitch", null);
+  return pitch;
 }

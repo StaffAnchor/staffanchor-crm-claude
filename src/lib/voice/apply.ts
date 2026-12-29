@@ -1,13 +1,36 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mergeCallMemory } from "@/lib/call-memory";
-import type { VoiceOutcome } from "@/lib/voice/read";
+import type { VoiceChange, VoiceOutcome } from "@/lib/voice/read";
 
-// Writes what a voice-agent call learned. It fills only blanks: the agent never overwrites a value a person gave or a
+// Writes what a voice-agent call learned. It fills only blanks, and lists anything that differs for a person to accept: the agent never overwrites a value a person gave or a
 // recruiter confirmed, and it never marks details as confirmed, so a recruiter still verifies them before the profile can
 // go to the client. What the person wants and will not accept goes into the call memory used for matching.
 
 type CallRow = { id: string; candidate_id: string; mandate_id: string };
 const FIELDS = ["current_fixed_ctc", "current_variable_ctc", "expected_fixed_ctc", "total_experience_years", "notice_period", "current_location", "open_to_relocation", "current_employer", "current_job_title"] as const;
+
+const LABELS: Record<string, string> = {
+  current_fixed_ctc: "Current fixed pay", current_variable_ctc: "Current variable pay", expected_fixed_ctc: "Expected fixed pay",
+  total_experience_years: "Total experience", notice_period: "Notice period", current_location: "Current city",
+  open_to_relocation: "Open to relocate", current_employer: "Current company", current_job_title: "Current job title",
+};
+const MONEY = new Set(["current_fixed_ctc", "current_variable_ctc", "expected_fixed_ctc"]);
+const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const show = (k: string, v: unknown) => (MONEY.has(k) ? `${v} lakh` : k === "total_experience_years" ? `${v} years` : String(v));
+
+/** True when the call's value is genuinely different from what the profile holds (not a rounding or a spelling difference). */
+export function differs(k: string, have: unknown, next: unknown): boolean {
+  if (MONEY.has(k) || k === "total_experience_years") {
+    const a = Number(have);
+    const b = Number(next);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    return Math.abs(a - b) > (k === "total_experience_years" ? 1 : Math.max(0.5, Math.abs(a) * 0.05));
+  }
+  const a = norm(have);
+  const b = norm(next);
+  if (!a || !b || a === b || a.includes(b) || b.includes(a)) return false;
+  return true;
+}
 
 export async function applyVoiceOutcome(admin: SupabaseClient, call: CallRow, transcript: string, outcome: VoiceOutcome): Promise<{ filled: string[] }> {
   const now = new Date().toISOString();
@@ -19,12 +42,16 @@ export async function applyVoiceOutcome(admin: SupabaseClient, call: CallRow, tr
   // Blanks only.
   const patch: Record<string, unknown> = {};
   const filled: string[] = [];
+  // Where the profile already holds a different value, nothing is overwritten: the difference is kept for a person to accept.
+  const changes: VoiceChange[] = [];
   for (const k of FIELDS) {
     const next = (p.fields as Record<string, unknown>)[k];
     const have = cur[k];
     if (next !== undefined && (have === null || have === undefined || have === "")) {
       patch[k] = next;
       filled.push(k);
+    } else if (next !== undefined && differs(k, have, next)) {
+      changes.push({ field: k, label: LABELS[k] ?? k.replace(/_/g, " "), from: show(k, have), to: show(k, next), value: next as string | number, status: "pending" });
     }
   }
 
@@ -48,6 +75,6 @@ export async function applyVoiceOutcome(admin: SupabaseClient, call: CallRow, tr
     .insert({ candidate_id: call.candidate_id, mandate_id: call.mandate_id, source: "voice_agent", transcript: transcript.slice(0, 20000), summary: p.summary, proposal: p, applied_at: now })
     .select("id")
     .single();
-  await admin.from("voice_calls").update({ outcome, applied_at: now, insight_id: (insight as { id: string } | null)?.id ?? null }).eq("id", call.id);
+  await admin.from("voice_calls").update({ outcome: { ...outcome, changes }, applied_at: now, insight_id: (insight as { id: string } | null)?.id ?? null }).eq("id", call.id);
   return { filled };
 }

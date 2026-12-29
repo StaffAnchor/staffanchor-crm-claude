@@ -35,7 +35,8 @@ export function buildCohortCsv(rows: CohortRow[]): string {
 export type SarvamVars = Partial<Record<
   | "call_summary" | "screening_disposition" | "open_to_opportunities" | "callback_time" | "do_not_call"
   | "team_management_experience" | "current_team_size" | "notice_period" | "current_fixed_ctc" | "expected_fixed_ctc"
-  | "location_fit" | "shift_flexibility" | "reason_for_change" | "current_company_name" | "languages_spoken" | "role_answers",
+  | "location_fit" | "shift_flexibility" | "reason_for_change" | "current_company_name" | "languages_spoken" | "role_answers"
+  | "current_city" | "similar_role_years" | "total_experience_years" | "current_variable_ctc" | "offers_in_hand",
   string
 >>;
 
@@ -163,6 +164,12 @@ export function outcomeFromVars(v: SarvamVars, ctx: { recommendation?: string | 
   if (exp != null) proposal.fields.expected_fixed_ctc = exp;
   if (!unclear(v.notice_period)) proposal.fields.notice_period = NOTICE[v.notice_period!] ?? words(v.notice_period!);
   if (!unclear(v.current_company_name)) proposal.fields.current_employer = v.current_company_name!.slice(0, 120);
+  if (!unclear(v.current_city)) proposal.fields.current_location = v.current_city!.replace(/\s+/g, " ").trim().slice(0, 80);
+  const totalYears = !unclear(v.total_experience_years) ? Number.parseFloat(v.total_experience_years!.replace(/[^0-9.]/g, "")) : NaN;
+  if (Number.isFinite(totalYears) && totalYears > 0 && totalYears < 60) proposal.fields.total_experience_years = totalYears;
+  const variable = !unclear(v.current_variable_ctc) ? parseCtcLakhs(v.current_variable_ctc!, { allowZero: true }) : null;
+  if (variable != null) proposal.fields.current_variable_ctc = variable;
+  if (!unclear(v.offers_in_hand)) proposal.otherOffers = v.offers_in_hand!.slice(0, 200);
   const lf = (v.location_fit ?? "").toLowerCase();
   if (/relocat|willing/.test(lf)) proposal.fields.open_to_relocation = "Yes";
   else if (/not|unwilling|cannot/.test(lf) && !/unclear/.test(lf)) proposal.fields.open_to_relocation = "No";
@@ -180,6 +187,7 @@ export function outcomeFromVars(v: SarvamVars, ctx: { recommendation?: string | 
   if (!unclear(v.current_team_size)) bits.push(`Team size: ${v.current_team_size}`);
   if (!unclear(v.shift_flexibility)) bits.push(`Shifts and weekends: ${words(v.shift_flexibility!)}`);
   if (!unclear(v.reason_for_change)) bits.push(`Reason for change: ${v.reason_for_change}`);
+  if (!unclear(v.similar_role_years)) bits.push(`Years in this kind of role: ${v.similar_role_years}`);
   const role = !unclear(v.role_answers) ? `Role questions: ${v.role_answers!.trim()}` : "";
   proposal.summary = [v.call_summary?.trim(), bits.join(". "), role].filter(Boolean).join("\n").slice(0, 1600);
   if (unclear(v.expected_fixed_ctc)) proposal.unclear.push("expected pay not stated");
@@ -247,7 +255,16 @@ export function buildProfileVariables(
   plan: CallPlan,
   cand: { current_job_title: string | null; current_employer: string | null; total_experience_years: number | null },
   camp: { name_company: boolean; role_brief: string | null },
-  purpose: "paid_profile" | "role_screening"
+  purpose: "paid_profile" | "role_screening",
+  known: { pitch?: string | null; city?: string | null } = {}
 ): Record<string, string> {
-  return { ...buildCallVariables(plan, cand, camp), hiring_company: purpose === "paid_profile" || !camp.name_company ? "" : plan.companyName ?? "", call_purpose: purpose };
+  return {
+    ...buildCallVariables(plan, cand, camp),
+    hiring_company: purpose === "paid_profile" || !camp.name_company ? "" : plan.companyName ?? "",
+    call_purpose: purpose,
+    // What the agent says about the role right after it names the company. A paid profile call is about the person, not one role.
+    role_pitch: purpose === "paid_profile" ? "" : (known.pitch ?? "").replace(/\s+/g, " ").trim(),
+    // What the CRM already knows, so the agent confirms it instead of asking again.
+    candidate_city: (known.city ?? "").replace(/\s+/g, " ").trim(),
+  };
 }

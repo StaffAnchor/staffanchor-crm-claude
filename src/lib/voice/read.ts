@@ -24,7 +24,9 @@ export type VoiceVerdict = {
   headline: string;
   why: string[];
 };
-export type VoiceOutcome = { proposal: CallProposal; extra: VoiceExtra; verdict?: VoiceVerdict };
+/** A detail the call found different from what the profile already holds. A person accepts it; nothing is overwritten on its own. */
+export type VoiceChange = { field: string; label: string; from: string; to: string; value: string | number; status: "pending" | "accepted" | "kept" };
+export type VoiceOutcome = { proposal: CallProposal; extra: VoiceExtra; verdict?: VoiceVerdict; changes?: VoiceChange[] };
 
 export const emptyProposal = (): CallProposal => ({ summary: "", fields: {}, segment: {}, ratings: {}, messageOk: null, openness: null, selling: null, interest: null, dealbreakers: [], preferred: [], otherOffers: null, unclear: [] });
 export const emptyExtra = (): VoiceExtra => ({ answered: "unclear", inTouchWithClient: "unknown", interviewedByClient: "unknown", interviewedWhen: null, interviewAvailability: null, callbackTime: null, doNotCall: false });

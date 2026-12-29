@@ -2,8 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getProvider } from "@/lib/voice/provider";
 import { CALL_MINUTES, MAX_ATTEMPTS, inWindow } from "@/lib/voice/policy";
 import { budgetState, callCost, loadSettings } from "@/lib/voice/budget";
-import { buildCallVariables, buildProfileVariables } from "@/lib/voice/sarvam";
+import { buildProfileVariables } from "@/lib/voice/sarvam";
 import { queuePaidCalls } from "@/lib/voice/ai-calls";
+import { ensureRolePitch } from "@/lib/voice/role-brief";
 import { phoneKey } from "@/lib/whatsapp-bot/engine";
 import type { CallPlan } from "@/lib/voice/plan";
 
@@ -21,7 +22,7 @@ const CALLBACK_EXTRA_TRIES = 3;
 
 type Row = {
   id: string; candidate_id: string; attempts: number; plan: CallPlan; is_callback: boolean; callback_log_id: string | null;
-  candidates: { phone: string | null; phone_hold: boolean | null; voice_opt_out_at: string | null; current_job_title: string | null; current_employer: string | null; total_experience_years: number | null } | null;
+  candidates: { phone: string | null; phone_hold: boolean | null; voice_opt_out_at: string | null; current_job_title: string | null; current_employer: string | null; total_experience_years: number | null; current_location: string | null } | null;
 };
 
 export async function runVoiceDispatch(admin: SupabaseClient, origin: string, now = new Date()): Promise<{ placed: number; notes: string[] }> {
@@ -49,23 +50,29 @@ export async function runVoiceDispatch(admin: SupabaseClient, origin: string, no
   const slots = MAX_PARALLEL - (ringing ?? 0);
   if (slots <= 0) return { placed: 0, notes: [`${ringing} call${ringing === 1 ? " is" : "s are"} already ringing or in progress. The next one starts when it ends.`] };
 
-  const { data: camps } = await admin.from("voice_campaigns").select("id, provider, name_company, role_brief, kind").in("status", ["approved", "running"]);
+  const { data: camps } = await admin.from("voice_campaigns").select("id, provider, name_company, role_brief, kind, mandate_id").in("status", ["approved", "running"]);
   // Paid calls first (a promise to a customer), then calls someone clicked, then the reviewed campaigns.
   const rank: Record<string, number> = { paid: 0, manual: 1, screening: 2 };
-  const ordered = ((camps ?? []) as { id: string; provider: string; name_company: boolean; role_brief: string | null; kind: string }[]).sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2));
+  const ordered = ((camps ?? []) as { id: string; provider: string; name_company: boolean; role_brief: string | null; kind: string; mandate_id: string }[]).sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2));
   for (const camp of ordered) {
     if (placed >= PER_RUN || placed >= slots) break;
     // The on/off switch is for automatic campaigns. A call someone asked for, or one a customer paid for, is not switched off by it.
     if (!settings.enabled && camp.kind === "screening") continue;
-    const agent = camp.kind === "screening" ? "screener" : "profile";
+    // One agent now speaks every call. The older Team Lead screener is no longer used.
+    const agent = "profile";
     const provider = getProvider(camp.provider);
     if (!provider.configured(agent)) {
       notes.push(`${camp.provider} is not connected, so nothing was placed.`);
       continue;
     }
+    // The role decides whether the company may be named on calls, and holds the short spoken pitch (written now if missing).
+    const { data: mrow } = await admin.from("mandates").select("call_name_company").eq("id", camp.mandate_id).maybeSingle();
+    const mayName = (mrow as { call_name_company: boolean | null } | null)?.call_name_company !== false;
+    const effective = { name_company: camp.kind !== "paid" && camp.name_company && mayName, role_brief: camp.role_brief };
+    const pitch = camp.kind === "paid" ? "" : await ensureRolePitch(admin, camp.mandate_id).catch(() => "");
     const { data: rows } = await admin
       .from("voice_calls")
-      .select("id, candidate_id, attempts, plan, is_callback, callback_log_id, candidates(phone, phone_hold, voice_opt_out_at, current_job_title, current_employer, total_experience_years)")
+      .select("id, candidate_id, attempts, plan, is_callback, callback_log_id, candidates(phone, phone_hold, voice_opt_out_at, current_job_title, current_employer, total_experience_years, current_location)")
       .eq("campaign_id", camp.id)
       .eq("status", "queued")
       .or(`next_attempt_at.is.null,next_attempt_at.lte.${now.toISOString()}`)
@@ -103,7 +110,7 @@ export async function runVoiceDispatch(admin: SupabaseClient, origin: string, no
       }
       try {
         const webhookUrl = `${origin}/api/voice/webhook?p=${provider.name}&s=${encodeURIComponent(secret)}`;
-        const res = await provider.placeCall({ callId: r.id, phone: `+91${key}`, plan: r.plan, webhookUrl, agent, variables: agent === "profile" ? buildProfileVariables(r.plan, c, camp, camp.kind === "paid" ? "paid_profile" : "role_screening") : buildCallVariables(r.plan, c, camp) });
+        const res = await provider.placeCall({ callId: r.id, phone: `+91${key}`, plan: r.plan, webhookUrl, agent, variables: buildProfileVariables(r.plan, c, effective, camp.kind === "paid" ? "paid_profile" : "role_screening", { pitch, city: c.current_location }) });
         await admin.from("voice_calls").update({ status: "dialing", attempts: r.attempts + 1, last_attempt_at: now.toISOString(), next_attempt_at: null, provider_call_id: res.providerCallId }).eq("id", r.id);
         if (r.callback_log_id) await admin.from("call_logs").update({ callback_done: true }).eq("id", r.callback_log_id);
         available -= budget.reservePerCall;

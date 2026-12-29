@@ -4,6 +4,7 @@ import { evaluateCandidates, loadMandate } from "@/lib/voice/campaign";
 import { buildPlan, type CallPlan } from "@/lib/voice/plan";
 import { getProvider } from "@/lib/voice/provider";
 import VoicePanel, { type VoiceCall, type VoiceCampaignRow } from "./voice-panel";
+import RolePitchCard from "./role-pitch-card";
 
 // The Voice agent tab: who may be called for this role, what the agent would ask each person, draft and approved
 // campaigns, and the results. While the provider is not connected it runs in setup mode and places no calls.
@@ -37,7 +38,12 @@ async function render({ mandateId, canApprove }: { mandateId: string; canApprove
   const samplePlan: CallPlan | null = firstRow ? buildPlan(firstRow, { role_title: mandate.role_title, cities: mandate.cities, work_mode: mandate.work_mode, client_name: mandate.client_name }, false) : null;
 
   const provider = process.env.VOICE_PROVIDER === "mock" ? "mock" : "sarvam";
+  // The pitch and the company-name switch live on the role itself (a missing column just reads as empty and on).
+  const { data: pitchRow } = await admin.from("mandates").select("call_pitch, call_name_company").eq("id", mandateId).maybeSingle();
+  const pitchInfo = pitchRow as { call_pitch: string | null; call_name_company: boolean | null } | null;
   return (
+    <div className="space-y-5">
+    <RolePitchCard mandateId={mandateId} initialPitch={pitchInfo?.call_pitch ?? ""} initialNameCompany={pitchInfo?.call_name_company !== false} companyName={mandate.client_name} editable={canApprove} />
     <VoicePanel
       mandateId={mandateId}
       roleTitle={mandate.role_title}
@@ -50,5 +56,6 @@ async function render({ mandateId, canApprove }: { mandateId: string; canApprove
       provider={provider}
       canApprove={canApprove}
     />
+    </div>
   );
 }
