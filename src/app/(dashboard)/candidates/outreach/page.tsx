@@ -6,6 +6,7 @@ import { buildOutreachEmail, dailyCap } from "@/lib/outreach";
 import OutreachView from "./outreach-view";
 import ReactivationPanel from "./reactivation-panel";
 import RepliesPanel, { type ReplyRow } from "./replies-panel";
+import NudgeResultsPanel, { type NudgeResults } from "./nudge-results-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,8 @@ export default async function OutreachPage() {
   const nameOf = new Map(((replyNames ?? []) as { id: string; full_name: string | null }[]).map((c) => [c.id, c.full_name]));
   const replyRows: ReplyRow[] = shown.map((r) => ({ ...r, name: r.candidate_id ? nameOf.get(r.candidate_id) ?? null : null }));
 
+  const { data: nudgeData } = await supabase.rpc("profile_nudge_results");
+
   const sample = buildOutreachEmail({ id: "00000000-0000-0000-0000-000000000000", full_name: "Priya Sharma", email: "priya@example.com" }, ["current_ctc", "expected_ctc", "notice"]);
   const cap = dailyCap((stats?.first_sent_at as string | null) ?? null, new Date().getTime());
 
@@ -52,6 +55,7 @@ export default async function OutreachPage() {
     <div className="max-w-[1100px] mx-auto px-5 py-8">
       <CandidatesSubNav />
       <ReactivationPanel />
+      <NudgeResultsPanel data={(nudgeData as NudgeResults | null) ?? null} />
       <RepliesPanel mailbox={process.env.GMAIL_USER ?? null} counts={replyCounts} rows={replyRows} />
       <OutreachView
         sender={process.env.GMAIL_USER ?? null}

@@ -1,0 +1,4 @@
+-- Applied 2026-12-29 as migration profile_nudge_results. Read-only report for the Outreach page card.
+-- Stages: reminders sent (audit_log action profile_nudge_sent) and who finished within 3 and 7 days after;
+-- baseline: people who joined 10 to 180 days ago, unfinished at day 3, never emailed, finishing between day 3 and 10.
+-- See the live function with: select pg_get_functiondef('public.profile_nudge_results'::regproc);
