@@ -9,6 +9,10 @@ import ClientLeaderboard, { type ClientLeaderRow } from "./client-leaderboard";
 import { computeFunnel, pct } from "./funnel-utils";
 import { Card } from "@/components/ui/card";
 
+// One column template for the header and every row, so the numbers line up from client to client.
+const CSTAT = "flex flex-wrap gap-x-6 gap-y-2 @4xl:grid @4xl:gap-x-0 @4xl:grid-cols-[5.5rem_3.5rem_5.25rem_3.75rem_5.5rem]";
+const CGRID = "grid @4xl:grid-cols-[minmax(0,1.5fr)_24rem_minmax(0,1fr)] @4xl:gap-x-5";
+
 export default async function ClientsPage({
   searchParams,
 }: {
@@ -183,12 +187,12 @@ export default async function ClientsPage({
     <div className="mx-auto flex w-full max-w-[1600px] justify-center gap-6 md:px-3 md:py-2 xl:gap-8">
       <div className="min-w-0 w-full max-w-[1300px] flex-1 bg-white dark:bg-slate-900 md:border-x md:border-slate-200/80 md:dark:border-slate-800">
         <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:top-14">
-          <div className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-1 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
-              <Link key={t.key} href={tabHref(t.key)} className={`relative shrink-0 whitespace-nowrap px-4 py-3.5 text-[15px] transition-colors ${view === t.key ? "font-bold text-slate-900 dark:text-white" : "font-medium text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/60"}`}>
+              <Link key={t.key} href={tabHref(t.key)} aria-current={view === t.key ? "page" : undefined} className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-[15px] transition-colors ${view === t.key ? "font-semibold text-slate-900 dark:text-white" : t.count === 0 ? "font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500" : "font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}>
                 {t.label}
-                <span className="ml-1.5 text-[13px] font-normal tabular-nums text-slate-400">{t.count}</span>
-                {view === t.key && <span className="absolute inset-x-3 bottom-0 h-1 rounded-full bg-teal-600" />}
+                <span className={`rounded-full px-1.5 text-[12px] font-semibold tabular-nums leading-5 ${view === t.key ? "bg-teal-50 text-teal-800 dark:bg-teal-950/50 dark:text-teal-200" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"}`}>{t.count}</span>
+                {view === t.key && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-teal-600" />}
               </Link>
             ))}
           </div>
@@ -219,33 +223,66 @@ export default async function ClientsPage({
           />
         </form>
 
+        <div className="@container">
+        {visible.length > 0 && (
+          <div className={`${CGRID} hidden border-b border-slate-200/80 py-2 pl-[4.25rem] pr-4 text-xs font-medium uppercase tracking-wide text-slate-400 dark:border-slate-800 @4xl:grid`}>
+            <span>Client</span>
+            <span className={`grid ${CSTAT}`}>
+              <span>Open roles</span>
+              <span>Sent</span>
+              <span>Shortlisted</span>
+              <span>Placed</span>
+              <span>To interview</span>
+            </span>
+            <span>Needs attention</span>
+          </div>
+        )}
         <ul>
           {visible.map((c) => {
             const stats = statsByClient[c.id] ?? { open: 0, total: 0, shortlisted: 0 };
             const funnel = funnelByClient[c.id];
             const attn = attentionOf(c);
             const meta = [c.industry, c.hq_city, c.owner_id && ownerNames[c.owner_id] ? `Owner ${ownerNames[c.owner_id]}` : null].filter(Boolean).join(" · ");
-            const counts = [
-              `${stats.open} open of ${stats.total} role${stats.total === 1 ? "" : "s"}`,
-              stats.shortlisted > 0 ? `${stats.shortlisted} shortlisted` : null,
-              funnel.placed > 0 ? `${funnel.placed} placed` : null,
-              funnel.submittedPlus > 0 ? `${pct(funnel.subToInterviewRate)} of those sent reach interview` : null,
-            ].filter(Boolean).join(" · ");
+            const cells: { label: string; value: string; muted: boolean; sub?: string }[] = [
+              { label: "Open roles", value: String(stats.open), muted: stats.open === 0, sub: stats.total > stats.open ? `of ${stats.total}` : undefined },
+              { label: "Sent", value: String(funnel.submittedPlus), muted: funnel.submittedPlus === 0 },
+              { label: "Shortlisted", value: String(stats.shortlisted), muted: stats.shortlisted === 0 },
+              { label: "Placed", value: String(funnel.placed), muted: funnel.placed === 0 },
+              { label: "To interview", value: funnel.submittedPlus > 0 ? pct(funnel.subToInterviewRate) : "\u2013", muted: funnel.submittedPlus === 0 },
+            ];
             return (
-              <li key={c.id} className="group relative flex gap-3 border-b border-slate-200/80 px-4 py-4 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40">
+              <li key={c.id} className="group relative flex gap-3 border-b border-slate-200/80 px-4 py-3 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{(c.name || "?").trim().charAt(0).toUpperCase()}</span>
-                <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,0.9fr)] lg:items-center lg:gap-8">
+                <div className={`${CGRID} min-w-0 flex-1 gap-y-2.5 @4xl:items-center`}>
                   <div className="min-w-0">
-                    <Link href={`/clients/${c.id}`} className="line-clamp-2 text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{c.name}</Link>
+                    <Link href={`/clients/${c.id}`} className="block truncate text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{c.name}</Link>
                     {meta && <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">{meta}</p>}
                   </div>
-                  <p className="mt-1.5 text-[15px] text-slate-700 dark:text-slate-300 lg:mt-0">{counts}</p>
-                  <div>{attn !== null && <p className="mt-1 text-[14px] text-amber-700 dark:text-amber-300 lg:mt-0">Nobody sent to them in {attn} days</p>}</div>
+                  <dl className={`${CSTAT} tabular-nums`}>
+                    {cells.map((x) => (
+                      <div key={x.label}>
+                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-400 @4xl:hidden">{x.label}</dt>
+                        <dd className={`text-[17px] font-semibold leading-tight ${x.muted ? "text-slate-300 dark:text-slate-600" : "text-slate-900 dark:text-slate-100"}`}>
+                          {x.value}
+                          {x.sub && <span className="ml-1 text-[13px] font-normal text-slate-400">{x.sub}</span>}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="min-w-0">
+                    {attn !== null && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[13px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden />
+                        Nobody sent in {attn} days
+                      </span>
+                    )}
+                  </div>
                 </div>
               </li>
             );
           })}
         </ul>
+        </div>
 
         {visible.length === 0 && (
           <p className="px-4 py-12 text-center text-[15px] text-slate-500">
@@ -269,13 +306,22 @@ export default async function ClientsPage({
           </Link>
         )}
         <div className="rounded-2xl bg-slate-100/80 p-4 dark:bg-slate-800/60">
-          <h2 className="text-[18px] font-bold text-slate-900 dark:text-slate-100">Right now</h2>
-          <dl className="mt-2 space-y-1.5 text-[15px] text-slate-700 dark:text-slate-300">
-            <div className="flex justify-between"><dt>Clients</dt><dd className="font-semibold tabular-nums">{(clients ?? []).length}</dd></div>
-            <div className="flex justify-between"><dt>Open roles</dt><dd className="font-semibold tabular-nums">{totalOpenMandates}</dd></div>
-            <div className="flex justify-between"><dt>People placed</dt><dd className="font-semibold tabular-nums">{totalPlaced}</dd></div>
-            <div className="flex justify-between"><dt>Need attention</dt><dd className={`font-semibold tabular-nums ${clientsNeedingAttention > 0 ? "text-amber-700 dark:text-amber-300" : ""}`}>{clientsNeedingAttention}</dd></div>
-          </dl>
+          <h2 className="text-[17px] font-bold text-slate-900 dark:text-slate-100">Right now</h2>
+          <ul className="mt-2 space-y-1">
+            {[
+              { n: (clients ?? []).length, label: "clients", href: "/clients", warn: false },
+              { n: totalOpenMandates, label: "open roles", href: "/mandates?status=open", warn: false },
+              { n: totalPlaced, label: "people placed", href: "/placements", warn: false },
+              { n: clientsNeedingAttention, label: "need attention", href: "/clients?view=attention", warn: clientsNeedingAttention > 0 },
+            ].map((x) => (
+              <li key={x.label}>
+                <Link href={x.href} className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-white dark:hover:bg-slate-900">
+                  <span className={`w-10 shrink-0 text-right text-[22px] font-semibold tabular-nums leading-none ${x.warn ? "text-amber-700 dark:text-amber-300" : "text-slate-900 dark:text-slate-100"}`}>{x.n}</span>
+                  <span className="text-[14px] text-slate-700 dark:text-slate-300">{x.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="px-2 text-[14px] text-slate-500">
           <Link href="/clients/activity" className="hover:text-slate-800 hover:underline dark:hover:text-slate-200">Client activity</Link>

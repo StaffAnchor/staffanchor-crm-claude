@@ -22,10 +22,10 @@ function Row({ active, counts }: { active: Queue | null; counts: Partial<Record<
         const on = active === t.key;
         const n = counts[t.key ?? "all"];
         return (
-          <Link key={t.label} href={t.key ? `/candidates?queue=${t.key}` : "/candidates"} title={t.title} aria-current={on ? "page" : undefined} className={`relative shrink-0 whitespace-nowrap px-4 py-3.5 text-[15px] transition-colors ${on ? "font-bold text-slate-900 dark:text-white" : "font-medium text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/60"}`}>
+          <Link key={t.label} href={t.key ? `/candidates?queue=${t.key}` : "/candidates"} title={t.title} aria-current={on ? "page" : undefined} className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-3 text-[15px] transition-colors ${on ? "font-semibold text-slate-900 dark:text-white" : n === 0 ? "font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500" : "font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}>
             {t.label}
-            {n !== undefined && <span className="ml-1.5 text-[13px] font-normal tabular-nums text-slate-400">{n.toLocaleString("en-IN")}</span>}
-            {on && <span className="absolute inset-x-3 bottom-0 h-1 rounded-full bg-teal-600" />}
+            {n !== undefined && <span className={`rounded-full px-1.5 text-[12px] font-semibold tabular-nums leading-5 ${on ? "bg-teal-50 text-teal-800 dark:bg-teal-950/50 dark:text-teal-200" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"}`}>{n.toLocaleString("en-IN")}</span>}
+            {on && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-teal-600" />}
           </Link>
         );
       })}
@@ -49,7 +49,7 @@ async function Counted({ supabase, userId, active, total }: { supabase: Supabase
 
 export default function QueueTabs(props: { supabase: SupabaseClient; userId: string | undefined; active: Queue | null; total: number }) {
   return (
-    <nav className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Work queues">
+    <nav className="flex gap-1 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Work queues">
       <Suspense fallback={<Row active={props.active} counts={{ all: props.total }} />}>
         <Counted {...props} />
       </Suspense>
