@@ -13,8 +13,8 @@ const STATUS_WORD: Record<string, string> = { draft: "Draft", open: "Open", on_h
 const STATUS_OPTIONS = ["draft", "open", "on_hold", "closed", "filled"];
 const STEP = 15;
 // One column template for the header and every row, so the numbers line up from role to role.
-const STAT_COLS = "grid-cols-[4.75rem_3.5rem_4rem_3.75rem]";
-const GRID = "grid @4xl:grid-cols-[minmax(0,1.6fr)_16rem_minmax(0,1.2fr)_5.5rem] @4xl:gap-x-5";
+const STAT_COLS = "flex flex-wrap gap-x-6 gap-y-2 @4xl:grid @4xl:gap-x-0 @4xl:grid-cols-[4.5rem_3.25rem_3.75rem_3.5rem_5.5rem]";
+const GRID = "grid @4xl:grid-cols-[minmax(0,1.5fr)_20.5rem_minmax(0,1fr)] @4xl:gap-x-5";
 
 // The Roles list as a quiet feed: one role per row, a hairline between them, nothing boxed. Hover shows the actions.
 export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) {
@@ -117,9 +117,9 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
             <span>Sent</span>
             <span>Filled</span>
             <span>Open</span>
+            <span>Applied 48h</span>
           </span>
           <span>Needs attention</span>
-          <span />
         </div>
       )}
 
@@ -138,10 +138,10 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
           const isSel = selected.has(m.id);
           const flags = [...m.signals.map((x) => ({ label: x.label, danger: x.tone === "danger" })), ...(m.staffNames.length === 0 ? [{ label: "No recruiter yet", danger: false }] : [])];
           return (
-            <li key={m.id} className={`group relative flex gap-3 border-b border-slate-200/80 px-4 py-3.5 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40 ${isSel ? "bg-teal-50/60 dark:bg-teal-950/20" : ""}`}>
-              <div className="relative z-10 flex w-10 shrink-0 flex-col items-center gap-2">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{initial}</span>
-                <input type="checkbox" checked={isSel} onChange={() => toggle(m.id)} aria-label={`Select ${m.role_title}`} className={`h-4 w-4 rounded accent-teal-600 ${isSel ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />
+            <li key={m.id} className={`group relative flex gap-3 border-b border-slate-200/80 px-4 py-3 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40 ${isSel ? "bg-teal-50/60 dark:bg-teal-950/20" : ""}`}>
+              <div className="relative z-10 h-10 w-10 shrink-0">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 transition-opacity dark:bg-teal-950/50 dark:text-teal-200 ${isSel ? "opacity-0" : "group-hover:opacity-0"}`}>{initial}</span>
+                <input type="checkbox" checked={isSel} onChange={() => toggle(m.id)} aria-label={`Select ${m.role_title}`} className={`absolute inset-0 m-auto h-5 w-5 cursor-pointer rounded accent-teal-600 ${isSel ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />
               </div>
               <div className={`${GRID} min-w-0 flex-1 gap-y-2.5 @4xl:items-center`}>
                 <div className="flex items-start justify-between gap-3 @4xl:block">
@@ -153,25 +153,29 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
                       )}
                     </div>
                     <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">{meta}</p>
-                    {m.applied48 > 0 && (
-                      <Link href={`/mandates/${m.id}?stage=applied48`} className="relative z-10 mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[13px] font-semibold text-teal-800 ring-1 ring-inset ring-teal-200 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" title="Show the people who applied in the last 48 hours">
-                        <span className="h-1.5 w-1.5 rounded-full bg-teal-600" aria-hidden />
-                        {m.applied48} applied in 48h
-                      </Link>
-                    )}
                   </div>
                   <div className={`relative z-10 shrink-0 @4xl:hidden ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
                     <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
                   </div>
                 </div>
 
-                <dl className={`grid ${STAT_COLS} tabular-nums`}>
+                <dl className={`${STAT_COLS} tabular-nums`}>
                   {stats.map((x) => (
                     <div key={x.label}>
                       <dt className="text-xs font-medium uppercase tracking-wide text-slate-400 @4xl:hidden">{x.label}</dt>
                       <dd className={`text-[17px] font-semibold leading-tight ${x.warn ? "text-amber-700 dark:text-amber-300" : x.muted ? "text-slate-300 dark:text-slate-600" : "text-slate-900 dark:text-slate-100"}`}>{x.value}</dd>
                     </div>
                   ))}
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-wide text-slate-400 @4xl:hidden">Applied 48h</dt>
+                    <dd className="leading-tight">
+                      {m.applied48 > 0 ? (
+                        <Link href={`/mandates/${m.id}?stage=applied48`} className="relative z-10 inline-flex items-center rounded-full bg-teal-600 px-2.5 py-0.5 text-[14px] font-semibold text-white hover:bg-teal-700" title={`${m.applied48} applied in the last 48 hours. Click to see them.`}>+{m.applied48}</Link>
+                      ) : (
+                        <span className="text-[17px] font-semibold text-slate-300 dark:text-slate-600">{"\u2013"}</span>
+                      )}
+                    </dd>
+                  </div>
                 </dl>
 
                 <div className="min-w-0">
@@ -188,7 +192,7 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
                   {m.staffNames.length > 0 && <p className={`truncate text-[13px] text-slate-400 ${flags.length > 0 ? "mt-1.5" : ""}`}>{m.staffNames.join(", ")}</p>}
                 </div>
 
-                <div className={`relative z-10 hidden justify-self-end @4xl:block ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
+                <div className={`absolute right-0 top-1/2 z-10 hidden -translate-y-1/2 py-2 pl-10 pr-4 @4xl:block ${m.status === "on_hold" ? "" : "bg-gradient-to-l from-slate-50 from-70% to-transparent opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 dark:from-slate-800"}`}>
                   <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
                 </div>
               </div>
