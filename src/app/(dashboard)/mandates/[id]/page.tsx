@@ -19,6 +19,7 @@ import AiMatchesPanel from "./ai-matches-panel";
 import BestMatchesPanel from "./best-matches-panel";
 import { passReasonLabel } from "@/lib/pass-reasons";
 import VoiceAgentTab from "./voice-agent-tab";
+import AiCallFeedback from "./ai-call-feedback";
 import { recordTiming } from "@/lib/page-timing";
 import { type NextActionItem } from "@/components/next-action";
 import RolePlaybook from "./role-playbook";
@@ -570,6 +571,8 @@ export default async function MandateDetailPage({
             icon: <Users className="h-3.5 w-3.5" />,
             badge: <span className="text-[13px] tabular-nums text-slate-400">{pipelineCount}</span>,
             content: (
+        <>
+        <Suspense fallback={null}><AiCallFeedback mandateId={id} /></Suspense>
         <MandateCandidatesView
           initialStage={initialStage}
           recentApplicantIds={recentApplicantIds}
@@ -673,6 +676,7 @@ export default async function MandateDetailPage({
           teamMembers={allStaffProfiles ?? []}
           isAdmin={viewerRole === "admin"}
         />
+        </>
             ),
           },
           {
