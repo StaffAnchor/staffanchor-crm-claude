@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { sendEmail } from "@/lib/mail";
+import { createPooledTransporter, sendEmail } from "@/lib/mail";
 import { APP_URL, buildReminderEmail, dailyCap } from "@/lib/outreach";
 import { signUnsubscribeToken } from "@/lib/nudge-auth";
 import { withHeartbeat } from "@/lib/cron-heartbeat";
@@ -16,6 +16,9 @@ export const maxDuration = 60;
 
 const NUDGE_INTERVALS_DAYS = [3, 4, 7]; // cumulative: day 3, day 7 (3+4), day 14 (3+4+7)
 const BATCH_LIMIT = 60;
+// Vercel stops this job at 60 seconds. Sending is the slow part, so stop starting new sends after 45 and
+// let tomorrow's run pick up the rest; the people left over keep their place because nothing was recorded for them.
+const SEND_BUDGET_MS = 45_000;
 
 async function handler(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -64,7 +67,10 @@ async function handler(req: NextRequest) {
   const { data: staffRows } = await admin.from("profiles").select("email");
   const staffEmails = new Set(((staffRows ?? []) as { email: string | null }[]).map((r) => (r.email ?? "").toLowerCase()).filter(Boolean));
 
-  const now = Date.now();
+  const startedAt = Date.now();
+  const now = startedAt;
+  const transporter = createPooledTransporter();
+  let stoppedEarly = false;
   const results: { candidate_id: string; sent: boolean; stage?: number; reason?: string }[] = [];
 
   // Anyone already asked in the last 7 days by a welcome email or by outreach is left alone, so a
@@ -113,6 +119,11 @@ async function handler(req: NextRequest) {
       continue;
     }
 
+    if (Date.now() - startedAt > SEND_BUDGET_MS) {
+      stoppedEarly = true;
+      break;
+    }
+
     const unsubUrl = `${APP_URL}/api/unsubscribe-nudge?token=${encodeURIComponent(signUnsubscribeToken(candidate.id))}`;
     const segment = candidate.segment_data as { missing_fields?: unknown } | null;
     const missing = Array.isArray(segment?.missing_fields) ? segment!.missing_fields.filter((f): f is string => typeof f === "string") : [];
@@ -127,21 +138,27 @@ async function handler(req: NextRequest) {
         html: mail.html,
         plain: true,
         headers: { "List-Unsubscribe": `<${unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+        transporter,
       });
       room--;
 
-      await admin
-        .from("candidates")
-        .update({ profile_nudge_count: stage, profile_nudge_last_sent_at: new Date().toISOString() })
-        .eq("id", candidate.id);
-
-      await admin.from("audit_log").insert({
-        actor: null,
-        action: "profile_nudge_sent",
-        entity: "candidate",
-        entity_id: candidate.id,
-        detail: { stage, to: candidate.email },
-      });
+      // Record straight away, both writes together. If the count is not saved the person would get the same
+      // reminder again tomorrow, so say so in the result and the log instead of ignoring it.
+      const [saved] = await Promise.all([
+        admin.from("candidates").update({ profile_nudge_count: stage, profile_nudge_last_sent_at: new Date().toISOString() }).eq("id", candidate.id),
+        admin.from("audit_log").insert({
+          actor: null,
+          action: "profile_nudge_sent",
+          entity: "candidate",
+          entity_id: candidate.id,
+          detail: { stage, to: candidate.email },
+        }),
+      ]);
+      if (saved.error) {
+        console.error("[profile-nudge-sweep] sent but could not save the count", candidate.id, saved.error.message);
+        results.push({ candidate_id: candidate.id, sent: true, stage, reason: "sent, but the count was not saved" });
+        continue;
+      }
 
       results.push({ candidate_id: candidate.id, sent: true, stage });
     } catch (err) {
@@ -153,7 +170,8 @@ async function handler(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, checked: candidates?.length ?? 0, results });
+  transporter.close();
+  return NextResponse.json({ ok: true, checked: candidates?.length ?? 0, stopped_early: stoppedEarly, seconds: Math.round((Date.now() - startedAt) / 100) / 10, results });
 }
 
 export const GET = withHeartbeat("profile-nudge-sweep", 1440, handler);

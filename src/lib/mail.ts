@@ -76,6 +76,16 @@ export function renderEmailShell({ preheader, bodyHtml }: { preheader?: string; 
 
 type MailAttachment = { filename: string; content?: Buffer; path?: string; contentType?: string; cid?: string };
 
+// One reusable Gmail connection for a loop of sends. Call .close() on it when the loop ends.
+export function createPooledTransporter() {
+  return nodemailer.createTransport({
+    service: "gmail",
+    pool: true,
+    maxConnections: 1,
+    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+  });
+}
+
 export async function sendEmail({
   to,
   subject,
@@ -88,6 +98,7 @@ export async function sendEmail({
   replyTo,
   plain = false,
   headers,
+  transporter: shared,
 }: {
   to: string;
   subject: string;
@@ -103,6 +114,8 @@ export async function sendEmail({
   // Plain personal-looking mail (no logo attachment), which is what lands in the inbox for outreach.
   plain?: boolean;
   headers?: Record<string, string>;
+  // A connection the caller keeps open across many sends (a sweep), so each email does not pay for a new login.
+  transporter?: nodemailer.Transporter;
 }) {
   // A profile saved without an email gets a placeholder ending in .invalid; never try to mail it.
   if (/\.invalid$/i.test(to.trim())) {
@@ -114,7 +127,7 @@ export async function sendEmail({
     throw new Error("Email not configured (missing GMAIL_USER/GMAIL_APP_PASSWORD)");
   }
 
-  const transporter = nodemailer.createTransport({
+  const transporter = shared ?? nodemailer.createTransport({
     service: "gmail",
     auth: { user: gmailUser, pass: gmailPass },
   });
