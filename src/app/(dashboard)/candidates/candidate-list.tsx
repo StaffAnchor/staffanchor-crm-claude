@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FileUp, MessageCircle, Phone, Layers, Star, ClipboardList } from "lucide-react";
+import { FileUp, MessageCircle, Phone, Layers, ClipboardList } from "lucide-react";
 import { VoiceChip } from "@/components/voice-chip";
 import PaidCallBadge from "@/components/paid-call-badge";
-import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
+import { type RowClaims } from "@/components/claims/claim-chips";
 import ContactGuard, { noteIntent, okToContact } from "@/components/claims/contact-guard";
 import type { PaidCall } from "@/lib/paid-calls";
 import { sourceChannelLabel } from "@/lib/candidate-source-label";
@@ -132,6 +132,22 @@ export default function CandidateList({
     return () => document.removeEventListener("keydown", onKey);
   }, [candidates, cursor, open, onToggle, claimsByCandidate]);
 
+  // What the row no longer shows: where they came from, pay and ratio, the last call, and role count.
+  const detailsFor = (c: CandidateRow): string[] => {
+    const job = c.created_by === "quick_apply" ? sourceJobByCandidate[c.id] : undefined;
+    const last = lastCalls[c.id];
+    const links = mandateLinksByCandidate[c.id] ?? [];
+    const fits = c.role_fit?.suggested_count ?? 0;
+    const ratio = c.current_fixed_ctc && Number(c.current_fixed_ctc) > 0 && Number(c.total_experience_years) >= 1 ? Number(c.current_fixed_ctc) / Number(c.total_experience_years) : null;
+    const pay = [lakh(c.current_fixed_ctc) ?? "not given", lakh(c.expected_fixed_ctc) ? `to ${lakh(c.expected_fixed_ctc)}` : null].filter(Boolean).join(" ");
+    return [
+      job ? `Applied: ${job.role_title} at ${job.client_name}, ${day(c.created_at)} ${time(c.created_at)}` : `${c.created_by ? sourceChannelLabel(c.created_by, null) : "Source unknown"}, added ${day(c.created_at)} ${time(c.created_at)}`,
+      ratio !== null ? `Pay ${pay} · ratio ${ratio.toFixed(1)}${ratio >= 1.5 ? " (meets the top-tier bar)" : ""}` : `Pay ${pay}`,
+      last ? `Last call ${day(last.at)}${last.outcome ? `, ${OUTCOME[last.outcome] ?? last.outcome}` : ""}` : "Not called yet",
+      links.length ? `On ${links.length} role${links.length > 1 ? "s" : ""}` : fits ? `Fits ${fits} open role${fits > 1 ? "s" : ""}` : "Not on any role",
+    ];
+  };
+
   const current = open ? candidates.find((c) => c.id === open.id) : undefined;
 
   return (
@@ -150,15 +166,24 @@ export default function CandidateList({
           const step = nextStep(c, paid, last);
           const wa = waHref(c.phone);
           const links = mandateLinksByCandidate[c.id] ?? [];
-          const fits = c.role_fit?.suggested_count ?? 0;
           const verdict = fitLink(links, job?.mandate_id);
           const pay = [lakh(c.current_fixed_ctc) ?? "Pay not given", lakh(c.expected_fixed_ctc) ? `→ ${lakh(c.expected_fixed_ctc)}` : null].filter(Boolean).join(" ");
           const initial = (c.full_name || "?").trim().charAt(0).toUpperCase();
           const isSel = selected.has(c.id);
-          const facts = [
-            c.total_experience_years != null ? `${Number(c.total_experience_years)} yrs` : null,
-            c.notice_period ? (c.notice_period === "Immediate" ? "Immediate" : `${c.notice_period} notice`) : null,
-          ].filter(Boolean).join(" · ");
+          const claimRow = claimsByCandidate[c.id];
+          const firstClaim = claimRow?.claims[0];
+          // One quiet note at the right of the third line: the most urgent thing about this person.
+          const slot: { text: string; cls: string; title?: string } | null = claimRow?.unreachable
+            ? { text: claimRow.unreachable.wrongNumber ? "Wrong number" : `No answer after ${claimRow.unreachable.tries} tries`, cls: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200" }
+            : firstClaim
+              ? { text: `Claimed by ${firstClaim.mine ? "you" : firstClaim.byName}${claimRow.claims.length > 1 ? ` +${claimRow.claims.length - 1}` : ""}`, cls: firstClaim.mine ? "bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200", title: `Claimed for ${firstClaim.role} by ${firstClaim.byName}` }
+              : callWhy[c.id]
+                ? { text: callWhy[c.id], cls: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200", title: callWhy[c.id] }
+                : poolLabels[c.id]
+                  ? { text: poolLabels[c.id], cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200" }
+                  : !c.resume_file_url
+                    ? { text: "No CV", cls: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" }
+                    : null;
           return (
             <ContactGuard key={c.id} className="block" candidateId={c.id} name={c.full_name} claims={claimsByCandidate[c.id]?.claims}>
             <div
@@ -172,79 +197,70 @@ export default function CandidateList({
               }}
               className={`group relative flex cursor-pointer gap-3 px-4 py-3 ${isSel ? "bg-teal-50/70 dark:bg-teal-950/30" : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50"} ${cursor === i ? "ring-2 ring-inset ring-teal-500/50" : ""}`}
             >
-              <div className="flex w-10 shrink-0 flex-col items-center gap-2">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{initial}</span>
-                <input type="checkbox" aria-label={`Select ${c.full_name}`} checked={isSel} onChange={() => onToggle(c.id)} className={`h-4 w-4 rounded accent-teal-600 ${isSel ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />
+              <div className="relative h-10 w-10 shrink-0">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 transition-opacity dark:bg-teal-950/50 dark:text-teal-200 ${isSel ? "opacity-0" : "group-hover:opacity-0"}`}>{initial}</span>
+                <input type="checkbox" aria-label={`Select ${c.full_name}`} checked={isSel} onChange={() => onToggle(c.id)} className={`absolute inset-0 m-auto h-4 w-4 cursor-pointer rounded accent-teal-600 ${isSel || selected.size ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <Link href={profileHref(c.id)} className="truncate text-[17px] font-bold leading-snug text-slate-900 hover:underline dark:text-slate-100">
-                        {c.full_name}
-                      </Link>
-                      {paid && <PaidCallBadge call={paid} compact />}
-                      {voiceIds.includes(c.id) && <VoiceChip />}
-                      {poolLabels[c.id] && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 text-[13px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                          <Star className="h-3 w-3" /> {poolLabels[c.id]}
-                        </span>
-                      )}
-                      {callWhy[c.id] && <span className="max-w-[240px] shrink-0 truncate rounded-full bg-slate-100 px-2 text-[13px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200" title={callWhy[c.id]}>{callWhy[c.id]}</span>}
-                      {!c.resume_file_url && <span className="shrink-0 rounded-full bg-slate-100 px-2 text-[13px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">No CV</span>}
-                    </div>
-                    <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">
-                      {[c.current_job_title, c.current_employer, c.current_location].filter(Boolean).join(" · ") || "No work details yet"}
-                    </p>
+                <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-x-2">
+                    <Link href={profileHref(c.id)} className="truncate text-[17px] font-bold leading-snug text-slate-900 hover:underline dark:text-slate-100">
+                      {c.full_name}
+                    </Link>
+                    {c.total_experience_years != null && <span className="shrink-0 text-[14px] text-slate-500 dark:text-slate-400">{Number(c.total_experience_years)} yrs</span>}
+                    {voiceIds.includes(c.id) && <VoiceChip />}
+                    {paid && <PaidCallBadge call={paid} compact />}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCursor(i);
-                      setOpen({ id: c.id, focus: step.focus });
-                    }}
-                    className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[14px] font-bold ${step.strong ? "bg-amber-500 text-white hover:bg-amber-600" : "border border-slate-300 text-slate-800 hover:bg-white dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"}`}
-                  >
-                    <step.Icon className="h-3.5 w-3.5" /> {step.label}
-                  </button>
+                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                    <div className={`flex items-center gap-1.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${noteFor === c.id ? "opacity-100" : "opacity-0"}`}>
+                      {c.phone && (
+                        <button type="button" onClick={() => void startCall({ candidateId: c.id, phone: c.phone, source: "people_list" })} className="rounded-full border border-slate-200 p-1.5 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300" title="Call (c). Opens your phone dialer, then asks how it went." aria-label={`Call ${c.full_name}`}>
+                          <Phone className="h-4 w-4" />
+                        </button>
+                      )}
+                      <QuickNote candidateId={c.id} name={c.full_name} open={noteFor === c.id} onOpen={() => setNoteFor(c.id)} onClose={() => setNoteFor(null)} />
+                      {c.resume_file_url && <LazyCvPreview candidateId={c.id} name={c.full_name} variant="row" />}
+                      {wa && (
+                        <a href={wa} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 p-1.5 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300" title="Opens WhatsApp. You type and send it yourself." aria-label={`WhatsApp ${c.full_name}`}>
+                          <MessageCircle className="h-4 w-4" />
+                        </a>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCursor(i);
+                        setOpen({ id: c.id, focus: step.focus });
+                      }}
+                      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[14px] font-bold ${step.strong ? "bg-amber-500 text-white hover:bg-amber-600" : "border border-slate-300 text-slate-800 hover:bg-white dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"}`}
+                    >
+                      <step.Icon className="h-3.5 w-3.5" /> {step.label}
+                    </button>
+                  </div>
                 </div>
-                <ClaimChips row={claimsByCandidate[c.id]} />
-                <p className="mt-1.5 truncate text-[15px] tabular-nums text-slate-700 dark:text-slate-300">
-                  {pay}
-                  {ratio !== null && (
-                    <span className={`ml-2 text-[13px] ${ratio >= 1.5 ? "font-semibold text-emerald-700 dark:text-emerald-400" : "text-slate-400"}`} title="Current pay in lakhs divided by years of experience. 1.5 or more is the bar for the top tier.">
+                <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">
+                  {[c.current_job_title, c.current_employer, c.current_location, c.notice_period ? (c.notice_period === "Immediate" ? "Immediate" : `${c.notice_period} notice`) : null].filter(Boolean).join(" · ") || "No work details yet"}
+                </p>
+                <div className="mt-1 flex min-w-0 items-center gap-2 text-[14px]">
+                  <span className="shrink-0 tabular-nums text-slate-800 dark:text-slate-200">{pay}</span>
+                  {ratio !== null && ratio >= 1.5 && (
+                    <span className="shrink-0 text-[13px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-400" title="Current pay in lakhs divided by years of experience. 1.5 or more is the bar for the top tier.">
                       ratio {ratio.toFixed(1)}
                     </span>
                   )}
-                  {facts && <span className="text-slate-500"> · {facts}</span>}
-                </p>
-                <p className="mt-1 truncate text-[14px] text-slate-500 dark:text-slate-400" title={job ? `${job.role_title} at ${job.client_name}` : undefined}>
-                  {job ? `Applied: ${job.role_title}` : c.created_by ? sourceChannelLabel(c.created_by, null) : "Source unknown"}
-                  {" · "}
-                  {day(c.created_at)}, {time(c.created_at)}
-                  {last ? ` · called ${day(last.at)}${last.outcome ? ` (${OUTCOME[last.outcome] ?? last.outcome})` : ""}` : ""}
-                  {links.length ? ` · on ${links.length} role${links.length > 1 ? "s" : ""}` : fits ? ` · fits ${fits} open role${fits > 1 ? "s" : ""}` : ""}
-                </p>
-                {verdict && (
-                  <p className="mt-1 flex min-w-0 items-center gap-2 text-[14px]" title={`${verdict.role_title} at ${verdict.client_name}: ${verdict.fit}${verdict.fit_reason ? `. ${verdict.fit_reason}` : ""}`}>
-                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${FIT[verdict.fit as string].cls}`}>{FIT[verdict.fit as string].label}</span>
-                    <span className="truncate text-slate-500">{[job?.mandate_id === verdict.mandate_id ? null : verdict.role_title, verdict.fit_reason].filter(Boolean).join(" · ")}</span>
+                  {verdict && (
+                    <>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${FIT[verdict.fit as string].cls}`} title={`${verdict.role_title} at ${verdict.client_name}: ${verdict.fit}${verdict.fit_reason ? `. ${verdict.fit_reason}` : ""}`}>{FIT[verdict.fit as string].label}</span>
+                      <span className="min-w-0 truncate text-slate-500 dark:text-slate-400">{[job?.mandate_id === verdict.mandate_id ? null : verdict.role_title, verdict.fit_reason].filter(Boolean).join(" · ")}</span>
+                    </>
+                  )}
+                  {slot && <span className={`ml-auto max-w-[240px] shrink-0 truncate rounded-full px-2 text-[13px] font-medium ${slot.cls}`} title={slot.title}>{slot.text}</span>}
+                </div>
+                {job && (
+                  <p className="mt-1 truncate text-[13px] text-slate-400 dark:text-slate-500" title={`${job.role_title} at ${job.client_name}`}>
+                    Applied: {job.role_title} · {day(c.created_at)}, {time(c.created_at)}
                   </p>
                 )}
-                <div className={`absolute bottom-3 right-4 flex items-center gap-1.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${noteFor === c.id ? "opacity-100" : "opacity-0"}`}>
-                  {c.phone && (
-                    <button type="button" onClick={() => void startCall({ candidateId: c.id, phone: c.phone, source: "people_list" })} className="rounded-full border border-slate-200 p-1.5 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300" title="Call (c). Opens your phone dialer, then asks how it went." aria-label={`Call ${c.full_name}`}>
-                      <Phone className="h-4 w-4" />
-                    </button>
-                  )}
-                  <QuickNote candidateId={c.id} name={c.full_name} open={noteFor === c.id} onOpen={() => setNoteFor(c.id)} onClose={() => setNoteFor(null)} />
-                  {c.resume_file_url && <LazyCvPreview candidateId={c.id} name={c.full_name} variant="row" />}
-                  {wa && (
-                    <a href={wa} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 p-1.5 text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300" title="Opens WhatsApp. You type and send it yourself." aria-label={`WhatsApp ${c.full_name}`}>
-                      <MessageCircle className="h-4 w-4" />
-                    </a>
-                  )}
-                </div>
               </div>
             </div>
             </ContactGuard>
@@ -261,6 +277,8 @@ export default function CandidateList({
           openMandates={openMandates}
           links={mandateLinksByCandidate[current.id] ?? []}
           paid={paidCalls[current.id]}
+          claimRow={claimsByCandidate[current.id]}
+          details={detailsFor(current)}
         />
       )}
     </div>

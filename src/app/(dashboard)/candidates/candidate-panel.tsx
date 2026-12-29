@@ -7,6 +7,7 @@ import { ArrowUpRight, MessageCircle, Phone } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import PaidCallBadge from "@/components/paid-call-badge";
 import ClaimScope from "@/components/claims/claim-scope";
+import ClaimChips, { type RowClaims } from "@/components/claims/claim-chips";
 import { createClient } from "@/lib/supabase/client";
 import { MISSING_LABEL } from "@/lib/readiness";
 import type { PaidCall } from "@/lib/paid-calls";
@@ -32,6 +33,8 @@ export default function CandidatePanel({
   openMandates,
   links,
   paid,
+  claimRow,
+  details,
 }: {
   c: CandidateRow & { resume_file_url?: string | null };
   focus: PanelFocus;
@@ -40,6 +43,8 @@ export default function CandidatePanel({
   openMandates: OpenMandate[];
   links: MandateLink[];
   paid?: PaidCall;
+  claimRow?: RowClaims;
+  details?: string[];
 }) {
   const router = useRouter();
   const [cv, setCv] = useState<string | null | undefined>(undefined);
@@ -110,6 +115,12 @@ export default function CandidatePanel({
       <div className="space-y-5">
         <div>
           <p className="text-[14px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer, c.current_location].filter(Boolean).join(" · ")}</p>
+          {details && details.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-[13px] text-slate-500 dark:text-slate-400">
+              {details.map((d) => <li key={d}>{d}</li>)}
+            </ul>
+          )}
+          <ClaimChips row={claimRow} className="mt-2" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {paid && <PaidCallBadge call={paid} />}
             {c.phone && (
