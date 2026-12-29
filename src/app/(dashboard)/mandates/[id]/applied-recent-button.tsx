@@ -6,7 +6,24 @@ import { UserPlus } from "lucide-react";
 // Pipeline and shows just those people (the list listens for this event; the × on its chip goes back).
 export const PIPELINE_FILTER_EVENT = "pipeline:filter";
 
-export default function AppliedRecentButton({ count }: { count: number }) {
+export default function AppliedRecentButton({ count, variant = "pill" }: { count: number; variant?: "pill" | "stat" }) {
+  if (variant === "stat") {
+    if (count === 0) return <span className="text-[24px] font-semibold leading-none text-slate-300 dark:text-slate-600" title="Nobody has applied to this role through the job link in the last 48 hours">{"\u2013"}</span>;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          window.dispatchEvent(new CustomEvent(PIPELINE_FILTER_EVENT, { detail: "applied48" }));
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+          window.location.hash = "pipeline";
+        }}
+        className="inline-flex items-center rounded-full bg-teal-600 px-3 py-0.5 text-[16px] font-semibold text-white hover:bg-teal-700"
+        title={`${count} applied in the last 48 hours. Click to see them.`}
+      >
+        +{count}
+      </button>
+    );
+  }
   if (count === 0) {
     return (
       <span className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-slate-400 ring-1 ring-slate-200 dark:ring-slate-700" title="Nobody has applied to this role through the job link in the last 48 hours">

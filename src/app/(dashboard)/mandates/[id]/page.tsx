@@ -34,19 +34,19 @@ import UrgentToggleButton from "./urgent-toggle-button";
 import PortalPreviewButton from "@/components/portal-preview-button";
 import ClientPortalAccessPanel from "../../clients/[id]/client-portal-access-panel";
 import ScorePipelineButton from "./score-pipeline-button";
+import RoleKeyNumbers from "./role-key-numbers";
 import PublishMandateButton from "./publish-mandate-button";
 import ArchiveMandateButton from "./archive-mandate-button";
 import UnarchiveMandateButton from "./unarchive-mandate-button";
 import MandateStaffingControl from "./mandate-staffing-control";
 import ShareKitButton from "./share-kit-button";
 import PartnerAccessButton from "./partner-access-button";
-import AppliedRecentButton from "./applied-recent-button";
 import { hoursAgoIso } from "@/lib/hours-ago";
 import QuickApplyFunnelPanel from "./quick-apply-funnel-panel";
 import LinkedInSourcedPanel, { type SourcedProfile } from "./linkedin-sourced-panel";
 import FeeSchedulePanel from "./fee-schedule-panel";
 import ApplicationQuestionsPanel, { type ApplicationQuestion } from "./application-questions-panel";
-import { Phone, Sparkles, AlertTriangle, CalendarDays, Users, ClipboardCheck, ShieldAlert, ListChecks, Share2, ClipboardList, Link2, Send } from "lucide-react";
+import { Phone, Sparkles, CalendarDays, Users, ClipboardCheck, ListChecks, Share2, ClipboardList, Link2, Send } from "lucide-react";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Tabs } from "@/components/ui/tabs";
@@ -445,7 +445,6 @@ export default async function MandateDetailPage({
             <Badge tone={mandate.status === "open" ? "success" : mandate.status === "draft" ? "warning" : "neutral"} size="sm" className="!normal-case !tracking-normal text-[13px]">
               {mandate.is_archived ? "Archived" : String(mandate.status).replace("_", " ").replace(/^./, (c: string) => c.toUpperCase())}
             </Badge>
-            <AppliedRecentButton count={recentApplicantIds.length} />
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
           <p className="text-[14px] text-slate-600 dark:text-slate-300" title={mandate.category ? `${String(mandate.category).replace("_", " ")}${mandate.sub_domain ? ` / ${mandate.sub_domain}` : ""}` : undefined}>
@@ -458,10 +457,7 @@ export default async function MandateDetailPage({
             )}
             {" · "}
             {mandate.city ?? "—"}
-            {" · "}
-            {mandate.headcount > 1 ? `${placedCount} of ${mandate.headcount} positions filled` : `${daysOpenNum} day${daysOpenNum === 1 ? "" : "s"} open`}
-            {roleStand && ` · ${roleStand}`}
-            {roleStand && overdueReplies > 0 && <span className="font-medium text-amber-700 dark:text-amber-400">{` · no reply on ${overdueReplies} for ${CLIENT_WAIT_DAYS}+ days`}</span>}
+            {mandate.category ? ` · ${{ b2b_sales: "B2B Sales", b2c_sales: "B2C Sales", non_sales: "Non-Sales" }[String(mandate.category)] ?? String(mandate.category).replace("_", " ")}` : ""}
           </p>
           <div id="staffing"><MandateStaffingControl mandateId={id} initialAssigned={assignedStaff} allProfiles={allStaffProfiles ?? []} /></div>
           </div>
@@ -547,16 +543,18 @@ export default async function MandateDetailPage({
         </div>
       )}
 
-      {!nextAction && blockers.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <ShieldAlert className="h-3.5 w-3.5 text-slate-400" />
-          {blockers.map((b) => (
-            <Badge key={b.label} tone={b.tone} size="sm" icon={<AlertTriangle className="w-2.5 h-2.5" />}>
-              {b.label}
-            </Badge>
-          ))}
-        </div>
-      )}
+      <RoleKeyNumbers
+        pipeline={pipelineCount}
+        sent={submittedCount}
+        placed={placedCount}
+        headcount={mandate.headcount}
+        daysOpen={daysOpenNum}
+        status={mandate.status}
+        applied48={recentApplicantIds.length}
+        stand={roleStand}
+        overdueText={roleStand && overdueReplies > 0 ? `No reply on ${overdueReplies} for ${CLIENT_WAIT_DAYS}+ days` : null}
+        chips={(nextAction ? [] : blockers).map((b) => ({ label: b.label, danger: b.tone === "danger" }))}
+      />
 
 
       <SmartSearchProvider mandateId={id} roleTitle={mandate.role_title} city={mandate.cities?.[0] ?? mandate.city ?? null}>
