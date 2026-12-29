@@ -12,6 +12,9 @@ const CATEGORY_LABEL: Record<string, string> = { b2b_sales: "B2B Sales", b2c_sal
 const STATUS_WORD: Record<string, string> = { draft: "Draft", open: "Open", on_hold: "On hold", closed: "Closed", filled: "Filled" };
 const STATUS_OPTIONS = ["draft", "open", "on_hold", "closed", "filled"];
 const STEP = 15;
+// One column template for the header and every row, so the numbers line up from role to role.
+const STAT_COLS = "grid-cols-[4.75rem_3.5rem_4rem_3.75rem]";
+const GRID = "grid @4xl:grid-cols-[minmax(0,1.6fr)_16rem_minmax(0,1.2fr)_5.5rem] @4xl:gap-x-5";
 
 // The Roles list as a quiet feed: one role per row, a hairline between them, nothing boxed. Hover shows the actions.
 export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) {
@@ -70,7 +73,7 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
   }
 
   return (
-    <div>
+    <div className="@container">
       <div className="border-b border-slate-200/80 px-4 py-2.5 dark:border-slate-800">
         <label className="flex items-center gap-2.5 rounded-full bg-slate-100 px-4 py-2 text-slate-500 focus-within:bg-white focus-within:ring-1 focus-within:ring-teal-500 dark:bg-slate-800 dark:focus-within:bg-slate-900">
           <Search className="h-4 w-4 shrink-0" />
@@ -106,68 +109,87 @@ export default function RolesFeed({ mandates }: { mandates: MandateSummary[] }) 
         </div>
       )}
 
+      {rows.length > 0 && (
+        <div className={`${GRID} hidden border-b border-slate-200/80 py-2 pl-[4.25rem] pr-4 text-xs font-medium uppercase tracking-wide text-slate-400 dark:border-slate-800 @4xl:grid`}>
+          <span>Role</span>
+          <span className={`grid ${STAT_COLS}`}>
+            <span>Pipeline</span>
+            <span>Sent</span>
+            <span>Filled</span>
+            <span>Open</span>
+          </span>
+          <span>Needs attention</span>
+          <span />
+        </div>
+      )}
+
       <ul>
         {rows.slice(0, shown).map((m) => {
           const meta = [m.client_name, m.city, m.category ? CATEGORY_LABEL[m.category] ?? m.category : null].filter(Boolean).join(" · ");
-          const stats: { label: string; value: string; muted: boolean }[] = [
+          const isOpenish = m.status === "open" || m.status === "draft";
+          const stale = m.status === "open" && m.daysOpen >= 45;
+          const stats: { label: string; value: string; muted: boolean; warn?: boolean }[] = [
             { label: "Pipeline", value: String(m.linked), muted: m.linked === 0 },
             { label: "Sent", value: String(m.submitted), muted: m.submitted === 0 },
-            ...(m.headcount > 1 ? [{ label: "Filled", value: `${m.placed}/${m.headcount}`, muted: m.placed === 0 }] : []),
-            ...(m.status === "open" || m.status === "draft" ? [{ label: m.status === "draft" ? "Age" : "Open", value: `${m.daysOpen}d`, muted: false }] : []),
+            { label: "Filled", value: `${m.placed}/${m.headcount}`, muted: m.placed === 0 },
+            { label: m.status === "draft" ? "Age" : "Open", value: isOpenish ? `${m.daysOpen}d` : "\u2013", muted: !isOpenish, warn: stale },
           ];
           const initial = (m.client_name || "?").trim().charAt(0).toUpperCase();
           const isSel = selected.has(m.id);
+          const flags = [...m.signals.map((x) => ({ label: x.label, danger: x.tone === "danger" })), ...(m.staffNames.length === 0 ? [{ label: "No recruiter yet", danger: false }] : [])];
           return (
-            <li key={m.id} className={`group relative flex gap-3 border-b border-slate-200/80 px-4 py-3 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40 ${isSel ? "bg-teal-50/60 dark:bg-teal-950/20" : ""}`}>
+            <li key={m.id} className={`group relative flex gap-3 border-b border-slate-200/80 px-4 py-3.5 transition-colors hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40 ${isSel ? "bg-teal-50/60 dark:bg-teal-950/20" : ""}`}>
               <div className="relative z-10 flex w-10 shrink-0 flex-col items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[16px] font-semibold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{initial}</span>
                 <input type="checkbox" checked={isSel} onChange={() => toggle(m.id)} aria-label={`Select ${m.role_title}`} className={`h-4 w-4 rounded accent-teal-600 ${isSel ? "" : "opacity-0 focus:opacity-100 group-hover:opacity-100"}`} />
               </div>
-              <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.5fr)] lg:items-center lg:gap-8">
-                <div className="flex items-start justify-between gap-3">
+              <div className={`${GRID} min-w-0 flex-1 gap-y-2.5 @4xl:items-center`}>
+                <div className="flex items-start justify-between gap-3 @4xl:block">
                   <div className="min-w-0">
-                    <Link href={`/mandates/${m.id}`} className="block truncate text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{m.role_title}</Link>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Link href={`/mandates/${m.id}`} className="truncate text-[17px] font-bold leading-snug text-slate-900 after:absolute after:inset-0 dark:text-slate-100">{m.role_title}</Link>
+                      {m.status !== "open" && (
+                        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${m.status === "on_hold" ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"}`}>{STATUS_WORD[m.status] ?? m.status}{m.is_archived ? ", archived" : ""}</span>
+                      )}
+                    </div>
                     <p className="mt-0.5 truncate text-[15px] text-slate-500 dark:text-slate-400">{meta}</p>
+                    {m.applied48 > 0 && (
+                      <Link href={`/mandates/${m.id}?stage=applied48`} className="relative z-10 mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-0.5 text-[13px] font-semibold text-teal-800 ring-1 ring-inset ring-teal-200 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" title="Show the people who applied in the last 48 hours">
+                        <span className="h-1.5 w-1.5 rounded-full bg-teal-600" aria-hidden />
+                        {m.applied48} applied in 48h
+                      </Link>
+                    )}
                   </div>
-                  <div className={`relative z-10 shrink-0 lg:hidden ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
+                  <div className={`relative z-10 shrink-0 @4xl:hidden ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
                     <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
                   </div>
                 </div>
-                <div className="mt-2 lg:mt-0">
-                  <dl className="flex gap-5 tabular-nums">
-                    {stats.map((x) => (
-                      <div key={x.label} className="min-w-[2.75rem]">
-                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{x.label}</dt>
-                        <dd className={`text-[17px] font-semibold leading-tight ${x.muted ? "text-slate-300 dark:text-slate-600" : "text-slate-900 dark:text-slate-100"}`}>{x.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {(m.applied48 > 0 || m.status !== "open") && (
-                    <p className="mt-1.5 flex flex-wrap items-center gap-2">
-                      {m.applied48 > 0 && (
-                        <Link href={`/mandates/${m.id}?stage=applied48`} className="relative z-10 inline-flex items-center rounded-full bg-teal-600 px-2.5 py-0.5 text-[13px] font-semibold text-white hover:bg-teal-700" title="Show the people who applied in the last 48 hours">
-                          {m.applied48} applied in 48h
-                        </Link>
-                      )}
-                      {m.status !== "open" && <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${m.status === "on_hold" ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"}`}>{STATUS_WORD[m.status] ?? m.status}{m.is_archived ? ", archived" : ""}</span>}
+
+                <dl className={`grid ${STAT_COLS} tabular-nums`}>
+                  {stats.map((x) => (
+                    <div key={x.label}>
+                      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400 @4xl:hidden">{x.label}</dt>
+                      <dd className={`text-[17px] font-semibold leading-tight ${x.warn ? "text-amber-700 dark:text-amber-300" : x.muted ? "text-slate-300 dark:text-slate-600" : "text-slate-900 dark:text-slate-100"}`}>{x.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <div className="min-w-0">
+                  {flags.length > 0 && (
+                    <p className="flex flex-wrap gap-1.5">
+                      {flags.map((f) => (
+                        <span key={f.label} className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${f.danger ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${f.danger ? "bg-rose-500" : "bg-amber-500"}`} aria-hidden />
+                          {f.label}
+                        </span>
+                      ))}
                     </p>
                   )}
+                  {m.staffNames.length > 0 && <p className={`truncate text-[13px] text-slate-400 ${flags.length > 0 ? "mt-1.5" : ""}`}>{m.staffNames.join(", ")}</p>}
                 </div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    {(m.signals.length > 0 || m.staffNames.length === 0) && (
-                      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[14px] text-slate-500 dark:text-slate-400 lg:mt-0">
-                        {m.signals.map((s) => (
-                          <span key={s.label} className={`${s.tone === "danger" ? "text-rose-700 dark:text-rose-300" : "text-amber-700 dark:text-amber-300"}`}>{s.label}</span>
-                        ))}
-                        {m.staffNames.length === 0 && <span className="text-amber-700 dark:text-amber-300">No recruiter yet</span>}
-                      </p>
-                    )}
-                    {m.staffNames.length > 0 && <p className="mt-1 text-[13px] text-slate-400">{m.staffNames.join(", ")}</p>}
-                  </div>
-                  <div className={`relative z-10 hidden shrink-0 lg:block ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
-                    <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
-                  </div>
+
+                <div className={`relative z-10 hidden justify-self-end @4xl:block ${m.status === "on_hold" ? "" : "opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}`}>
+                  <PauseMandateButton mandateId={m.id} status={m.status} roleTitle={m.role_title} />
                 </div>
               </div>
             </li>
