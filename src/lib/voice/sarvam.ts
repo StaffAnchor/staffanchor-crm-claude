@@ -273,5 +273,10 @@ export function buildProfileVariables(
     role_pitch: purpose === "paid_profile" ? "" : (known.pitch ?? "").replace(/\s+/g, " ").trim(),
     // What the CRM already knows, so the agent confirms it instead of asking again.
     candidate_city: (known.city ?? "").replace(/\s+/g, " ").trim(),
+    // Did they apply for this role, or were they found by a recruiter. Sent only to agent versions that know the two
+    // variables (4 and up), so an older version is never given something it does not define.
+    ...(Number(process.env.SARVAM_PROFILE_AGENT_VERSION ?? 0) >= 4
+      ? { contact_type: purpose === "paid_profile" ? "applied" : plan.contactType ?? "sourced", found_via: purpose === "paid_profile" || plan.contactType === "applied" ? "" : plan.foundVia ?? "on a job portal" }
+      : {}),
   };
 }

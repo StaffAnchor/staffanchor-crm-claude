@@ -25,6 +25,10 @@ export type CallPlan = {
   opening: string;
   questions: string[];
   prompt: string;
+  /** Did the person apply for the role, or were they found by a recruiter. Set when the call is queued. */
+  contactType?: "applied" | "sourced";
+  /** Where we say we found a person who did not apply, for example "on LinkedIn". */
+  foundVia?: string;
 };
 
 const GAP_ASK: Record<GapKey, string> = {
@@ -47,7 +51,7 @@ export function gapsFor(c: PlanCandidate): GapKey[] {
   return g;
 }
 
-export function buildPlan(c: PlanCandidate, m: PlanMandate, nameCompany: boolean): CallPlan {
+export function buildPlan(c: PlanCandidate, m: PlanMandate, nameCompany: boolean, contact: { applied: boolean; foundVia: string } = { applied: true, foundVia: "" }): CallPlan {
   const gaps = gapsFor(c);
   // "Mumbai (MMR)" is said as "Mumbai".
   const cities = (m.cities ?? []).filter(Boolean).map((c) => c.replace(/\s*\(.*?\)\s*/g, " ").trim());
@@ -86,5 +90,5 @@ Pay: repeat back what you heard ("so that is 18 lakh fixed, is that right?") bef
 
 End: thank them, say a StaffAnchor recruiter will call at the time they gave, and finish.`;
 
-  return { gaps, roleTitle: m.role_title, cities, companyName, firstName, opening, questions, prompt };
+  return { gaps, roleTitle: m.role_title, cities, companyName, firstName, opening, questions, prompt, contactType: contact.applied ? "applied" : "sourced", foundVia: contact.applied ? "" : contact.foundVia };
 }

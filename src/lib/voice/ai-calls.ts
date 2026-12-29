@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildPlan, type CallPlan } from "@/lib/voice/plan";
 import { buildRoleBrief, renderBrief } from "@/lib/voice/role-brief";
 import { loadMandate } from "@/lib/voice/campaign";
+import { loadContactInfo } from "@/lib/voice/source";
 import { loadSettings } from "@/lib/voice/budget";
 import type { VoiceOutcome } from "@/lib/voice/read";
 
@@ -64,7 +65,9 @@ export async function queueAiCall(admin: SupabaseClient, input: { kind: AiKind; 
 
   const campaignId = await ensureCampaign(admin, input.mandateId, input.kind, owner);
   if (!campaignId) return { ok: false, error: "Couldn't set up the call." };
-  const plan: CallPlan = buildPlan(cand, { role_title: mandate.role_title, cities: mandate.cities, work_mode: mandate.work_mode, client_name: mandate.client_name }, input.kind === "manual");
+  // Paid calls are always people who applied and chose the call. For a call started from the CRM, work out whether this person applied or was brought in.
+  const contact = input.kind === "paid" ? { applied: true, foundVia: "" } : (await loadContactInfo(admin, input.mandateId, [input.candidateId])).get(input.candidateId) ?? { applied: false, foundVia: "on a job portal" };
+  const plan: CallPlan = buildPlan(cand, { role_title: mandate.role_title, cities: mandate.cities, work_mode: mandate.work_mode, client_name: mandate.client_name }, input.kind === "manual", contact);
   const { data: ex } = await admin.from("voice_calls").select("id, status").eq("campaign_id", campaignId).eq("candidate_id", input.candidateId).maybeSingle();
   const existing = ex as { id: string; status: string } | null;
   if (existing && existing.status === "dialing") return { ok: true, callId: existing.id, already: true };

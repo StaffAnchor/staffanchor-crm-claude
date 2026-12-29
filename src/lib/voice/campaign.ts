@@ -2,11 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildPlan, gapsFor, type CallPlan, type GapKey } from "@/lib/voice/plan";
 import { skipReason } from "@/lib/voice/policy";
 import { buildRoleBrief, renderBrief } from "@/lib/voice/role-brief";
+import { appliedRule } from "@/lib/voice/source";
 
 // Works out, for one role, who the voice agent may call and what it would ask each person, and turns a chosen list into a
 // draft campaign. Nothing is dialled here.
-
-const SELF_SERVED = new Set(["quick_apply", "self_registration", "candidate_self_signup"]);
 
 export type VoiceCandidate = {
   candidateId: string;
@@ -80,7 +79,7 @@ export async function evaluateCandidates(admin: SupabaseClient, mandateId: strin
   const list = links.map((l): VoiceCandidate => {
     const c = l.candidates!;
     // Applied = they came in through the job link or form and no recruiter put them there (the same rule as the pipeline's source chip).
-    const applied = !l.added_by && (answered.has(c.id) || !!l.call_paid_at || (!!c.created_by && SELF_SERVED.has(c.created_by) && l.match_source !== "pipeline_backfill"));
+    const applied = appliedRule({ added_by: l.added_by, match_source: l.match_source, call_paid_at: l.call_paid_at, created_by: c.created_by }, answered.has(c.id));
     const recommendation = l.match_assessment?.recommendation ?? null;
     const reason = skipReason({ phone: c.phone, phoneHold: c.phone_hold, voiceOptOutAt: c.voice_opt_out_at, stage: l.stage, inShortlist: l.in_shortlist, applied, score: l.match_score, recommendation, interest: interest.get(c.id) ?? null, lastAttemptAt: last.get(c.id) ?? null, now });
     return { candidateId: c.id, name: c.full_name ?? "Unnamed", hasPhone: !!c.phone, score: l.match_score, recommendation, stage: l.stage, applied, reason, gaps: gapsFor(c) };

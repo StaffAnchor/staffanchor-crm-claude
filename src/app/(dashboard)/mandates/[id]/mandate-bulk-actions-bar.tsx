@@ -47,7 +47,7 @@ export default function MandateBulkActionsBar({
   const [oppSending, setOppSending] = useState(false);
 
   // "Call with AI recruiter" on everyone selected: check who can be called, show the count, then start on confirm.
-  const [aiPlan, setAiPlan] = useState<{ loading: boolean; error?: string; willCall?: number; noPhone?: number; optedOut?: number } | null>(null);
+  const [aiPlan, setAiPlan] = useState<{ loading: boolean; error?: string; willCall?: number; applied?: number; sourced?: number; noPhone?: number; optedOut?: number } | null>(null);
   const [aiStarting, setAiStarting] = useState(false);
 
   async function previewAiCalls() {
@@ -56,7 +56,7 @@ export default function MandateBulkActionsBar({
       const res = await fetch("/api/voice/call-now", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mandateId: mandateContext.mandateId, candidateIds: selectedCandidateIds(), dryRun: true }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || d.ok === false) setAiPlan({ loading: false, error: d.error ?? "Could not check these people." });
-      else setAiPlan({ loading: false, willCall: d.willCall, noPhone: d.skipped?.noPhone ?? 0, optedOut: d.skipped?.optedOut ?? 0 });
+      else setAiPlan({ loading: false, willCall: d.willCall, applied: d.applied ?? 0, sourced: d.sourced ?? 0, noPhone: d.skipped?.noPhone ?? 0, optedOut: d.skipped?.optedOut ?? 0 });
     } catch {
       setAiPlan({ loading: false, error: "Network error. Try again." });
     }
@@ -477,6 +477,11 @@ export default function MandateBulkActionsBar({
           ) : (
             <span>
               The AI recruiter will call <strong>{aiPlan.willCall}</strong> {aiPlan.willCall === 1 ? "person" : "people"}, a couple at a time, 11am to 7:30pm Monday to Saturday. Each call costs roughly ₹4 to ₹25 from the daily call budget, depending on how long they talk. Skipped: {aiPlan.noPhone ?? 0} no usable phone number, {aiPlan.optedOut ?? 0} asked not to be called.
+              {(aiPlan.sourced ?? 0) > 0 && (
+                <span className="mt-1 block text-amber-800">
+                  {aiPlan.sourced} of them did not apply for this role ({aiPlan.applied ?? 0} did). Those {aiPlan.sourced === 1 ? "person gets" : "people get"} a short first check: where we found their profile, and whether they are open to talk at all. The call ends politely if they are not.
+                </span>
+              )}
             </span>
           )}
           <span className="ml-auto flex gap-2">

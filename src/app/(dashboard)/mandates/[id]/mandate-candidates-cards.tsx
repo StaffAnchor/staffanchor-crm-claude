@@ -960,6 +960,13 @@ export default function MandateCandidatesCards({
           <div className="sticky top-0 z-[2] flex items-center gap-2.5 border-b border-slate-100 bg-white py-2 pl-3 pr-2 dark:border-slate-800 dark:bg-slate-900">
             <input type="checkbox" checked={selected.size === rows.length} onChange={() => setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))} aria-label={`Select all ${rows.length}`} title={`Select all ${rows.length}`} className="h-3.5 w-3.5 shrink-0 accent-teal-600" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company, city" aria-label="Search this list" title="J / K or the arrow keys move through the list" className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-[14px] outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-800" />
+            {rows.some((r) => r.origin !== "applied") && rows.some((r) => r.origin === "applied") && (
+              <span className="hidden shrink-0 items-center gap-1 text-[12px] text-slate-500 xl:inline-flex">
+                Select
+                <button type="button" onClick={() => setSelected(new Set(rows.filter((r) => r.origin === "applied").map((r) => r.id)))} className="rounded-md px-1.5 py-0.5 font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-slate-800">applicants</button>
+                <button type="button" onClick={() => setSelected(new Set(rows.filter((r) => r.origin !== "applied").map((r) => r.id)))} className="rounded-md px-1.5 py-0.5 font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-slate-800">uploaded</button>
+              </span>
+            )}
             <button type="button" onClick={toggleWide} aria-label={wide ? "Show role details" : "More room"} title={wide ? "Show role details" : "Hide the role details column to get more room"} className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:inline-flex">
               {wide ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
             </button>

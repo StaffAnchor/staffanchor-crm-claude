@@ -3,6 +3,7 @@ import { requireVoiceStaff } from "@/lib/voice/auth";
 import { queueAiCall } from "@/lib/voice/ai-calls";
 import { runVoiceDispatch } from "@/lib/voice/dispatch";
 import { phoneKey } from "@/lib/whatsapp-bot/engine";
+import { loadContactInfo } from "@/lib/voice/source";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -26,8 +27,11 @@ export async function POST(req: Request) {
   const noPhone = rows.filter((r) => !r.voice_opt_out_at && (!phoneKey(r.phone) || r.phone_hold)).length;
   const callable = rows.filter((r) => !r.voice_opt_out_at && phoneKey(r.phone) && !r.phone_hold).map((r) => r.id);
   const skipped = { noPhone, optedOut };
+  // Who applied for this role and who a recruiter brought in. People who did not apply get a short interest check first.
+  const contact = await loadContactInfo(who.admin, b.mandateId!, callable);
+  const sourced = callable.filter((id) => !contact.get(id)?.applied).length;
 
-  if (b.dryRun) return NextResponse.json({ ok: true, willCall: callable.length, skipped });
+  if (b.dryRun) return NextResponse.json({ ok: true, willCall: callable.length, applied: callable.length - sourced, sourced, skipped });
   if (callable.length === 0) return NextResponse.json({ error: "Nobody here can be called: no usable phone number or they asked not to be called." }, { status: 400 });
 
   let failed = 0;
