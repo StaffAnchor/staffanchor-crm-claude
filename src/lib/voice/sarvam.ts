@@ -1,5 +1,5 @@
 import { parseCtcLakhs } from "@/lib/whatsapp-bot/parse";
-import { emptyExtra, emptyProposal, type VoiceExtra, type VoiceOutcome, type VoiceVerdict } from "@/lib/voice/read";
+import { emptyExtra, emptyProposal, type VoiceExtra, type VoiceObservations, type VoiceOutcome, type VoiceVerdict } from "@/lib/voice/read";
 import type { NormalizedEvent } from "@/lib/voice/provider";
 import type { CallPlan } from "@/lib/voice/plan";
 
@@ -36,7 +36,8 @@ export type SarvamVars = Partial<Record<
   | "call_summary" | "screening_disposition" | "open_to_opportunities" | "callback_time" | "do_not_call"
   | "team_management_experience" | "current_team_size" | "notice_period" | "current_fixed_ctc" | "expected_fixed_ctc"
   | "location_fit" | "shift_flexibility" | "reason_for_change" | "current_company_name" | "languages_spoken" | "role_answers"
-  | "current_city" | "similar_role_years" | "total_experience_years" | "current_variable_ctc" | "offers_in_hand",
+  | "current_city" | "similar_role_years" | "total_experience_years" | "current_variable_ctc" | "offers_in_hand"
+  | "communication_clarity" | "answer_specificity" | "hesitation_level",
   string
 >>;
 
@@ -192,7 +193,13 @@ export function outcomeFromVars(v: SarvamVars, ctx: { recommendation?: string | 
   proposal.summary = [v.call_summary?.trim(), bits.join(". "), role].filter(Boolean).join("\n").slice(0, 1600);
   if (unclear(v.expected_fixed_ctc)) proposal.unclear.push("expected pay not stated");
   if (unclear(v.notice_period)) proposal.unclear.push("notice period not stated");
-  return { proposal, extra, verdict: decideNext(v, extra, ctx) };
+  // Only when the person actually spoke: a hint from the words of the call, never part of the verdict.
+  const pick = <T extends string>(x: string | undefined, allowed: readonly T[]): T | null => (allowed as readonly string[]).includes((x ?? "").trim().toLowerCase()) ? ((x ?? "").trim().toLowerCase() as T) : null;
+  const clarity = pick(v.communication_clarity, ["clear", "okay", "hard_to_follow"] as const);
+  const specificity = pick(v.answer_specificity, ["specific", "mixed", "vague"] as const);
+  const hesitation = pick(v.hesitation_level, ["low", "some", "high"] as const);
+  const observations: VoiceObservations | undefined = extra.answered === "spoke" && clarity && specificity && hesitation ? { clarity, specificity, hesitation } : undefined;
+  return { proposal, extra, verdict: decideNext(v, extra, ctx), ...(observations ? { observations } : {}) };
 }
 
 /** "tomorrow 2:30 PM" style text from the agent, as a time in India. Falls back to tomorrow 11 am. */

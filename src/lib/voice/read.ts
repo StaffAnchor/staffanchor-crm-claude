@@ -26,7 +26,9 @@ export type VoiceVerdict = {
 };
 /** A detail the call found different from what the profile already holds. A person accepts it; nothing is overwritten on its own. */
 export type VoiceChange = { field: string; label: string; from: string; to: string; value: string | number; status: "pending" | "accepted" | "kept" };
-export type VoiceOutcome = { proposal: CallProposal; extra: VoiceExtra; verdict?: VoiceVerdict; changes?: VoiceChange[] };
+/** How the person came across in the words of the call. A hint for a recruiter from the transcript only, never a score and never part of the verdict. */
+export type VoiceObservations = { clarity: "clear" | "okay" | "hard_to_follow"; specificity: "specific" | "mixed" | "vague"; hesitation: "low" | "some" | "high" };
+export type VoiceOutcome = { proposal: CallProposal; extra: VoiceExtra; verdict?: VoiceVerdict; changes?: VoiceChange[]; observations?: VoiceObservations };
 
 export const emptyProposal = (): CallProposal => ({ summary: "", fields: {}, segment: {}, ratings: {}, messageOk: null, openness: null, selling: null, interest: null, dealbreakers: [], preferred: [], otherOffers: null, unclear: [] });
 export const emptyExtra = (): VoiceExtra => ({ answered: "unclear", inTouchWithClient: "unknown", interviewedByClient: "unknown", interviewedWhen: null, interviewAvailability: null, callbackTime: null, doNotCall: false });

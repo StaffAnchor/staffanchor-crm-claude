@@ -305,6 +305,12 @@ function CallRow({ call, open, onToggle, busy, run }: { call: VoiceCall; open: b
                 {o.proposal.dealbreakers.length > 0 && <li>Will not accept: {o.proposal.dealbreakers.join("; ")}</li>}
                 {o.extra.doNotCall && <li className="font-medium text-rose-700">Asked not to be called again</li>}
               </ul>
+              {o.observations && (
+                <p className="mt-2 text-slate-600 dark:text-slate-300">
+                  How they came across: {o.observations.clarity.replace(/_/g, " ")} answers, {o.observations.specificity} detail, {o.observations.hesitation} hesitation.
+                  <span className="block text-[13px] text-slate-400">From the words of the call only. Speech-to-text can garble what was said and nothing is recorded, so treat this as a hint, not a score.</span>
+                </p>
+              )}
               <p className="mt-2 text-[13px] text-slate-400">Only blanks are filled in. A recruiter still confirms the details before the profile goes to the client.</p>
             </div>
           )}
