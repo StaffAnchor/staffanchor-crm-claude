@@ -7,12 +7,12 @@ import type { VoiceChange, VoiceOutcome } from "@/lib/voice/read";
 // go to the client. What the person wants and will not accept goes into the call memory used for matching.
 
 type CallRow = { id: string; candidate_id: string; mandate_id: string };
-const FIELDS = ["current_fixed_ctc", "current_variable_ctc", "expected_fixed_ctc", "total_experience_years", "notice_period", "current_location", "open_to_relocation", "current_employer", "current_job_title"] as const;
+const FIELDS = ["current_fixed_ctc", "current_variable_ctc", "expected_fixed_ctc", "total_experience_years", "notice_period", "current_location", "open_to_relocation", "work_mode", "current_employer", "current_job_title"] as const;
 
 const LABELS: Record<string, string> = {
   current_fixed_ctc: "Current fixed pay", current_variable_ctc: "Current variable pay", expected_fixed_ctc: "Expected fixed pay",
   total_experience_years: "Total experience", notice_period: "Notice period", current_location: "Current city",
-  open_to_relocation: "Open to relocate", current_employer: "Current company", current_job_title: "Current job title",
+  open_to_relocation: "Open to relocate", work_mode: "Work mode", current_employer: "Current company", current_job_title: "Current job title",
 };
 const MONEY = new Set(["current_fixed_ctc", "current_variable_ctc", "expected_fixed_ctc"]);
 const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();

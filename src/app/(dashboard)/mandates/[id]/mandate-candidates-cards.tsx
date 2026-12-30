@@ -39,8 +39,14 @@ import { readMemory } from "@/lib/call-memory";
 import { allConcerns, mustChecks, profileConcerns, type MustStatus } from "@/lib/role-checks";
 import MustTicks from "./must-ticks";
 import StillNeeded from "./still-needed";
+import CareerStrip from "./career-strip";
 import ClientWhatsApp from "./client-whatsapp";
 
+// What the voice agent wrote onto the profile on its last call (it fills blanks only; a recruiter still confirms).
+const aiFilledOf = (seg: unknown): string[] => {
+  const v = (seg as { voice_collected?: { fields?: unknown } } | null | undefined)?.voice_collected?.fields;
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+};
 const STAGE_ORDER = STAGES.reduce<Record<string, number>>((acc, s, i) => ({ ...acc, [s]: i }), {});
 const DONE = ["rejected", "pulled_back"];
 const GROUPS = [
@@ -479,7 +485,7 @@ export default function MandateCandidatesCards({
                 {!l.viewed_at && ["sourced", "screened"].includes(l.stage) && <span className="h-2 w-2 shrink-0 self-center rounded-full bg-teal-600" title="Not opened yet" aria-label="Not opened yet" />}
                 {(voiceByCandidate[c.id] || waVoiceByCandidate[c.id]) && <span className="shrink-0 self-center"><VoiceChip title={voiceByCandidate[c.id] ? "Added a voice note with an application" : "Sent a voice note on WhatsApp"} /></span>}
               </span>
-              <span className="shrink-0 text-[12px] text-slate-400" title={l.created_at ? `Added ${new Date(l.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : undefined}>{ago(l.created_at)}</span>
+              <span className="shrink-0 text-[12px] text-slate-400" title={l.created_at ? `Added ${new Date(l.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : undefined}>{l.origin === "applied" ? "Applied" : "Added"} {ago(l.created_at)}</span>
             </span>
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || "Current title not known"}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
@@ -564,6 +570,7 @@ export default function MandateCandidatesCards({
             <Link href={`/candidates/${c.id}`} target="_blank" rel="noopener noreferrer" onClick={() => void markViewed(l)} className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900 hover:underline dark:text-slate-100">{shownName}</Link>
             <p className="truncate text-[13px] text-slate-500">{[c.current_job_title, c.current_employer].filter(Boolean).join(" at ") || "Current title not known"}</p>
             <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{factsOf(c)}</p>
+            <CareerStrip profile={c.career_timeline_profile} resume={c.career_timeline_resume} />
             {c.stability_score != null && <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${stabilityRead(Math.round(Number(c.stability_score))).cls}`} title="How long they tend to stay in a job, out of 100">Stability {Math.round(Number(c.stability_score))} · {stabilityRead(Math.round(Number(c.stability_score))).word}</span>}
             {voice ? (
               <button
@@ -606,25 +613,29 @@ export default function MandateCandidatesCards({
           </div>
         </div>
 
-        <ol aria-label="Where they are" className="flex gap-1 px-5 pb-3 pt-2">
-          {JOURNEY.map((step, i) => {
-            const at = JOURNEY.indexOf(l.stage === "client_shortlisted" ? "client_interview" : DONE.includes(l.stage) ? (l.rejected_from_stage ?? "sourced") : l.stage);
-            const closed = DONE.includes(l.stage);
-            return (
-              <li key={step} aria-current={i === at ? "step" : undefined} className="min-w-0 flex-1">
-                <span className={`block h-1.5 rounded-full ${i > at ? "bg-slate-200 dark:bg-slate-700" : closed ? "bg-rose-400" : stageLook(l.stage).dot}`} />
-                <span className={`mt-1 block truncate text-[11px] ${i === at ? "font-bold text-slate-900 dark:text-slate-100" : "text-slate-400"}`}>{i === at ? stageLook(l.stage).label : stageLook(step).label}</span>
-              </li>
-            );
-          })}
-        </ol>
-
-        <div role="tablist" className="flex gap-6 overflow-x-auto border-b border-slate-100 px-5 dark:border-slate-800">
+        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 dark:border-slate-800">
+        <div role="tablist" className="flex gap-6 overflow-x-auto">
           {tabs.map((t) => (
             <button key={t.key} role="tab" type="button" aria-selected={curTab === t.key} onClick={() => setTab(t.key)} className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-[14px] font-medium ${curTab === t.key ? "border-teal-600 text-slate-900 dark:text-slate-100" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"}`}>
               {t.label}{t.dot && <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />}
             </button>
           ))}
+        </div>
+        {(() => {
+          // Where they are in the process, as seven small dots and the name of the current step, on the tab row.
+          const at = JOURNEY.indexOf(l.stage === "client_shortlisted" ? "client_interview" : DONE.includes(l.stage) ? (l.rejected_from_stage ?? "sourced") : l.stage);
+          const closed = DONE.includes(l.stage);
+          return (
+            <p className="flex shrink-0 items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-200" aria-label={`Stage: ${stageLook(l.stage).label}`} title={JOURNEY.map((x) => stageLook(x).label).join(" → ")}>
+              <span className="flex gap-1" aria-hidden>
+                {JOURNEY.map((step, i) => (
+                  <span key={step} className={`h-1.5 w-3 rounded-full ${i > at ? "bg-slate-200 dark:bg-slate-700" : closed ? "bg-rose-400" : stageLook(l.stage).dot}`} />
+                ))}
+              </span>
+              {stageLook(l.stage).label}
+            </p>
+          );
+        })()}
         </div>
 
         </div>
@@ -731,6 +742,7 @@ export default function MandateCandidatesCards({
                           candidateId={c.id}
                           mandateId={mandateId}
                           blockers={left}
+                          aiFilled={aiFilledOf(c.segment_data)}
                           onOpenDetails={() => setTab("details")}
                           onSaved={async (saved) => {
                             setRows((prev) => prev.map((r) => (r.candidate.id === c.id ? { ...r, candidate: { ...r.candidate, ...(saved as Partial<MandateCandidateRow["candidate"]>) } } : r)));

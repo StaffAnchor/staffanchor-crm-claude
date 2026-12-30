@@ -32,12 +32,14 @@ export default function StillNeeded({
   candidateId,
   mandateId,
   blockers,
+  aiFilled = [],
   onSaved,
   onOpenDetails,
 }: {
   candidateId: string;
   mandateId: string;
   blockers: string[];
+  aiFilled?: string[];
   onSaved: (saved: Record<string, string | number>) => void | Promise<void>;
   onOpenDetails: () => void;
 }) {
@@ -50,6 +52,7 @@ export default function StillNeeded({
   const shown = missing.slice(0, MAX_SHOWN);
   const more = missing.length - shown.length;
   const callNeeded = blockers.some(isCall);
+  const filledWords = aiFilled.map((k) => DEFS.find((d) => d.key === k)?.label ?? k.replace(/_/g, " ")).map((w) => w.toLowerCase());
   const other = blockers.filter((b) => OTHER_WORDS[b]).map((b) => OTHER_WORDS[b]);
   if (!missing.length && !callNeeded && !other.length) return null;
   const canSave = shown.length > 0 || callNeeded;
@@ -112,6 +115,11 @@ export default function StillNeeded({
 
   return (
     <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+      {filledWords.length > 0 && (
+        <p className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-[13px] text-teal-900 dark:bg-teal-950/30 dark:text-teal-100">
+          The AI call filled in {filledWords.join(", ")}. Check them while you speak, then save the call to confirm.
+        </p>
+      )}
       {shown.length > 0 && (
         <>
           <p className="text-[13px] font-medium text-slate-600 dark:text-slate-300">Still needed to share</p>

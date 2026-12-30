@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     const p = read.proposal;
     const { data: cur } = await admin
       .from("candidates")
-      .select("current_fixed_ctc, current_variable_ctc, expected_fixed_ctc, total_experience_years, notice_period, current_location, open_to_relocation, current_employer, current_job_title, verification_level")
+      .select("current_fixed_ctc, current_variable_ctc, expected_fixed_ctc, total_experience_years, notice_period, current_location, open_to_relocation, work_mode, current_employer, current_job_title, verification_level")
       .eq("id", candidateId)
       .maybeSingle();
     const was = (cur ?? {}) as Record<string, unknown>;

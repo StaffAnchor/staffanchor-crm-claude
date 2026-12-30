@@ -20,6 +20,7 @@ export type CallProposal = {
     notice_period: string;
     current_location: string;
     open_to_relocation: string;
+    work_mode: string;
     current_employer: string;
     current_job_title: string;
   }>;
@@ -99,7 +100,7 @@ Allowed values:
 - customer_types: ${CUSTOMER_TYPES.join(" | ")}
 
 Return ONLY this JSON (no markdown):
-{"summary":"at most 3 short lines on what mattered","current_fixed_ctc":null,"current_variable_ctc":null,"expected_fixed_ctc":null,"notice_period":null,"total_experience_years":null,"current_location":null,"open_to_relocation":"Yes|No|Maybe|null","current_employer":null,"current_job_title":null,"reason_for_change":[],"interviewing_elsewhere":null,"notice_flex":null,"expected_ctc_negotiable":null,"carries_quota":null,"quota_last_year":null,"style":null,"cycle":null,"best_time_to_call":null,"can_refer":null,"message_ok":null,"openness":"Looking|Not now|null","communication":"good|okay|weak|null","seriousness":"good|okay|weak|null","selling":{"worlds":[{"slug":"","confidence":0.0}],"customer_types":[],"motion":"hunter|farmer|both|null","deal_size":null,"quota":null,"team_size":null,"sells":null},"interest":{"level":"interested|maybe|not_interested|null","reason":null},"dealbreakers":[],"preferred":[],"other_offers":null,"unclear":[]}
+{"summary":"at most 3 short lines on what mattered","current_fixed_ctc":null,"current_variable_ctc":null,"expected_fixed_ctc":null,"notice_period":null,"total_experience_years":null,"current_location":null,"open_to_relocation":"Yes|No|Maybe|null","work_mode":"Onsite|Hybrid|Remote|Open to Any|null","current_employer":null,"current_job_title":null,"reason_for_change":[],"interviewing_elsewhere":null,"notice_flex":null,"expected_ctc_negotiable":null,"carries_quota":null,"quota_last_year":null,"style":null,"cycle":null,"best_time_to_call":null,"can_refer":null,"message_ok":null,"openness":"Looking|Not now|null","communication":"good|okay|weak|null","seriousness":"good|okay|weak|null","selling":{"worlds":[{"slug":"","confidence":0.0}],"customer_types":[],"motion":"hunter|farmer|both|null","deal_size":null,"quota":null,"team_size":null,"sells":null},"interest":{"level":"interested|maybe|not_interested|null","reason":null},"dealbreakers":[],"preferred":[],"other_offers":null,"unclear":[]}
 
 message_ok is true only if they agreed to be contacted about future roles. interest is about the role named above, if any. dealbreakers are things they said they will not accept. preferred is the kinds of roles, industries or companies they want. unclear lists the important things the call did not settle (for example "expected pay not stated").
 
@@ -132,6 +133,8 @@ Call text:
   if (loc) fields.current_location = loc;
   const rel = pick(raw.open_to_relocation, ["Yes", "No", "Maybe"] as const);
   if (rel) fields.open_to_relocation = rel;
+  const wm = pick(raw.work_mode, ["Onsite", "Hybrid", "Remote", "Open to Any"] as const);
+  if (wm) fields.work_mode = wm === "Open to Any" ? "Open to Any (as per company requirement)" : wm;
   const emp = str(raw.current_employer, 80);
   if (emp && emp.length >= 2 && !emp.includes("?")) fields.current_employer = emp;
   const ttl = str(raw.current_job_title, 80);
@@ -210,6 +213,7 @@ export const FIELD_LABEL: Record<string, string> = {
   notice_period: "Notice period",
   current_location: "City",
   open_to_relocation: "Open to relocating",
+  work_mode: "Work mode",
   current_employer: "Current company",
   current_job_title: "Current role",
 };
