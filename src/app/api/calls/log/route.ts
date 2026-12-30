@@ -10,6 +10,7 @@ import { yourLevelOptions } from "@/lib/candidate-taxonomy";
 import { level1OptionsForProfileType } from "@/lib/candidate-options";
 import { BEST_TIMES, CUSTOMER_KINDS, CYCLES, INTERVIEWING, JUDGMENTS, METRICS_OWNED, NOTICE_FLEX, QUOTA_BANDS, REASONS, SERVICE_TYPES, SHIFT_PATTERNS, STYLES, TEAM_HANDLED, WORK_STYLES, type CallSegment } from "@/lib/call-form-options";
 import { autoClaim } from "@/lib/claim-actions";
+import { missedCallAfterHuman } from "@/lib/voice/missed-call";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -23,6 +24,8 @@ const DAY = 86_400_000;
 
 type Body = {
   candidateId?: string;
+  // The role the call was about, when it was made from a role page. Lets an unanswered call send the missed-call WhatsApp.
+  mandateId?: string;
   outcome?: string;
   fields?: Record<string, unknown>;
   communication?: string | null;
@@ -242,6 +245,11 @@ export async function POST(req: Request) {
   const { error: logError } = await supabase.from("call_log").insert({ candidate_id: id, caller_id: user.id, outcome, note: note || null, call_back_at: callBackAt, fields_filled: filled });
   if (logError) return NextResponse.json({ ok: false, error: `Saved the profile, but couldn't log the call: ${logError.message}` }, { status: 500 });
   if (outcome === "reached" || outcome === "call_later" || outcome === "no_answer") await autoClaim(supabase, user.id, id);
+  let missedMessage: { sent: boolean; why: string } | null = null;
+  if (outcome === "no_answer" && typeof body.mandateId === "string" && UUID.test(body.mandateId)) {
+    missedMessage = await missedCallAfterHuman(id, body.mandateId);
+    await supabase.from("audit_log").insert({ actor: user.id, action: "missed_call_whatsapp", entity: "candidate", entity_id: id, detail: { by: "human", mandate_id: body.mandateId, ...missedMessage } });
+  }
   await supabase.from("audit_log").insert({ actor: user.id, action: "call_logged", entity: "candidate", entity_id: id, detail: { outcome, filled, communication: communication ?? null, openness: body.openness ?? null } });
 
   // What is still not on the profile after this call, so the recruiter can finish it while the person is fresh in mind.
@@ -251,5 +259,5 @@ export async function POST(req: Request) {
     const row = ((rd ?? []) as { gaps: string[] }[])[0];
     if (row) stillMissing = row.gaps;
   }
-  return NextResponse.json({ ok: true, filled, debrief: null, reading, stillMissing });
+  return NextResponse.json({ ok: true, filled, debrief: null, reading, stillMissing, whatsapp: missedMessage });
 }

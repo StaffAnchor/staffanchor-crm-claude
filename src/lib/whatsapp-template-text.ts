@@ -74,6 +74,11 @@ export const renderMissedCallMessage = (first: string, recruiter: string, role: 
 export const renderMissedCallFreeMessage = (first: string, recruiter: string, about: string) =>
   `Hi ${first}, this is ${recruiter} from StaffAnchor. I tried calling you about ${about} and could not connect. Please reply with a good time to call you back.`;
 
+// For someone who never applied: we found their profile and tried to call about a role. The client is never named. Needs its own
+// Marketing template, because the "your application" wording of the other one would be untrue.
+export const renderMissedCallGeneralMessage = (first: string, role: string) =>
+  `Hi ${first}, this is StaffAnchor, a recruitment firm. We tried to reach you about a ${role} opportunity and couldn't connect. Reply with a good time to speak, or tap Call us.`;
+
 /** What to create in Meta's template manager, with the buttons each one needs. */
 export const CAMPAIGN_TEMPLATES = {
   reactivation: {
@@ -107,6 +112,14 @@ export const CAMPAIGN_TEMPLATES = {
     body: "Hi {{1}}, this is {{2}} from StaffAnchor regarding your application for the {{3}} role. We attempted to reach you on your registered number but could not connect. Please let us know a convenient time to call you back.",
     variables: "{{1}} first name, {{2}} recruiter first name, {{3}} role title, for example Account Executive",
     buttons: 'Quick replies "Call me now", "Call me later" and "Stop messages"',
+  },
+  missedCallGeneral: {
+    envVar: "WHATSAPP_TEMPLATE_MISSED_CALL_GENERAL",
+    suggestedName: "missed_call_general_v1",
+    category: "Marketing",
+    body: "Hi {{1}}, this is StaffAnchor, a recruitment firm. We tried to reach you about a {{2}} opportunity and couldn't connect. Reply with a good time to speak, or tap Call us.",
+    variables: "{{1}} first name, {{2}} role title, for example Channel Sales",
+    buttons: 'First a "Call phone number" button named "Call us" with your human line, then quick replies "Call me later" and "Stop messages"',
   },
   followUp: {
     envVar: "WHATSAPP_TEMPLATE_FOLLOW_UP",

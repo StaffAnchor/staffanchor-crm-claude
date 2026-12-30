@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Phone } from "lucide-react";
+import { Check, Clock, Mail, Phone, PhoneOff, ThumbsDown, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ClaimInfo } from "@/lib/claims";
 import type { PaidCall } from "@/lib/paid-calls";
 import { callName } from "@/lib/display";
 import { OK_SAYS, type OkEntry, type OkStatus, type Reviewer } from "@/lib/needs-ok";
 import { ClaimBar } from "./claim-bar";
+import CallWithAiButton from "./call-with-ai-button";
 
 // One box per person that answers two questions: whose turn is it, and what do I press.
 // One filled button at most; everything that is not the next step sits under "More".
@@ -17,6 +18,14 @@ const main = `${base} bg-teal-600 text-white hover:bg-teal-700`;
 const plain = `${base} bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-600`;
 const danger = `${base} bg-white text-rose-700 ring-1 ring-rose-300 hover:bg-rose-50 dark:bg-slate-900 dark:ring-rose-800`;
 const solidRed = `${base} bg-rose-600 text-white hover:bg-rose-700`;
+// The round buttons: one look, colour says what kind of step it is. Teal = the next good step, violet = another person or the AI,
+// amber = later, rose = a no, grey = a note about the call.
+const pill = "inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-[14px] font-semibold shadow-sm ring-1 transition disabled:cursor-not-allowed disabled:opacity-50";
+const pillGo = `${pill} bg-teal-600 text-white ring-teal-700 hover:bg-teal-700`;
+const pillAsk = `${pill} bg-violet-100 text-violet-900 ring-violet-200 hover:bg-violet-200 dark:bg-violet-950 dark:text-violet-200 dark:ring-violet-800`;
+const pillLater = `${pill} bg-amber-100 text-amber-900 ring-amber-200 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800`;
+const pillNo = `${pill} bg-white text-rose-700 ring-rose-300 hover:bg-rose-50 dark:bg-slate-900 dark:text-rose-300 dark:ring-rose-800`;
+const pillNote = `${pill} bg-slate-100 text-slate-800 ring-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-700`;
 const field = "rounded-lg border border-slate-300 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-900";
 const DAY = 86_400_000;
 
@@ -47,7 +56,7 @@ export type OkChange = { ok_status: OkStatus; ok_thread: OkEntry[]; ok_reviewer:
 export default function NextStep({
   linkId, candidateId, mandateId, name, phone, stage, inShortlist, logged, detailsDone, itemsLeft, toConfirm, clientFeedback, followUp,
   paid, claim, isAdmin, busy, status, thread, reviewerId, askedById, names, roleNeedsOk, isReviewer, canDecide, choices, recruiters, defaultChoice,
-  verdict, onShortlist, onDetails, onShare, onReject, onChange, onDecided,
+  verdict, onShortlist, onDetails, onShare, onReject, onDeclined, onChange, onDecided,
 }: {
   linkId: string;
   candidateId: string;
@@ -81,6 +90,8 @@ export default function NextStep({
   onDetails: () => void;
   onShare: () => void;
   onReject: () => void;
+  /** They said no on the call: closes them on this role as "candidate declined after call". */
+  onDeclined: () => void;
   onChange: (next: OkChange) => void;
   verdict: Verdict | null;
   onDecided: (said: string) => void;
@@ -126,11 +137,11 @@ export default function NextStep({
   async function logCall(body: Record<string, unknown>, saved: string) {
     setSaving(true);
     setSaid(null);
-    const res = await fetch("/api/calls/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidateId, ...body }) });
-    const d = (await res.json().catch(() => ({}))) as { error?: string };
+    const res = await fetch("/api/calls/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidateId, mandateId, ...body }) });
+    const d = (await res.json().catch(() => ({}))) as { error?: string; whatsapp?: { sent?: boolean } | null };
     setSaving(false);
     if (!res.ok) return setSaid({ ok: false, text: d.error ?? "That did not save. Try again." });
-    setSaid({ ok: true, text: saved });
+    setSaid({ ok: true, text: `${saved}${d.whatsapp?.sent ? " A WhatsApp went to them saying we tried." : ""}` });
     setWriting(null);
     setText("");
     router.refresh();
@@ -169,6 +180,9 @@ export default function NextStep({
   const checkBtn = <button type="button" disabled={off || !recruiter} onClick={() => setWriting("check")} className={plain}>Check first</button>;
   const bad = verdict?.tone === "bad";
   const goBtn = <button type="button" disabled={off || !recruiter} onClick={() => void review("ok")} className={bad ? plain : main}>{bad ? "Go ahead anyway" : "Go ahead"}</button>;
+  // A recruiter on a role that needs an OK sends the person to the reviewer instead of shortlisting directly.
+  const needsAskNow = !canDecide && roleNeedsOk && !isReviewer && status === null;
+  const askBtnRound = !canDecide && reviewer ? <button type="button" disabled={off} onClick={() => setWriting("ask")} className={roleNeedsOk ? pillGo : pillAsk}><Users className="h-4 w-4" /> {roleNeedsOk ? `Send to ${reviewer.name}` : `Second opinion: ${reviewer.name}`}</button> : null;
   const askBtn = (cls: string) => reviewer && <button type="button" disabled={off} onClick={() => setWriting("ask")} className={cls}>{status === "ok" ? "Send back to" : "Send to"} {reviewer.name}</button>;
 
   // Decide the one headline, the one line under it, and the buttons. The buttons keep the same order everywhere;
@@ -230,6 +244,42 @@ export default function NextStep({
     }
     actions = <>{detailsBtn(filled === "details" ? main : plain)}{shareBtn(filled === "share" ? main : plain, locked)}{canAsk && askBtn(filled === "ask" ? main : plain)}{rejectBtn(filled === "reject" ? solidRed : danger)}</>;
   }
+  // The simple view: what to do with this profile, then what happened on the call. Used whenever no review is in progress.
+  const simple = !inShortlist && !owed && status === null;
+  const roundActions = (
+    <div className="space-y-3">
+      <div>
+        <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-slate-500">1 · What now?</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {phone ? <a href={`tel:${phone}`} title={phone} className={pillGo}><Phone className="h-4 w-4" /> Call now</a> : <span className={`${pill} bg-slate-100 text-slate-400 ring-slate-200`}><Phone className="h-4 w-4" /> No number</span>}
+          <CallWithAiButton candidateId={candidateId} mandateId={mandateId} hasPhone={!!phone} round />
+          <button type="button" disabled={off} aria-expanded={writing === "later"} onClick={() => setWriting(writing === "later" ? null : "later")} className={pillLater}><Clock className="h-4 w-4" /> Call later</button>
+          <button type="button" disabled={off} onClick={onReject} className={pillNo}><X className="h-4 w-4" /> Reject</button>
+        </div>
+        {phone && <p className="mt-1.5 text-[13px] tabular-nums text-slate-500">{phone}</p>}
+        {writing === "later" && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-[13px] text-slate-500">When?</span>
+            {([["Tomorrow", 1], ["In 2 days", 2], ["Next week", 7]] as const).map(([label, days]) => (
+              <button key={label} type="button" disabled={off} onClick={() => void logCall({ outcome: "call_later", callBackAt: callBackAt(days) }, `Saved: call back ${label.toLowerCase()}, 10 am.`)} className={pillLater}>{label}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div>
+        <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-slate-500">2 · After you spoke</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={off} onClick={() => void logCall({ outcome: "no_answer" }, "Saved: didn't pick up.")} className={pillNote}><PhoneOff className="h-4 w-4" /> Didn&apos;t pick up</button>
+          <button type="button" disabled={off} onClick={() => { void logCall({ outcome: "not_interested" }, "Saved: not interested."); onDeclined(); }} className={pillNo}><ThumbsDown className="h-4 w-4" /> Not interested</button>
+          <button type="button" disabled={off} onClick={onReject} className={pillNo}><X className="h-4 w-4" /> Pass</button>
+          {canDecide
+            ? <button type="button" disabled={off || !recruiter} onClick={() => setWriting("assign")} className={pillAsk}><Users className="h-4 w-4" /> Assign to {toName}</button>
+            : askBtnRound}
+          {!needsAskNow && <button type="button" disabled={off} onClick={onShortlist} className={pillGo}><Check className="h-4 w-4" /> Shortlist</button>}
+        </div>
+      </div>
+    </div>
+  );
   const verdictTone = verdict?.tone === "bad" ? "text-rose-700 dark:text-rose-400" : verdict?.tone === "good" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100";
 
   return (
@@ -295,8 +345,20 @@ export default function NextStep({
         </div>
       ) : (
         <>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-          {!inShortlist && callRow}
+          {simple ? (
+            <>
+              {roundActions}
+              <details className="group">
+                <summary className="cursor-pointer text-[13px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">More options</summary>
+                {actions && <div className="mt-2 flex flex-wrap items-center gap-2">{actions}</div>}
+              </details>
+            </>
+          ) : (
+            <>
+              {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+              {!inShortlist && callRow}
+            </>
+          )}
           {!canDecide && !inShortlist && status === "check" && (
             <div className="space-y-2">
               <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="What did you find?" className={`w-full text-[14px] ${field}`} />

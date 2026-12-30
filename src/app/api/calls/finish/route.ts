@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { missedCallAfterHuman } from "@/lib/voice/missed-call";
 
 export const runtime = "nodejs";
 
@@ -47,5 +48,11 @@ export async function POST(req: Request) {
     const disposition = b.outcome === "no_answer" || b.outcome === "busy" ? "not_picked_up" : interest === "no" ? "not_interested" : null;
     if (disposition) await supabase.from("candidate_mandate_links").update({ call_disposition: disposition }).eq("candidate_id", call.candidate_id).eq("mandate_id", call.mandate_id);
   }
-  return NextResponse.json({ ok: true, candidateId: call.candidate_id, hasNote: !!note });
+  // They did not pick up: the same WhatsApp the voice agent sends, so an unanswered call is never just dropped.
+  let whatsapp: { sent: boolean; why: string } | null = null;
+  if ((b.outcome === "no_answer" || b.outcome === "busy") && call.mandate_id) {
+    whatsapp = await missedCallAfterHuman(call.candidate_id, call.mandate_id);
+    await supabase.from("audit_log").insert({ actor: user.id, action: "missed_call_whatsapp", entity: "candidate", entity_id: call.candidate_id, detail: { by: "human", mandate_id: call.mandate_id, ...whatsapp } });
+  }
+  return NextResponse.json({ ok: true, candidateId: call.candidate_id, hasNote: !!note, whatsapp });
 }

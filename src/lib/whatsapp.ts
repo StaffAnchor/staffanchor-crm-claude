@@ -249,6 +249,8 @@ export const followUpTemplate = (): string | null => process.env.WHATSAPP_TEMPLA
 
 /** Approved template sent after a call that nobody answered: says we tried, asks for a good time to call back. */
 export const missedCallTemplate = (): string | null => process.env.WHATSAPP_TEMPLATE_MISSED_CALL || null;
+/** The missed-call message for someone who never applied (sourced from a portal or a CV upload). Unset = this message is off. */
+export const missedCallGeneralTemplate = (): string | null => process.env.WHATSAPP_TEMPLATE_MISSED_CALL_GENERAL || null;
 
 /** Template variables must sit on one line: no line breaks, tabs or long runs of spaces. */
 export const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();

@@ -6,7 +6,7 @@ import { Bot, Loader2 } from "lucide-react";
 type Msg = { type: "ok" | "wait" | "error"; text: string };
 
 /** One click: the AI recruiter phones this person about this role. It places the call at once when calling hours, budget and the voice connection allow, and otherwise queues it. */
-export default function CallWithAiButton({ candidateId, mandateId, hasPhone = true, className = "" }: { candidateId: string; mandateId: string; hasPhone?: boolean; className?: string }) {
+export default function CallWithAiButton({ candidateId, mandateId, hasPhone = true, className = "", round = false }: { candidateId: string; mandateId: string; hasPhone?: boolean; className?: string; round?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
 
@@ -53,9 +53,9 @@ export default function CallWithAiButton({ candidateId, mandateId, hasPhone = tr
         onClick={() => go(false)}
         disabled={busy || !hasPhone}
         title={hasPhone ? "The AI recruiter phones them about this role, asks the questions for this kind of role, and saves what they say to the profile." : "No phone number on the profile."}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-600 bg-white px-3 text-[13px] font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60 dark:bg-slate-900"
+        className={round ? "inline-flex h-10 items-center gap-2 rounded-full bg-violet-100 px-4 text-[14px] font-semibold text-violet-900 shadow-sm ring-1 ring-violet-200 transition hover:bg-violet-200 disabled:opacity-60 dark:bg-violet-950 dark:text-violet-200 dark:ring-violet-800" : "inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-600 bg-white px-3 text-[13px] font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60 dark:bg-slate-900"}
       >
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bot className="h-3.5 w-3.5" />} Call with AI recruiter
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bot className="h-3.5 w-3.5" />} {round ? "AI recruiter" : "Call with AI recruiter"}
       </button>
       {confirm && (
         <span role="alertdialog" className="max-w-[22rem] rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[13px] text-amber-900">

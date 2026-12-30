@@ -53,6 +53,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, repeat: true });
   }
   await log("Matched", call.id);
+  // Picked up and hung up straight away (or only the agent spoke): that is a missed call, not a conversation. It gets the same
+  // retry and the same WhatsApp as a call nobody answered.
+  if (ev.status === "completed" && !ev.vars && !/(^|\n)Candidate:/.test(ev.transcript ?? "") && (ev.durationS ?? 0) < 30) {
+    ev.status = "no_answer";
+    await log("Treated as a missed call: they hung up before speaking", call.id);
+  }
   const settings = await loadSettings(admin);
 
   const patch: Record<string, unknown> = { status: ev.status === "completed" ? "completed" : ev.status, provider_call_id: ev.providerCallId };

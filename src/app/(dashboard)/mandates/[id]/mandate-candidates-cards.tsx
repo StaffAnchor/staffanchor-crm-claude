@@ -30,7 +30,6 @@ import { CAN_PULL_BACK, pullBackFromClient } from "@/lib/pull-back";
 import { ConfirmDetailsPanel } from "./confirm-details-modal";
 import MandateBulkActionsBar from "./mandate-bulk-actions-bar";
 import PipelineWhatsApp from "./pipeline-whatsapp";
-import CallWithAiButton from "./call-with-ai-button";
 import { SkillsStrip } from "@/components/candidate-facts-strip";
 import ResumePreview from "../../candidates/[id]/resume-preview";
 import { leadSourceOf } from "@/lib/lead-source";
@@ -585,7 +584,6 @@ export default function MandateCandidatesCards({
                 <ResumePreview signedUrl={resumeUrl} fileName={(c.resume_file_url ?? `${c.full_name}-resume`).replace(/^resumes\//, "")} label="Preview CV" candidateId={c.id} onOpen={() => void markViewed(l)} />
               </span>
             ) : <span className="text-[13px] text-slate-400">No CV</span>}
-            {canAct && <CallWithAiButton candidateId={c.id} mandateId={mandateId} hasPhone={!!c.phone} />}
             {canAct && (
               <PipelineWhatsApp candidateId={c.id} candidateName={c.full_name} phone={c.phone} missing={c.readiness_missing} stage={l.stage} roleTitle={mandateContext.role_title ?? null} cities={(mandateContext.cities as string[] | undefined) ?? null} workMode={(mandateContext.work_mode as string | null | undefined) ?? null} />
             )}
@@ -666,6 +664,7 @@ export default function MandateCandidatesCards({
                 setMessage({ type: "error", text: `Complete the call and details first, then share ${tidyName(c.full_name)}.${toConfirm ? ` Still needed: ${toConfirm}.` : ""}` });
               }}
               onReject={() => setRejectRow(l)}
+              onDeclined={() => void move(l, "rejected", "recruiter", { rejectionCategory: "candidate_declined_after_call" })}
               onDecided={(said) => openNext(l.id, said)}
               verdict={verdictOf(l)}
               onChange={(next) => setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, ...next } : r)))}
