@@ -3,6 +3,7 @@ import { generateTextWithFallback } from "@/lib/ai-providers";
 import { missingKeyDetails } from "@/lib/key-details";
 import { emptySpec, evaluateConstraints, sanitizeSpec, type Check, type SearchSpec } from "@/lib/search-spec";
 import { termsFor, textHasAny } from "@/lib/must-terms";
+import { clientNameKeys, worksAtClient } from "@/lib/match-guards";
 
 // Prompt search, version 2. The steps, in order:
 //  1. Understand the ask: split it into hard constraints (city, experience, CTC, notice) and
@@ -233,10 +234,18 @@ export async function searchCandidates(
     const { data: linked } = await supabase.from("candidate_mandate_links").select("candidate_id").eq("mandate_id", options.mandateId);
     for (const l of linked ?? []) if (pool.delete(l.candidate_id as string)) inPipelineSkipped++;
   }
+  // The client's own staff are never suggested for the client's role.
+  let clientStaff = 0;
+  if (options.mandateId) {
+    const { data: mm } = await supabase.from("mandates").select("client_id, client_name").eq("id", options.mandateId).maybeSingle();
+    const keys = await clientNameKeys(supabase, mm ?? {});
+    for (const [id, r] of Array.from(pool.entries())) if (worksAtClient(r.current_employer, keys)) { pool.delete(id); clientStaff++; }
+  }
   const scanned = pool.size;
 
   // 3. Hard constraints, by code.
   const hidden: Record<string, number> = {};
+  if (clientStaff > 0) hidden.at_client = clientStaff;
   const structured = new Map<string, Check[]>();
   const passing: Row[] = [];
   for (const r of pool.values()) {

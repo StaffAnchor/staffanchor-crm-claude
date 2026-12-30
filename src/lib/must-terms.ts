@@ -4,7 +4,8 @@
 
 const GROUPS: string[][] = [
   ["education", "educational", "edtech", "ed-tech", "e-learning", "elearning", "university", "universities", "school", "schools", "academic", "academy", "upskilling", "institute"],
-  ["channel", "partner", "reseller", "distributor", "alliance", "dealer", "franchise"],
+  // "partner" alone is not channel work (a law-firm partner, a business partner): only the channel and partner-selling phrases count.
+  ["channel", "channel partner", "partner manage", "partner sales", "partner program", "partner ecosystem", "partner network", "partnerships", "reseller", "distributor", "alliance", "dealer", "franchise"],
   ["saas", "software-as-a-service"],
   ["bfsi", "banking", "bank", "insurance", "nbfc", "fintech", "financial"],
   ["cybersecurity", "cyber", "infosec", "security"],

@@ -283,7 +283,7 @@ export function SmartSearchTab() {
         </div>
         <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">
           {current.matches.length} {current.matches.length === 1 ? "person" : "people"} · looked at {current.scanned} in the database
-          {total > 0 && <> · {total} left out for not fitting ({Object.entries(current.hidden).map(([k, n]) => `${n} on ${HIDDEN_LABEL[k] ?? k}`).join(", ")})</>}
+          {total > 0 && <> · {total} left out for not fitting ({Object.entries(current.hidden).map(([k, n]) => (k === "at_client" ? `${n} already work at the client` : `${n} on ${HIDDEN_LABEL[k] ?? k}`)).join(", ")})</>}
           {current.inPipelineSkipped > 0 && <> · {current.inPipelineSkipped} already in this pipeline</>}
         </p>
         {current.mustSummary && current.mustSummary.total > 0 && <p className="mt-1 text-[13px] font-medium text-slate-700 dark:text-slate-200">{mustLine(current.mustSummary)}</p>}

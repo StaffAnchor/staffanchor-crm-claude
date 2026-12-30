@@ -1,3 +1,5 @@
+import { implausiblePay } from "@/lib/match-guards";
+
 // What a recruiter's search asks for, split into hard constraints we can check with data
 // (city, experience, CTC, notice) and qualitative asks we need to read a CV to judge.
 // Everything here is plain code: the same candidate and the same ask always give the same answer.
@@ -114,6 +116,12 @@ export function evaluateConstraints(c: CandidateFacts, spec: SearchSpec): Check[
     if (cap === null) return;
     const label = `${noun} up to ${cap} LPA`;
     const v = num(value);
+    // Pay that cannot be right for the experience is never counted as within budget: it is checked on a call.
+    const odd = implausiblePay(v ?? (fallback !== undefined ? num(fallback) : null), c.total_experience_years);
+    if (odd) {
+      out.push({ key, label, status: "unknown", evidence: odd });
+      return;
+    }
     if (v === null && fallback !== undefined) {
       // Nobody asks for less than they earn. Without an expected figure, current pay far above the budget is a miss,
       // and anything else stays "unknown" (and says what is on file) so it is still checked on a call.

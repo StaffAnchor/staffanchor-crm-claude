@@ -50,6 +50,7 @@ type CandidateMatch = {
   total_experience_years: number | null;
   expected_fixed_ctc: number | null;
   notice_period: string | null;
+  pay_check?: string | null;
 };
 
 // Cached auto_match_results on the mandate may still be in the pre-upgrade
@@ -93,6 +94,7 @@ function normalizeCachedMatches(raw: unknown): CandidateMatch[] {
       total_experience_years: typeof row.total_experience_years === "number" ? row.total_experience_years : null,
       expected_fixed_ctc: typeof row.expected_fixed_ctc === "number" ? row.expected_fixed_ctc : null,
       notice_period: typeof row.notice_period === "string" ? row.notice_period : null,
+      pay_check: typeof row.pay_check === "string" ? row.pay_check : null,
     };
   });
 }
@@ -200,6 +202,7 @@ export default function MatchesWorkspace({
   );
   const [scanned, setScanned] = useState(0);
   const [overBudgetLeftOut, setOverBudgetLeftOut] = useState(0);
+  const [atClientLeftOut, setAtClientLeftOut] = useState(0);
   const [computedAt, setComputedAt] = useState<string | null>(initialComputedAt ?? null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [scoreOpen, setScoreOpen] = useState<Set<string>>(new Set());
@@ -276,6 +279,7 @@ export default function MatchesWorkspace({
         setMatches(json.matches ?? []);
         setScanned(json.scanned ?? 0);
         setOverBudgetLeftOut(json.leftOut?.overBudget ?? 0);
+        setAtClientLeftOut(json.leftOut?.atClient ?? 0);
         setComputedAt(new Date().toISOString());
         setCalibration(json.calibration ?? null);
         setLastRunUsedExtraCriteria(useExtraCriteria && extraCriteria.trim().length > 0);
@@ -319,6 +323,7 @@ export default function MatchesWorkspace({
         setMatches(json.matches ?? []);
         setScanned(json.scanned ?? 0);
         setOverBudgetLeftOut(json.leftOut?.overBudget ?? 0);
+        setAtClientLeftOut(json.leftOut?.atClient ?? 0);
         setComputedAt(new Date().toISOString());
         setCalibration(json.calibration ?? null);
         setMatchMethod("ai");
@@ -624,6 +629,7 @@ export default function MatchesWorkspace({
                 );
               })()}
               {overBudgetLeftOut > 0 && <span className="ml-1.5 text-slate-500">· {overBudgetLeftOut} left out as over budget</span>}
+              {atClientLeftOut > 0 && <span className="ml-1.5 text-slate-500">· {atClientLeftOut} left out as they work at the client</span>}
               {matchMethod && (
                 <span className={`ml-1.5 ${matchMethod === "ai" ? "text-teal-500" : "text-slate-400"}`}>
                   · {matchMethod === "ai" ? "AI-judged" : "instant match, no AI call"}
@@ -742,6 +748,7 @@ export default function MatchesWorkspace({
                           )}
                         </p>
                       )}
+                      {m.pay_check && <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{m.pay_check}</p>}
                       <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">{m.reason}</p>
 
                       {isScoreOpen && m.score_breakdown && (

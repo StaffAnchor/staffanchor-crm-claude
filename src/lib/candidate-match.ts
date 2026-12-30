@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateTextWithFallback } from "@/lib/ai-providers";
 import { ensureMandateEmbedding } from "@/lib/embeddings";
 import { anyOfItems, termGroups, termsFor, textHasAny } from "@/lib/must-terms";
+import { clientNameKeys, implausiblePay, worksAtClient } from "@/lib/match-guards";
 import { getLatestOutcomeWeights, outcomeAdjustedScore } from "@/lib/outcome-weights";
 import { STRONG_BOOST_SAME_AREA, WEAK_PENALTY, reasonLabel, type ProfileRating, type ProfileRatingRow } from "@/lib/profile-rating";
 import {
@@ -99,6 +100,8 @@ export type CandidateMatch = {
   total_experience_years: number | null;
   expected_fixed_ctc: number | null;
   notice_period: string | null;
+  // Set when the pay on file cannot be right for the person's experience (see match-guards.ts): confirm it on a call.
+  pay_check?: string | null;
 };
 
 // Mandate-specific decision-support read -- distinct from
@@ -245,7 +248,7 @@ async function loadConfirmations(supabase: SupabaseClient, mandateId: string): P
 }
 
 export type MatchMandateResult =
-  | { ok: true; matches: CandidateMatch[]; scanned: number; calibration: { positive: number; negative: number }; requirementsChecked: string[]; leftOut?: { overBudget: number } }
+  | { ok: true; matches: CandidateMatch[]; scanned: number; calibration: { positive: number; negative: number }; requirementsChecked: string[]; leftOut?: { overBudget: number; atClient: number } }
   | { ok: false; status: number; error: string };
 
 // Stages that represent the recruiter having actively said "yes" to a
@@ -378,7 +381,7 @@ export async function matchCandidatesForMandate(
   const { data: mandate, error: mandateError } = await supabase
     .from("mandates")
     .select(
-      "id, role_title, client_name, category, sub_domain, sub_domains, city, budget_min, budget_max, experience_min, experience_max, job_description, jd_overview, jd_responsibilities, jd_candidate_profile, must_haves, good_to_haves, embedding, embedding_source_hash, practice_id, seniority_band"
+      "id, role_title, client_id, client_name, category, sub_domain, sub_domains, city, budget_min, budget_max, experience_min, experience_max, job_description, jd_overview, jd_responsibilities, jd_candidate_profile, must_haves, good_to_haves, embedding, embedding_source_hash, practice_id, seniority_band"
     )
     .eq("id", mandateId)
     .single();
@@ -856,6 +859,7 @@ Sort the array by score descending. ${
             total_experience_years: candidateRow?.total_experience_years ?? null,
             expected_fixed_ctc: candidateRow?.expected_fixed_ctc ?? null,
             notice_period: candidateRow?.notice_period ?? null,
+            pay_check: candidateRow ? implausiblePay(candidateRow.expected_fixed_ctc ?? candidateRow.current_fixed_ctc, candidateRow.total_experience_years) : null,
           };
         })
         // Primary sort: how many hard must-haves are actually confirmed met
@@ -881,15 +885,18 @@ Sort the array by score descending. ${
       }).sort(byTierThenScore);
       // Over the role's budget is a miss, except when re-scoring people already in the pipeline.
       const keepAll = !!options?.includeAlreadyLinked || !!(options?.candidateIdsOverride && options.candidateIdsOverride.length > 0);
-      const matches = keepAll ? rated : rated.filter((r) => { const row = rowById.get(r.candidate_id); return !row || !overBudget(row, m.budget_max); });
-      const leftOutOverBudget = rated.length - matches.length;
+      const clientKeys = keepAll ? [] : await clientNameKeys(supabase, m);
+      let leftOutAtClient = 0;
+      const withoutClientStaff = keepAll ? rated : rated.filter((r) => { const row = rowById.get(r.candidate_id); if (row && worksAtClient(row.current_employer, clientKeys)) { leftOutAtClient++; return false; } return true; });
+      const matches = keepAll ? withoutClientStaff : withoutClientStaff.filter((r) => { const row = rowById.get(r.candidate_id); return !row || !overBudget(row, m.budget_max); });
+      const leftOutOverBudget = withoutClientStaff.length - matches.length;
 
       const requirementsChecked = [
         ...((m.must_haves as string[] | null) ?? []),
         ...(matches[0]?.must_haves.map((c) => c.requirement).filter((r) => !((m.must_haves as string[] | null) ?? []).includes(r)) ?? []),
       ];
 
-      return { ok: true, matches, scanned: candidates.length, calibration, requirementsChecked, leftOut: { overBudget: leftOutOverBudget } };
+      return { ok: true, matches, scanned: candidates.length, calibration, requirementsChecked, leftOut: { overBudget: leftOutOverBudget, atClient: leftOutAtClient } };
     }
   } catch (err) {
     console.error("Candidate matching failed on every configured AI provider", err);
@@ -1096,7 +1103,7 @@ export async function matchCandidatesDeterministic(
   const { data: mandate, error: mandateError } = await supabase
     .from("mandates")
     .select(
-      "id, role_title, client_name, category, sub_domain, sub_domains, city, budget_min, budget_max, experience_min, experience_max, job_description, jd_overview, jd_responsibilities, jd_candidate_profile, must_haves, good_to_haves, embedding, embedding_source_hash, practice_id, seniority_band"
+      "id, role_title, client_id, client_name, category, sub_domain, sub_domains, city, budget_min, budget_max, experience_min, experience_max, job_description, jd_overview, jd_responsibilities, jd_candidate_profile, must_haves, good_to_haves, embedding, embedding_source_hash, practice_id, seniority_band"
     )
     .eq("id", mandateId)
     .single();
@@ -1282,14 +1289,20 @@ export async function matchCandidatesDeterministic(
       total_experience_years: c.total_experience_years ?? null,
       expected_fixed_ctc: c.expected_fixed_ctc ?? null,
       notice_period: c.notice_period ?? null,
+      pay_check: implausiblePay(c.expected_fixed_ctc ?? c.current_fixed_ctc, c.total_experience_years),
     };
   });
 
   const confirmedMatches = applyConfirmations(matches, await loadConfirmations(supabase, mandateId));
   const scoreEveryone = !!options?.scoreAllProvided || !!(options?.candidateIdsOverride && options.candidateIdsOverride.length > 0);
   // Over the budget counts as a miss, except when scoring people who are already in the pipeline.
-  const withinBudget = scoreEveryone ? confirmedMatches : confirmedMatches.filter((r) => !overBudgetIds.has(r.candidate_id));
-  const leftOutOverBudget = confirmedMatches.length - withinBudget.length;
+  // The client's own staff are never suggested for the client's role, whatever else fits.
+  const clientKeys = scoreEveryone ? [] : await clientNameKeys(supabase, m);
+  const atClientIds = new Set(candidates.filter((c) => worksAtClient(c.current_employer, clientKeys)).map((c) => c.id));
+  const notClientStaff = scoreEveryone ? confirmedMatches : confirmedMatches.filter((r) => !atClientIds.has(r.candidate_id));
+  const leftOutAtClient = confirmedMatches.length - notClientStaff.length;
+  const withinBudget = scoreEveryone ? notClientStaff : notClientStaff.filter((r) => !overBudgetIds.has(r.candidate_id));
+  const leftOutOverBudget = notClientStaff.length - withinBudget.length;
   const filtered = options?.scoreAllProvided ? withinBudget : withinBudget.filter((r) => r.score >= 35 || practiceSeniorityByCandidate.has(r.candidate_id));
 
   // Ratings are applied after the cut-off so a weak profile is demoted, not silently dropped.
@@ -1302,7 +1315,7 @@ export async function matchCandidatesDeterministic(
 
   const capped = options?.scoreAllProvided ? sorted : sorted.slice(0, options?.maxResults ?? 30);
 
-  return { ok: true, matches: capped, scanned: candidates.length, calibration: { positive: 0, negative: 0 }, requirementsChecked: mustHaveClauses, leftOut: { overBudget: leftOutOverBudget } };
+  return { ok: true, matches: capped, scanned: candidates.length, calibration: { positive: 0, negative: 0 }, requirementsChecked: mustHaveClauses, leftOut: { overBudget: leftOutOverBudget, atClient: leftOutAtClient } };
 }
 
 // ---------------------------------------------------------------------

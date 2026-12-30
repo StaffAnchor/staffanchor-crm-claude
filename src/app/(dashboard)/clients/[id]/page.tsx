@@ -264,6 +264,7 @@ export default async function ClientDetailPage({
                   initialIndustry={clientRow.industry}
                   initialHqCity={clientRow.hq_city}
                   initialWebsite={clientRow.website}
+                  initialAlsoKnownAs={clientRow.also_known_as}
                   initialNotes={clientRow.notes}
                   initialOwnerId={clientRow.owner_id}
                   initialFeePercentage={clientRow.fee_percentage}

@@ -10,6 +10,7 @@ export default function ClientInfoPanel({
   initialIndustry,
   initialHqCity,
   initialWebsite,
+  initialAlsoKnownAs,
   initialNotes,
   initialOwnerId,
   initialFeePercentage,
@@ -19,6 +20,7 @@ export default function ClientInfoPanel({
   initialIndustry: string | null;
   initialHqCity: string | null;
   initialWebsite: string | null;
+  initialAlsoKnownAs?: string | null;
   initialNotes: string | null;
   initialOwnerId?: string | null;
   // Feeds the Morning Briefing's billing forecast (get_my_morning_briefing)
@@ -34,6 +36,7 @@ export default function ClientInfoPanel({
   const [industry, setIndustry] = useState(initialIndustry ?? "");
   const [hqCity, setHqCity] = useState(initialHqCity ?? "");
   const [website, setWebsite] = useState(initialWebsite ?? "");
+  const [alsoKnownAs, setAlsoKnownAs] = useState(initialAlsoKnownAs ?? "");
   const [notes, setNotes] = useState(initialNotes ?? "");
   const [ownerId, setOwnerId] = useState(initialOwnerId ?? "");
   const [feePercentage, setFeePercentage] = useState(String(initialFeePercentage ?? 8.33));
@@ -57,6 +60,7 @@ export default function ClientInfoPanel({
         industry: industry.trim() || null,
         hq_city: hqCity.trim() || null,
         website: website.trim() || null,
+        also_known_as: alsoKnownAs.trim() || null,
         notes: notes.trim() || null,
         owner_id: ownerId || null,
         fee_percentage: feePercentage.trim() ? parsedFee : 8.33,
@@ -108,6 +112,12 @@ export default function ClientInfoPanel({
               )}
             </dd>
           </div>
+          {initialAlsoKnownAs && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-400 text-[13px]">Also known as</dt>
+              <dd className="text-slate-700 dark:text-slate-300 text-right">{initialAlsoKnownAs}</dd>
+            </div>
+          )}
           <div className="flex justify-between gap-3">
             <dt className="text-slate-400 text-[13px]">Placement fee</dt>
             <dd className="text-slate-700 dark:text-slate-300 text-right">{(initialFeePercentage ?? 8.33)}% of CTC</dd>
@@ -165,6 +175,18 @@ export default function ClientInfoPanel({
             onChange={(e) => setWebsite(e.target.value)}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-slate-500"
           />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Also known as</label>
+          <input
+            value={alsoKnownAs}
+            onChange={(e) => setAlsoKnownAs(e.target.value)}
+            placeholder="e.g. EC-Council (separate several with commas)"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-slate-500"
+          />
+          <p className="text-xs text-slate-400 mt-1">
+            Other names this client trades under. People currently working at any of them are left out of this client&apos;s role matches.
+          </p>
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
