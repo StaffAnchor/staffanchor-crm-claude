@@ -192,12 +192,16 @@ const TIERS: { key: Tier; title: string; blurb: string }[] = [
   { key: "look", title: "Worth a look", blurb: "Fits in part. Look at the reason before you spend time." },
 ];
 
-// A "Right match" needs every mandatory requirement the recruiter set confirmed, not just none contradicted.
-const isMandatoryAi = (c: { key: string; label: string }) => c.key.startsWith("ai:") && !c.label.endsWith("(nice to have)");
-
+// A "Right match" needs every mandatory ask confirmed, not just none contradicted. Requirements that are the same ask count once.
 function tierOf(m: Match): Tier {
-  const bad = m.checks.some((c) => c.status === "not_met");
-  const mandatoryOpen = m.checks.some((c) => isMandatoryAi(c) && c.status !== "met");
+  const must = m.checks.filter((c) => c.key.startsWith("ai:") && !c.label.endsWith("(nice to have)") && c.dim !== undefined && c.dim >= 0);
+  const dims = Array.from(new Set(must.map((c) => c.dim)));
+  const askStates = dims.map((d) => {
+    const members = must.filter((c) => c.dim === d);
+    return members.some((c) => c.status === "met") ? "met" : members.every((c) => c.status === "not_met") ? "not_met" : "open";
+  });
+  const bad = m.checks.some((c) => !c.key.startsWith("ai:") && c.status === "not_met") || askStates.includes("not_met");
+  const mandatoryOpen = askStates.some((st) => st !== "met");
   if (m.score >= 75 && !bad && !mandatoryOpen) return "right";
   if (m.score >= 50) return "close";
   return "look";

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateTextWithFallback } from "@/lib/ai-providers";
 import { ensureMandateEmbedding } from "@/lib/embeddings";
-import { anyOfItems, termGroups, termsFor, textHasAny } from "@/lib/must-terms";
+import { anyOfItems, conceptGroups, termGroups, termsFor, textHasAny } from "@/lib/must-terms";
 import { clientNameKeys, implausiblePay, worksAtClient } from "@/lib/match-guards";
 import { getLatestOutcomeWeights, outcomeAdjustedScore } from "@/lib/outcome-weights";
 import { STRONG_BOOST_SAME_AREA, WEAK_PENALTY, reasonLabel, type ProfileRating, type ProfileRatingRow } from "@/lib/profile-rating";
@@ -1045,10 +1045,14 @@ function evaluateClauseDeterministically(
       });
       if (hit) return { requirement: clause, status: "met", basis: "inferred", evidence: `Profile lists "${hit}" among the sectors or areas worked in.` };
     } else {
-      const groups = termGroups(trimmed);
+      // When the requirement is about a known idea (education, channel selling, SaaS...), only that idea has to show up.
+      const concepts = conceptGroups(trimmed);
+      const groups = concepts.length > 0 ? concepts : termGroups(trimmed);
       if (groups.length > 0 && groups.every((g) => textHasAny(structuredText, g))) {
         return { requirement: clause, status: "met", basis: "inferred", evidence: "Profile and CV facts list this (industries, titles, employers or sales motion), not stated word for word." };
       }
+      // A sector or kind-of-selling ask is never confirmed by generic words ("sales", "strong", "management") sharing the text.
+      if (concepts.length > 0) return { requirement: clause, status: "unclear", evidence: "Not shown in the profile or CV facts. Confirm on a call." };
     }
   }
 

@@ -28,6 +28,8 @@ export interface Check {
   label: string;
   status: CheckStatus;
   evidence: string;
+  /** For a mandatory requirement: which ask it belongs to. Requirements with the same number are one ask; -1 only restates a filter. */
+  dim?: number;
 }
 
 export interface CandidateFacts {

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateTextWithFallback } from "@/lib/ai-providers";
 import { missingKeyDetails } from "@/lib/key-details";
 import { emptySpec, evaluateConstraints, sanitizeSpec, type Check, type SearchSpec } from "@/lib/search-spec";
-import { termsFor, textHasAny } from "@/lib/must-terms";
+import { mustDimensions, termsFor, textHasAny } from "@/lib/must-terms";
 import { clientNameKeys, worksAtClient } from "@/lib/match-guards";
 
 // Prompt search, version 2. The steps, in order:
@@ -95,7 +95,7 @@ export async function understandPrompt(prompt: string): Promise<{ spec: SearchSp
   const ask = `A recruiter typed this search for candidates in an Indian sales-hiring database:\n"""${prompt.slice(0, 1200)}"""\n\nReturn ONLY a JSON object with exactly these keys:\n{"cities": string[], "min_exp": number|null, "max_exp": number|null, "max_expected_ctc": number|null, "max_current_ctc": number|null, "min_current_ctc": number|null, "max_notice_days": number|null, "must": string[], "nice": string[]}\n\nRules:\n- Fill a constraint ONLY if the recruiter clearly stated it. Otherwise null or [].\n- cities: city names exactly as typed (a region like "NCR" stays "NCR").\n- min_exp / max_exp: years. "4-7 years" is 4 and 7; "8+ years" is min 8, max null; "under 5 years" is max 5.\n- CTC figures are lakhs per year (LPA). "expected CTC under 30 LPA" is max_expected_ctc 30.\n- min_current_ctc: a lower bound on current CTC. "CTC above 10L", "10 LPA and above" or "earning 10+ lakh" is 10. A bare "CTC" with no word like expected means current CTC.
 - max_notice_days: "immediate" is 0, "under 30 days" is 30, "2 months" is 60.\n- must: the qualitative things a CV must show (for example "hunter, not farmer", "B2B SaaS", "has managed a team"). Short phrases, at most 6. Do NOT repeat the constraints above here.\n- nice: preferences that are not mandatory, at most 6.`;
   try {
-    const { text } = await generateTextWithFallback(ask, { json: true, thinkingBudget: 256 });
+    const { text } = await generateTextWithFallback(ask, { json: true, thinkingBudget: 512 });
     return { spec: sanitizeSpec(parseJson(text)), understood: true };
   } catch {
     return { spec: emptySpec(), understood: false };
@@ -294,6 +294,9 @@ export async function searchCandidates(
   const facts = new Map<string, Record<string, unknown> | null>((factRows as CvFactsRow[] | null)?.map((f) => [f.candidate_id, f.facts]) ?? []);
 
   // 4. The AI reads them in small batches, in parallel.
+  const hasYearsFilter = spec.min_exp != null || spec.max_exp != null;
+  const dims = mustDimensions(spec.must, hasYearsFilter);
+  const dimCount = dims.length ? Math.max(-1, ...dims) + 1 : 0;
   const qualitative = [...spec.must.map((r) => ({ requirement: r, required: true })), ...spec.nice.map((r) => ({ requirement: r, required: false }))];
   const sheet = (c: Row) => ({
     candidate_id: c.id,
@@ -363,16 +366,22 @@ Return ONLY a JSON array with one object per candidate worth surfacing (leave ou
     const ai: Check[] = qualitative.map((q, i) => {
       const got = row.checks?.[i];
       const s = got?.status === "met" ? "met" : got?.status === "not_met" ? "not_met" : "unknown";
-      return { key: `ai:${i}`, label: q.requirement + (q.required ? "" : " (nice to have)"), status: s, evidence: got?.evidence?.toString().slice(0, 200) || "not stated in the profile or CV" };
+      return { key: `ai:${i}`, label: q.requirement + (q.required ? "" : " (nice to have)"), status: s, evidence: got?.evidence?.toString().slice(0, 200) || "not stated in the profile or CV", ...(q.required ? { dim: dims[i] } : {}) } as Check;
     });
+    // Requirements that are the same ask count once: met if any of them is met, missed only if every one of them is.
+    const dimState = (d: number) => {
+      const members = ai.filter((a) => a.dim === d);
+      return members.some((a) => a.status === "met") ? "met" : members.length > 0 && members.every((a) => a.status === "not_met") ? "not_met" : "open";
+    };
+    const dimStates = Array.from({ length: dimCount }, (_, d) => dimState(d));
     // Confirmed beats gaps: small deductions for near-misses and unknowns on the hard constraints.
     let score = typeof row.score === "number" ? Math.max(0, Math.min(100, Math.round(row.score))) : 0;
     for (const h of hard) score -= h.status === "near" ? 4 : h.status === "unknown" ? 2 : 0;
-    for (const a of ai) if (a.status === "not_met" && qualitative[Number(a.key.slice(3))]?.required) score -= 12;
-    const mustMet = ai.filter((a, i) => qualitative[i]?.required && a.status === "met").length;
+    score -= 12 * dimStates.filter((st) => st === "not_met").length;
+    const mustMet = dimStates.filter((st) => st === "met").length;
     matches.push({
       mustMet,
-      mustTotal: spec.must.length,
+      mustTotal: dimCount,
       candidate_id: c.id,
       full_name: c.full_name,
       score: Math.max(0, score),
@@ -393,12 +402,14 @@ Return ONLY a JSON array with one object per candidate worth surfacing (leave ou
     });
   }
   // Everyone who shows all the mandatory requirements comes before anyone who shows only some.
-  matches.sort((a, b) => (b.mustMet ?? 0) - (a.mustMet ?? 0) || b.score - a.score);
+  // Then those whose pay, place or years sit right on the edge come after those squarely inside.
+  const nearCount = (m: SearchMatch) => m.checks.filter((c) => !c.key.startsWith("ai:") && (c.status === "near" || c.status === "not_met")).length;
+  matches.sort((a, b) => (b.mustMet ?? 0) - (a.mustMet ?? 0) || nearCount(a) - nearCount(b) || b.score - a.score);
   let mustSummary: MustSummary | undefined;
-  if (spec.must.length > 0) {
-    const byMet = Array.from({ length: spec.must.length + 1 }, () => 0);
-    for (const m of matches) byMet[Math.min(m.mustMet ?? 0, spec.must.length)]++;
-    mustSummary = { total: spec.must.length, byMet };
+  if (dimCount > 0) {
+    const byMet = Array.from({ length: dimCount + 1 }, () => 0);
+    for (const m of matches) byMet[Math.min(m.mustMet ?? 0, dimCount)]++;
+    mustSummary = { total: dimCount, byMet };
   }
   return { ok: true, matches: matches.slice(0, MAX_RESULTS), scanned, spec, understood: understoodNow.understood, hidden, inPipelineSkipped, partial: failed > 0, mustSummary };
 }

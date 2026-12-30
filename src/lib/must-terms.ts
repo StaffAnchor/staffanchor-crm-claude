@@ -3,7 +3,7 @@
 // Plain code, no AI call: the same text always gives the same words.
 
 const GROUPS: string[][] = [
-  ["education", "educational", "edtech", "ed-tech", "e-learning", "elearning", "university", "universities", "school", "schools", "academic", "academy", "upskilling", "institute"],
+  ["education", "educational", "edtech", "ed-tech", "e-learning", "elearning", "university", "universities", "school", "schools", "academic", "academy", "upskilling", "institute", "training", "learning", "coaching", "certification", "courseware"],
   // "partner" alone is not channel work (a law-firm partner, a business partner): only the channel and partner-selling phrases count.
   ["channel", "channel partner", "partner manage", "partner sales", "partner program", "partner ecosystem", "partner network", "partnerships", "reseller", "distributor", "alliance", "dealer", "franchise"],
   ["saas", "software-as-a-service"],
@@ -66,4 +66,53 @@ export function termGroups(requirement: string): string[][] {
     if (!groups.some((x) => x.slice().sort().join("|") === key)) groups.push(g);
   }
   return groups;
+}
+
+const groupIndexOf = (w: string) => GROUPS.findIndex((g) => g.some((t) => t === w || (w.length > 4 && t.startsWith(w)) || (t.length > 4 && w.startsWith(t))));
+
+/** The known ideas a requirement is about (education, channel selling, SaaS...), each as the words that show it. Empty when it names none. */
+export function conceptGroups(requirement: string): string[][] {
+  const seen = new Set<number>();
+  for (const w of words(requirement)) {
+    if (SKIP.has(w)) continue;
+    const i = groupIndexOf(w);
+    if (i >= 0) seen.add(i);
+  }
+  return Array.from(seen).map((i) => GROUPS[i]);
+}
+
+const YEARS_PHRASE = /\b\d+(?:\.\d+)?\s*(?:[-\u2013]|to)\s*\d+(?:\.\d+)?\s*\+?\s*(?:years?|yrs?)\b(?:\s+of\s+experience)?|\b\d+(?:\.\d+)?\s*\+?\s*(?:years?|yrs?)\b(?:\s+of\s+experience)?/i;
+
+/**
+ * Which requirements are really the same ask. "Channel Sales", "Channel Development" and "strong focus on channel sales or partner management"
+ * are one thing; "Education" and "Training sector" are one thing; "7-14 years of experience" repeats the experience filter.
+ * Returns one number per requirement: requirements with the same number count once, and -1 means it only restates a filter (not counted).
+ */
+export function mustDimensions(requirements: string[], hasYearsFilter: boolean): number[] {
+  const parent = requirements.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const dropped = requirements.map((r) => {
+    if (!hasYearsFilter || !YEARS_PHRASE.test(r)) return false;
+    const rest = termsFor(r.replace(YEARS_PHRASE, " "));
+    return rest.every((t) => t === "b2b" || t === "b2c");
+  });
+  const firstWith = new Map<number, number>();
+  requirements.forEach((r, i) => {
+    if (dropped[i]) return;
+    for (const w of words(r)) {
+      if (SKIP.has(w)) continue;
+      const g = groupIndexOf(w);
+      if (g < 0) continue;
+      const prev = firstWith.get(g);
+      if (prev === undefined) firstWith.set(g, i);
+      else parent[find(i)] = find(prev);
+    }
+  });
+  const label = new Map<number, number>();
+  return requirements.map((_, i) => {
+    if (dropped[i]) return -1;
+    const root = find(i);
+    if (!label.has(root)) label.set(root, label.size);
+    return label.get(root)!;
+  });
 }

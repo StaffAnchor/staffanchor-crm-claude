@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     const questions = wanted.map((k, i) => `${i + 1}. ${k} (${LABEL[k]})`).join("\n");
     const prompt = `A recruiter asked a candidate for these details:\n${questions}\n\nThe candidate replied:\n"""${reply.slice(0, 1500)}"""\n\nReturn ONLY a JSON object whose keys are among the field names above. For each field the candidate clearly answered, give the candidate's own words for it as a short string (for example "12 LPA" or "30 days"). If they answered in order without labels, match answers to the questions in order. Leave out anything not clearly answered. Never guess or calculate.`;
     try {
-      const { text } = await generateTextWithFallback(prompt, { json: true, thinkingBudget: 256 });
+      const { text } = await generateTextWithFallback(prompt, { json: true, thinkingBudget: 512 });
       const parsed = JSON.parse(text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim()) as Record<string, unknown>;
       for (const k of wanted) if (typeof parsed[k] === "string" || typeof parsed[k] === "number") raw[k] = String(parsed[k]).trim();
     } catch {
