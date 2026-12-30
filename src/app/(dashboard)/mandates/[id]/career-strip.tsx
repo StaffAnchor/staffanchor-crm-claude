@@ -24,15 +24,13 @@ export default function CareerStrip({ profile, resume }: { profile: unknown; res
   const longest = stays.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a));
   const short = stays.filter(isShortStay).length;
   // Roles that overlap (two jobs at once) are drawn one after the other so the line never runs past its end.
-  let cursor = start;
-  const drawn = stays.map((s) => {
+  const drawn = stays.reduce<{ s: Stay; gap: number; len: number; end: number }[]>((acc, s) => {
+    const cursor = acc.length ? acc[acc.length - 1].end : start;
     const from = Math.max(s.from, cursor);
     const to = Math.max(s.to, from + 1);
-    const gap = from - cursor;
-    cursor = to;
-    return { s, gap, len: to - from };
-  });
-  const drawnTotal = Math.max(cursor - start, total);
+    return [...acc, { s, gap: from - cursor, len: to - from, end: to }];
+  }, []);
+  const drawnTotal = Math.max((drawn[drawn.length - 1]?.end ?? start) - start, total);
   const summary = `${stays.length} ${stays.length === 1 ? "job" : "jobs"} since ${Math.floor(start / 12)}. Longest: ${span(longest.to - longest.from)}${longest.company ? ` at ${longest.company}` : ""}.`;
   const tip = (s: Stay) =>
     `${s.company || "Company not listed"} · ${s.titles.join(" → ") || "Role not listed"} · ${label(s.from)} to ${s.present ? "now" : label(s.to - 1)} · ${span(s.to - s.from)}${isShortStay(s) ? " · under a year" : ""}`;
