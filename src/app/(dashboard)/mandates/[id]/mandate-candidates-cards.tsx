@@ -128,6 +128,7 @@ export default function MandateCandidatesCards({
   byTurn = false,
   reviews = false,
   tools,
+  toolbar,
   roleReviewer = null,
   viewerId = null,
 }: {
@@ -140,6 +141,8 @@ export default function MandateCandidatesCards({
   byTurn?: boolean;
   reviews?: boolean;
   tools?: React.ReactNode;
+  // Icon buttons that sit in the list header beside the search box.
+  toolbar?: React.ReactNode;
   roleReviewer?: string | null;
   viewerId?: string | null;
   rows: MandateCandidateRow[];
@@ -929,13 +932,25 @@ export default function MandateCandidatesCards({
     return () => document.removeEventListener("keydown", onKey);
   });
 
+  // The small "who to select" menu next to the select-all box closes on an outside click or Escape.
+  const [selMenu, setSelMenu] = useState(false);
+  const selMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selMenu) return;
+    const close = (e: MouseEvent) => { if (!selMenuRef.current?.contains(e.target as Node)) setSelMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setSelMenu(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [selMenu]);
+
   function toggleWide() {
     const next = !wide;
     setWide(next);
     window.dispatchEvent(new CustomEvent("mandate-panel-collapse", { detail: { collapsed: next } }));
   }
 
-  if (rows.length === 0) return <div>{tools && <div className="mb-2">{tools}</div>}<p className="rounded-ros-xl border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">No candidates in this stage.</p></div>;
+  if (rows.length === 0) return <div>{(toolbar || tools) && <div className="mb-2 space-y-2">{toolbar && <div className="flex items-center justify-end gap-1">{toolbar}</div>}{tools}</div>}<p className="rounded-ros-xl border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">No candidates in this stage.</p></div>;
 
   return (
     <div>
@@ -957,15 +972,30 @@ export default function MandateCandidatesCards({
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(350px,430px)_minmax(0,1fr)]">
         <div className={`${mobileOpen ? "hidden lg:block" : ""} overflow-hidden rounded-ros-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:max-h-[calc(100vh-190px)] lg:overflow-y-auto`}>
           <div className="sticky top-0 z-[2] flex items-center gap-2.5 border-b border-slate-100 bg-white py-2 pl-3 pr-2 dark:border-slate-800 dark:bg-slate-900">
-            <input type="checkbox" checked={selected.size === rows.length} onChange={() => setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))} aria-label={`Select all ${rows.length}`} title={`Select all ${rows.length}`} className="h-3.5 w-3.5 shrink-0 accent-teal-600" />
+            <div ref={selMenuRef} className="relative flex shrink-0 items-center">
+              <input type="checkbox" checked={selected.size === rows.length} onChange={() => setSelected(selected.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))} aria-label={`Select all ${rows.length}`} title={`Select all ${rows.length}`} className="h-3.5 w-3.5 shrink-0 accent-teal-600" />
+              {rows.some((r) => r.origin !== "applied") && rows.some((r) => r.origin === "applied") && (
+                <>
+                  <button type="button" aria-haspopup="menu" aria-expanded={selMenu} aria-label="Choose who to select" onClick={() => setSelMenu((v) => !v)} className="ml-0.5 inline-flex h-6 w-5 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800">
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                  {selMenu && (
+                    <div role="menu" className="absolute left-0 top-full z-30 mt-1.5 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                      {[
+                        { label: `Everyone (${rows.length})`, pick: rows },
+                        { label: `Applicants (${rows.filter((r) => r.origin === "applied").length})`, pick: rows.filter((r) => r.origin === "applied") },
+                        { label: `Uploaded or sourced (${rows.filter((r) => r.origin !== "applied").length})`, pick: rows.filter((r) => r.origin !== "applied") },
+                      ].map((o) => (
+                        <button key={o.label} type="button" role="menuitem" onClick={() => { setSelected(new Set(o.pick.map((r) => r.id))); setSelMenu(false); }} className="block w-full rounded-lg px-3 py-1.5 text-left text-[14px] text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">{o.label}</button>
+                      ))}
+                      {selected.size > 0 && <button type="button" role="menuitem" onClick={() => { setSelected(new Set()); setSelMenu(false); }} className="block w-full rounded-lg px-3 py-1.5 text-left text-[14px] text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">Clear selection</button>}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company, city" aria-label="Search this list" title="J / K or the arrow keys move through the list" className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 text-[14px] outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-800" />
-            {rows.some((r) => r.origin !== "applied") && rows.some((r) => r.origin === "applied") && (
-              <span className="hidden shrink-0 items-center gap-1 text-[12px] text-slate-500 xl:inline-flex">
-                Select
-                <button type="button" onClick={() => setSelected(new Set(rows.filter((r) => r.origin === "applied").map((r) => r.id)))} className="rounded-md px-1.5 py-0.5 font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-slate-800">applicants</button>
-                <button type="button" onClick={() => setSelected(new Set(rows.filter((r) => r.origin !== "applied").map((r) => r.id)))} className="rounded-md px-1.5 py-0.5 font-medium text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-slate-800">uploaded</button>
-              </span>
-            )}
+            {toolbar}
             <button type="button" onClick={toggleWide} aria-label={wide ? "Show role details" : "More room"} title={wide ? "Show role details" : "Hide the role details column to get more room"} className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:inline-flex">
               {wide ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
             </button>

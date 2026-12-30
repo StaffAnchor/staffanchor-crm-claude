@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { isYourTurn, wasAsked, wasAssigned } from "@/lib/needs-ok";
 import { stageLook } from "@/lib/stage-look";
 import Link from "next/link";
-import { ChevronDown, SlidersHorizontal, UploadCloud } from "lucide-react";
+import { ArrowUpDown, ChevronDown, SlidersHorizontal, Sparkles, UploadCloud } from "lucide-react";
 import type { MandateCandidateRow } from "./candidate-row";
 import type { Reviewer } from "@/lib/needs-ok";
 import NeedsOkSwitch from "./needs-ok-switch";
@@ -231,10 +231,10 @@ export default function MandateCandidatesView({
         type="button"
         aria-pressed={on}
         onClick={() => setStageFilter(value)}
-        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${on ? (look?.solid ?? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900") : (look?.soft ?? "text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100 dark:text-slate-200 dark:ring-slate-600 dark:hover:bg-slate-800")}`}
+        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${on ? (look?.solid ?? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900") : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
       >
         {look && !on && <span className={`h-2 w-2 rounded-full ${look.dot}`} aria-hidden />}
-        {label} <span className="tabular-nums">{n}</span>
+        {label} <span className={`tabular-nums ${on ? "" : "font-medium text-slate-400"}`}>{n}</span>
       </button>
     );
   };
@@ -260,18 +260,17 @@ export default function MandateCandidatesView({
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-2">
       {/* Where people are: one colour per stage. The stages add up to Active; Active and the closed ones add up to All. */}
-      <div role="group" aria-label="Stages" className="flex flex-wrap items-center gap-1.5">
+      <div role="group" aria-label="Stages" className="flex flex-wrap items-center gap-0.5">
         {stageChip("active", "Active", activeCount, null)}
-        <span className="text-[13px] text-slate-400" aria-hidden>=</span>
         {STAGES.filter((s) => !["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
-        <span className="mx-1.5 h-7 w-0.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden />
+        <span className="mx-1 h-4 w-px shrink-0 bg-slate-300 dark:bg-slate-600" aria-hidden />
         {STAGES.filter((s) => ["rejected", "pulled_back"].includes(s) && (stageCounts[s] || s === stageFilter)).map((s) => stageChip(s, stageLook(s).label, stageCounts[s] ?? 0, s))}
         {stageChip("all", "All", rows.length, null)}
       </div>
         {stageFilter === "applied48" && <span className="ml-1.5">{teamChip("applied48", "Applied in the last 48 hours", stageFilteredRows.length)}</span>}
         {(rows.some((r) => r.ok_thread?.length) || stageFilter === "yourturn") && (
           <div role="group" aria-label="Team" className="flex flex-wrap items-center gap-1.5">
-            <span className="mx-1.5 h-7 w-0.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden />
+            <span className="mx-1 h-4 w-px shrink-0 bg-slate-300 dark:bg-slate-600" aria-hidden />
             {teamChip("yourturn", "Your turn", rows.filter((r) => isYourTurn(r, me)).length)}
             {teamChip("assigned", me.isReviewer ? "Assigned by me" : "Assigned to me", rows.filter(wasAssigned).length)}
             {teamChip("reviews", me.isReviewer ? "Asked for my OK" : "I asked for OK", rows.filter(wasAsked).length)}
@@ -293,78 +292,87 @@ export default function MandateCandidatesView({
         key={`${stageFilter}-${sourceFilter}-${recruiterFilter}-${touchFilter}`}
         rows={filteredRows}
         sort={sort}
-        tools={
-          <div className="flex flex-wrap items-center gap-1.5">
-          <QuietSelect
-            label="Sort the list"
-            on
-            value={sort}
-            onChange={(v) => pickSort(v as PipelineSort)}
-            title="Newest and oldest go by the day the person applied or was added to this role"
-            options={[
-              { value: "next", label: "Next action" },
-              { value: "fit", label: "Best fit" },
-              { value: "new", label: "Newest first" },
-              { value: "old", label: "Oldest first" },
-            ]}
-          />
-          <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] ${activeFilters ? "bg-teal-600 font-semibold text-white" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
-            <SlidersHorizontal className="h-3.5 w-3.5" /> Filters{activeFilters ? ` · ${activeFilters}` : ""}
-          </button>
-          <span className="ml-auto inline-flex items-center gap-2.5">
-            {newCount > 0 && (
-              <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300" title="Go through the people nobody has opened yet, one at a time">
-                Review {newCount} new
-              </Link>
-            )}
-            <Link href={`/mandates/${mandateContext.mandateId}/upload`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800" title="Upload many CVs at once. Everyone is added to this role">
-              <UploadCloud className="h-3.5 w-3.5" /> Upload CVs
+        toolbar={
+          <>
+            <span className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 focus-within:ring-2 focus-within:ring-teal-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" title={`Sorted: ${({ next: "next action", fit: "best fit", new: "newest first", old: "oldest first" } as Record<string, string>)[sort]}. Newest and oldest go by the day the person applied or was added to this role`}>
+              <ArrowUpDown className="h-4 w-4" aria-hidden />
+              {sort !== "next" && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-teal-600" aria-hidden />}
+              <select value={sort} onChange={(e) => pickSort(e.target.value as PipelineSort)} aria-label="Sort the list" className="absolute inset-0 w-full cursor-pointer opacity-0">
+                <option value="next">Next action</option>
+                <option value="fit">Best fit</option>
+                <option value="new">Newest first</option>
+                <option value="old">Oldest first</option>
+              </select>
+            </span>
+            <button type="button" aria-expanded={showFilters} aria-label="Filters" title="Filter by who has been in touch, source, or who added them" onClick={() => setShowFilters((v) => !v)} className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${showFilters || activeFilters ? "bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300" : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"}`}>
+              <SlidersHorizontal className="h-4 w-4" aria-hidden />
+              {activeFilters > 0 && <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-600 px-1 text-[11px] font-semibold text-white">{activeFilters}</span>}
+            </button>
+            <Link href={`/mandates/${mandateContext.mandateId}/upload`} aria-label="Upload CVs" title="Upload many CVs at once. Everyone is added to this role" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
+              <UploadCloud className="h-4 w-4" aria-hidden />
             </Link>
-          </span>
-          {showFilters && (
-            <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
-          {Object.keys(claimsByCandidate).length > 0 && (
-            <QuietSelect
-              label="Who has been in touch"
-              on={touchFilter !== "all"}
-              value={touchFilter}
-              onChange={setTouchFilter}
-              title="Nobody means no recruiter has messaged, emailed or logged a call with this person, and no one has said they will"
-              options={[
-                { value: "all", label: "Contact: anyone" },
-                { value: "nobody", label: `Nobody has contacted (${touchCounts.nobody})` },
-                { value: "byme", label: `Contacted by me (${touchCounts.byme})` },
-                { value: "byothers", label: `Contacted by someone else (${touchCounts.byothers})` },
-                { value: "claimed", label: `Being reached out to (${touchCounts.claimed})` },
-              ]}
-            />
-          )}
-          {sourceOptions.length > 0 && (
-            <QuietSelect
-              label="Source"
-              on={sourceFilter !== "all"}
-              value={sourceFilter}
-              onChange={(v) => {
-                setSourceFilter(v);
-                setRecruiterFilter("all");
-              }}
-              title="Filter by how these candidates entered the system"
-              options={[{ value: "all", label: "All sources" }, ...sourceOptions.map(([cb, label]) => ({ value: cb, label }))]}
-            />
-          )}
-          {recruiterOptions.length > 0 && (
-            <QuietSelect
-              label="Added by"
-              on={recruiterFilter !== "all"}
-              value={recruiterFilter}
-              onChange={setRecruiterFilter}
-              title="Drill down to which recruiter added these candidates"
-              options={[{ value: "all", label: "Added by: anyone" }, ...recruiterOptions.map((o) => ({ value: o.id, label: o.label }))]}
-            />
-          )}
+          </>
+        }
+        tools={
+          newCount > 0 || showFilters ? (
+            <div className="space-y-2">
+              {newCount > 0 && (
+                <Link href={`/mandates/${mandateContext.mandateId}/triage`} className="flex items-center gap-2 rounded-xl bg-teal-50 px-3 py-2 text-[14px] text-teal-900 transition-colors hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-100 dark:hover:bg-teal-950/60" title="Go through the people nobody has opened yet, one at a time">
+                  <Sparkles className="h-4 w-4 shrink-0 text-teal-600" aria-hidden />
+                  <span className="min-w-0 flex-1"><b className="font-semibold">{newCount} new</b> to review</span>
+                  <span className="shrink-0 font-semibold">Start →</span>
+                </Link>
+              )}
+              {showFilters && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 px-2 py-1.5 dark:bg-slate-800/50">
+                  {Object.keys(claimsByCandidate).length > 0 && (
+                    <QuietSelect
+                      label="Who has been in touch"
+                      on={touchFilter !== "all"}
+                      value={touchFilter}
+                      onChange={setTouchFilter}
+                      title="Nobody means no recruiter has messaged, emailed or logged a call with this person, and no one has said they will"
+                      options={[
+                        { value: "all", label: "Contact: anyone" },
+                        { value: "nobody", label: `Nobody has contacted (${touchCounts.nobody})` },
+                        { value: "byme", label: `Contacted by me (${touchCounts.byme})` },
+                        { value: "byothers", label: `Contacted by someone else (${touchCounts.byothers})` },
+                        { value: "claimed", label: `Being reached out to (${touchCounts.claimed})` },
+                      ]}
+                    />
+                  )}
+                  {sourceOptions.length > 0 && (
+                    <QuietSelect
+                      label="Source"
+                      on={sourceFilter !== "all"}
+                      value={sourceFilter}
+                      onChange={(v) => {
+                        setSourceFilter(v);
+                        setRecruiterFilter("all");
+                      }}
+                      title="Filter by how these candidates entered the system"
+                      options={[{ value: "all", label: "All sources" }, ...sourceOptions.map(([cb, label]) => ({ value: cb, label }))]}
+                    />
+                  )}
+                  {recruiterOptions.length > 0 && (
+                    <QuietSelect
+                      label="Added by"
+                      on={recruiterFilter !== "all"}
+                      value={recruiterFilter}
+                      onChange={setRecruiterFilter}
+                      title="Drill down to which recruiter added these candidates"
+                      options={[{ value: "all", label: "Added by: anyone" }, ...recruiterOptions.map((o) => ({ value: o.id, label: o.label }))]}
+                    />
+                  )}
+                  {activeFilters > 0 && (
+                    <button type="button" onClick={() => { setTouchFilter("all"); setSourceFilter("all"); setRecruiterFilter("all"); }} className="ml-auto h-8 rounded-lg px-2 text-[13px] font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-          )}
-          </div>
+          ) : null
         }
         mandateContext={mandateContext}
         applicationAnswersByCandidate={applicationAnswersByCandidate}
