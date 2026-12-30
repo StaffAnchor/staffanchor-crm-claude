@@ -408,7 +408,7 @@ export default async function MandateDetailPage({
     if (assignedStaff.length === 0) nextAction = { text: "Nobody is working this mandate yet. Assign a recruiter.", href: "#staffing", cta: "Assign" };
     else if (staleNames.length > 0) nextAction = { text: `${mandate.client_name} has not given feedback on ${staleNames.slice(0, 2).join(", ")}${staleNames.length > 2 ? ` and ${staleNames.length - 2} more` : ""}, shared ${CLIENT_WAIT_DAYS}+ days ago. Follow up.` };
     else if (pipelineCount === 0) nextAction = { text: "No candidates yet. Review the best matches from the database and add the right ones.", href: "#best-matches", cta: "See matches" };
-    else if (submittedCount === 0) nextAction = { text: `${pipelineCount} candidate${pipelineCount === 1 ? "" : "s"} in the pipeline, none shared with the client. Shortlist and submit.` };
+    else if (submittedCount === 0) nextAction = { text: "Shortlist the best and submit them to the client." };
   }
 
   // Warn before sharing someone who looks like people this client has already passed on.
@@ -552,7 +552,6 @@ export default async function MandateDetailPage({
         daysOpen={daysOpenNum}
         status={mandate.status}
         applied48={recentApplicantIds.length}
-        stand={roleStand}
         overdueText={roleStand && overdueReplies > 0 ? `No reply on ${overdueReplies} for ${CLIENT_WAIT_DAYS}+ days` : null}
         chips={(nextAction ? [] : blockers).map((b) => ({ label: b.label, danger: b.tone === "danger" }))}
       />

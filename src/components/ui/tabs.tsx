@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 // Minimal, dependency-free tab primitive for the ROS design system --
@@ -38,6 +39,17 @@ export type TabItem = {
 
 export function Tabs({ items, defaultKey, className }: { items: TabItem[]; defaultKey?: string; className?: string }) {
   const [active, setActive] = useState(defaultKey ?? items[0]?.key);
+  // The setup tabs ("more") sit behind one quiet "Role setup" menu, so the bar shows only the work.
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [menu]);
   // A link like #sharing or #best-matches opens the tab with that key, then scrolls to it.
   useEffect(() => {
     const go = () => {
@@ -79,23 +91,37 @@ export function Tabs({ items, defaultKey, className }: { items: TabItem[]; defau
                 );
               })}
             </div>
-            <div className="flex flex-wrap items-center gap-4">
-              {items.filter((i) => i.group === "more").map((item) => {
-                const on = active === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setActive(item.key)}
-                    aria-current={on}
-                    className={cn("-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[13px]", on ? "border-teal-600 font-medium text-slate-900 dark:text-slate-100" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200")}
-                  >
-                    {item.label}
-                    {item.badge}
-                  </button>
-                );
-              })}
-            </div>
+            {items.some((i) => i.group === "more") && (
+              <div ref={menuRef} className="relative -mb-px pb-1.5">
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={menu}
+                  onClick={() => setMenu((v) => !v)}
+                  className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium ring-1 transition-colors", items.some((i) => i.group === "more" && i.key === active) ? "bg-teal-50 text-teal-800 ring-teal-300 dark:bg-teal-950/40 dark:text-teal-200 dark:ring-teal-800" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700")}
+                >
+                  {items.find((i) => i.group === "more" && i.key === active)?.label ?? "Role setup"}
+                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", menu && "rotate-180")} aria-hidden />
+                </button>
+                {menu && (
+                  <div role="menu" className="absolute right-0 top-full z-30 mt-1.5 w-72 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                    <p className="px-3 pb-1 pt-1.5 text-[12px] font-semibold uppercase tracking-wide text-slate-400">Role setup</p>
+                    {items.filter((i) => i.group === "more").map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setActive(item.key); setMenu(false); }}
+                        className={cn("flex w-full flex-col items-start rounded-xl px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800", active === item.key && "bg-teal-50/60 dark:bg-teal-950/30")}
+                      >
+                        <span className="flex items-center gap-1.5 text-[14px] font-medium text-slate-900 dark:text-slate-100">{item.label}{item.badge}</span>
+                        {item.blurb && <span className="mt-0.5 text-[13px] leading-snug text-slate-500">{item.blurb}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       ) : (
