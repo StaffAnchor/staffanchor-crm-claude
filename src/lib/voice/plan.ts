@@ -92,3 +92,28 @@ End: thank them, say a StaffAnchor recruiter will call at the time they gave, an
 
   return { gaps, roleTitle: m.role_title, cities, companyName, firstName, opening, questions, prompt, contactType: contact.applied ? "applied" : "sourced", foundVia: contact.applied ? "" : contact.foundVia };
 }
+
+// Delhi's neighbours count as the same job market for "which city is the role in".
+const NCR = ["delhi", "new delhi", "noida", "greater noida", "gurgaon", "gurugram", "ghaziabad", "faridabad", "ncr"];
+const norm = (v: string) => v.toLowerCase().replace(/\s*\(.*?\)\s*/g, " ").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+const sameCity = (a: string, b: string) => {
+  const x = norm(a);
+  const y = norm(b);
+  if (!x || !y) return false;
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  const inNcr = (v: string) => NCR.some((n) => v === n || v.includes(n));
+  return inNcr(x) && inNcr(y);
+};
+
+/**
+ * What the agent says about where the role is. If the person lives in one of the role's cities, only that city. Otherwise up to
+ * three cities joined with "or", and for a longer list the first two and "a few other cities".
+ */
+export function whereToSay(cities: string[], candidateCity: string | null | undefined): string {
+  const list = cities.filter(Boolean);
+  if (list.length <= 1) return list.join("");
+  const mine = candidateCity ? list.find((c) => sameCity(c, candidateCity)) : undefined;
+  if (mine) return mine;
+  if (list.length <= 3) return list.join(" or ");
+  return `${list.slice(0, 2).join(", ")} and a few other cities`;
+}

@@ -1,7 +1,7 @@
 import { parseCtcLakhs } from "@/lib/whatsapp-bot/parse";
 import { emptyExtra, emptyProposal, type VoiceExtra, type VoiceObservations, type VoiceOutcome, type VoiceVerdict } from "@/lib/voice/read";
 import type { NormalizedEvent } from "@/lib/voice/provider";
-import type { CallPlan } from "@/lib/voice/plan";
+import { whereToSay, type CallPlan } from "@/lib/voice/plan";
 
 // Everything specific to Sarvam in one place. Sarvam dials from a campaign: we hand it a list (a CSV whose columns map onto
 // the agent's variables) and it reports each finished call to our webhook with the variables the agent filled in after the
@@ -267,6 +267,8 @@ export function buildProfileVariables(
 ): Record<string, string> {
   return {
     ...buildCallVariables(plan, cand, camp),
+    // One city when the person already lives in one of the role's cities; a short list otherwise.
+    work_location: whereToSay(plan.cities, known.city),
     hiring_company: purpose === "paid_profile" || !camp.name_company ? "" : plan.companyName ?? "",
     call_purpose: purpose,
     // What the agent says about the role right after it names the company. A paid profile call is about the person, not one role.
