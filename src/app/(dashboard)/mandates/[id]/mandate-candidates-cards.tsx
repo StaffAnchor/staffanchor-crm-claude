@@ -63,7 +63,6 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
 const stabilityRead = (n: number) => (n >= 70 ? { word: "Stable", cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" } : n >= 50 ? { word: "Some job hopping", cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" } : { word: "Frequent job changes", cls: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" });
 const initialsOf = (name: string) => name.split(/\s+/).filter((w) => w.replace(/\./g, "").length > 0).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 const fitRing = (rec: string | undefined) => (rec === "Strong Fit" ? "bg-emerald-100 text-emerald-800 ring-emerald-400 dark:bg-emerald-950 dark:text-emerald-200" : rec === "Not a Fit" ? "bg-rose-100 text-rose-700 ring-rose-300 dark:bg-rose-950 dark:text-rose-200" : rec === "Fit with Reservations" ? "bg-amber-100 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-200" : "bg-slate-100 text-slate-600 ring-slate-300 dark:bg-slate-800 dark:text-slate-300");
-const stabilityText = (n: number) => (n >= 70 ? "text-emerald-700 dark:text-emerald-400" : n >= 50 ? "text-amber-700 dark:text-amber-400" : "text-rose-700 dark:text-rose-400");
 
 // The few things a recruiter must not miss on a card: who rejected and why, what the client said, stability, and any voice note.
 function KeyFacts({ l, voice, wa }: { l: MandateCandidateRow; voice?: { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }; wa?: { id: string; at: string; count: number } }) {
@@ -423,10 +422,10 @@ export default function MandateCandidatesCards({
     const fit = rec === "Strong Fit" ? "Strong fit" : rec === "Not a Fit" ? "Not a fit" : rec === "Fit with Reservations" ? "" : "Needs a call";
     const concerns = allConcerns(l.match_assessment, l.candidate).map((x) => x.label);
     if (pay) concerns.unshift("Check the pay figure");
-    const words = [fit, ...concerns.slice(0, 2)].filter(Boolean);
+    const words = [fit, ...concerns.slice(0, 1)].filter(Boolean);
     if (!words.length) words.push(rec ? "Fit with reservations" : "Needs a call");
     return {
-      text: words.join(" · ") + (concerns.length > 2 ? ` +${concerns.length - 2}` : ""),
+      text: words.join(" · ") + (concerns.length > 1 ? ` +${concerns.length - 1}` : ""),
       cls: rec === "Not a Fit" ? bad : concerns.length ? warn : rec === "Strong Fit" ? good : plain,
       title: concerns.join("\n") || undefined,
     };
@@ -457,6 +456,9 @@ export default function MandateCandidatesCards({
     const where = standing(l);
     const src = leadSourceOf(c, l.origin, l.origin_label, l.uploader_name);
     const isActive = activeRowId === l.id;
+    // The stage tag only helps when the list mixes stages; on a single-stage view it repeats on every row.
+    const mixedStages = new Set(rows.map((r) => r.stage)).size > 1;
+    const stability = c.stability_score != null ? Math.round(Number(c.stability_score)) : null;
     return (
       <li key={l.id} className={`border-b border-slate-100 last:border-b-0 dark:border-slate-800 ${claimRowTint(claimsByCandidate[c.id]?.claims, isActive) ?? (isActive ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-50 dark:hover:bg-slate-800/50")} ${done ? "opacity-70" : ""}`}>
         <div className="group relative flex items-start gap-2.5 px-3 py-3">
@@ -465,7 +467,7 @@ export default function MandateCandidatesCards({
             type="button"
             onClick={() => { setActiveId(l.id); setMobileOpen(true); void markViewed(l); }}
             aria-current={isActive}
-            title={`${c.full_name}: ${src.label}${src.detail ? ` · ${src.detail}` : ""}`}
+            title={`${c.full_name}: ${src.label}${src.detail ? ` · ${src.detail}` : ""}${stability != null ? ` · Stability ${stability}` : ""}`}
             className="flex min-w-0 flex-1 gap-2.5 text-left"
           >
             <span aria-hidden title={l.match_assessment?.recommendation ?? "Not read yet"} className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ring-2 transition-opacity ${selected.size ? "opacity-0" : "group-hover:opacity-0"} ${fitRing(l.match_assessment?.recommendation)}`}>{initialsOf(tidyName(c.full_name))}</span>
@@ -476,13 +478,13 @@ export default function MandateCandidatesCards({
                 {!l.viewed_at && ["sourced", "screened"].includes(l.stage) && <span className="h-2 w-2 shrink-0 self-center rounded-full bg-teal-600" title="Not opened yet" aria-label="Not opened yet" />}
                 {(voiceByCandidate[c.id] || waVoiceByCandidate[c.id]) && <span className="shrink-0 self-center"><VoiceChip title={voiceByCandidate[c.id] ? "Added a voice note with an application" : "Sent a voice note on WhatsApp"} /></span>}
               </span>
-              <span className="shrink-0 text-[12px] text-slate-400">{c.stability_score != null && <span className={`mr-1.5 font-semibold ${stabilityText(Number(c.stability_score))}`}>Stability {Math.round(Number(c.stability_score))} ·</span>}{ago(l.created_at)}</span>
+              <span className="shrink-0 text-[12px] text-slate-400" title={l.created_at ? `Added ${new Date(l.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : undefined}>{ago(l.created_at)}</span>
             </span>
             <span className="block truncate text-[13px] text-slate-600 dark:text-slate-300">{[c.current_job_title, c.current_employer].filter(Boolean).join(" · ") || "Current title not known"}</span>
             <span className="block truncate text-[13px] tabular-nums text-slate-500">{factsOf(c) || "No facts yet"}</span>
             <span className="mt-0.5 flex items-center justify-between gap-2">
               <span className={`min-w-0 truncate text-[13px] ${where.cls}`} title={where.title}>{where.text}</span>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${stageLook(l.stage).soft}`}>{stageLook(l.stage).label}</span>
+              {mixedStages && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${stageLook(l.stage).soft}`}>{stageLook(l.stage).label}</span>}
             </span>
             {!reviews && l.ok_status && !l.in_shortlist && !done && (
               <span className="mt-1 flex flex-wrap items-center gap-1">
