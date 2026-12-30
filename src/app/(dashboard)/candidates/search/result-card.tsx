@@ -26,6 +26,8 @@ export type Match = {
   resume_signed_url: string | null;
   checks: CheckRow[];
   missing: string[];
+  mustMet?: number;
+  mustTotal?: number;
 };
 
 export type MandateOption = { id: string; role_title: string; city: string | null };

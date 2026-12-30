@@ -96,11 +96,11 @@ export async function POST(req: NextRequest) {
     const stored = matches.map((m) => ({ ...m, resume_signed_url: null }));
     const { data: saved } = await supabase
       .from("mandate_smart_searches")
-      .insert({ mandate_id: mandateId, prompt, spec: result.spec, matches: stored, scanned: result.scanned, hidden: result.hidden, in_pipeline_skipped: result.inPipelineSkipped, partial: result.partial, understood: result.understood, created_by: user.id })
+      .insert({ mandate_id: mandateId, prompt, spec: result.spec, matches: stored, scanned: result.scanned, hidden: result.hidden, in_pipeline_skipped: result.inPipelineSkipped, partial: result.partial, understood: result.understood, must_summary: result.mustSummary ?? null, created_by: user.id })
       .select("id")
       .single();
     savedId = (saved?.id as string | undefined) ?? null;
   }
 
-  return NextResponse.json({ id: savedId, matches, scanned: result.scanned, spec: result.spec, understood: result.understood, hidden: result.hidden, inPipelineSkipped: result.inPipelineSkipped, partial: result.partial, prompt });
+  return NextResponse.json({ id: savedId, matches, scanned: result.scanned, spec: result.spec, understood: result.understood, hidden: result.hidden, inPipelineSkipped: result.inPipelineSkipped, partial: result.partial, mustSummary: result.mustSummary ?? null, prompt });
 }

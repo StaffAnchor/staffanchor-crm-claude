@@ -199,6 +199,7 @@ export default function MatchesWorkspace({
     initialMatches ? normalizeCachedMatches(initialMatches) : null
   );
   const [scanned, setScanned] = useState(0);
+  const [overBudgetLeftOut, setOverBudgetLeftOut] = useState(0);
   const [computedAt, setComputedAt] = useState<string | null>(initialComputedAt ?? null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [scoreOpen, setScoreOpen] = useState<Set<string>>(new Set());
@@ -274,6 +275,7 @@ export default function MatchesWorkspace({
       } else {
         setMatches(json.matches ?? []);
         setScanned(json.scanned ?? 0);
+        setOverBudgetLeftOut(json.leftOut?.overBudget ?? 0);
         setComputedAt(new Date().toISOString());
         setCalibration(json.calibration ?? null);
         setLastRunUsedExtraCriteria(useExtraCriteria && extraCriteria.trim().length > 0);
@@ -316,6 +318,7 @@ export default function MatchesWorkspace({
       } else {
         setMatches(json.matches ?? []);
         setScanned(json.scanned ?? 0);
+        setOverBudgetLeftOut(json.leftOut?.overBudget ?? 0);
         setComputedAt(new Date().toISOString());
         setCalibration(json.calibration ?? null);
         setMatchMethod("ai");
@@ -611,6 +614,16 @@ export default function MatchesWorkspace({
               {scanned > 0
                 ? `${sortedMatches.length} suggested of ${scanned} candidates scanned`
                 : `${sortedMatches.length} suggested${computedAt ? ` — computed ${new Date(computedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""}`}
+              {sortedMatches.length > 0 && (() => {
+                const all = sortedMatches.filter((x) => x.meets_all_must_haves).length;
+                const call = sortedMatches.filter((x) => !x.meets_all_must_haves && x.must_haves.every((c) => c.status !== "not_met")).length;
+                return (
+                  <span className="ml-1.5 text-slate-500">
+                    · {all} meet every must-have{call > 0 ? `, ${call} need a call to confirm` : ""}
+                  </span>
+                );
+              })()}
+              {overBudgetLeftOut > 0 && <span className="ml-1.5 text-slate-500">· {overBudgetLeftOut} left out as over budget</span>}
               {matchMethod && (
                 <span className={`ml-1.5 ${matchMethod === "ai" ? "text-teal-500" : "text-slate-400"}`}>
                   · {matchMethod === "ai" ? "AI-judged" : "instant match, no AI call"}

@@ -12,7 +12,7 @@ import { emptySpec, type SearchSpec } from "@/lib/search-spec";
 // Smart search inside a role. The prompt bar sits above the tabs; each search is kept, and its people wait under the
 // Smart tab, grouped as right match, close match or worth a look, each with the reason in plain words.
 
-type Run = { id: string; prompt: string; spec: SearchSpec; matches: Match[]; scanned: number; hidden: Record<string, number>; inPipelineSkipped: number; partial: boolean; understood: boolean; at: string };
+type Run = { id: string; prompt: string; spec: SearchSpec; matches: Match[]; scanned: number; hidden: Record<string, number>; inPipelineSkipped: number; partial: boolean; understood: boolean; at: string; mustSummary: { total: number; byMet: number[] } | null };
 
 type Ctx = {
   runs: Run[];
@@ -39,9 +39,10 @@ type Row = {
   in_pipeline_skipped: number;
   partial: boolean;
   understood: boolean;
+  must_summary: { total: number; byMet: number[] } | null;
   created_at: string;
 };
-const fromRow = (r: Row): Run => ({ id: r.id, prompt: r.prompt, spec: r.spec, matches: r.matches ?? [], scanned: r.scanned, hidden: r.hidden ?? {}, inPipelineSkipped: r.in_pipeline_skipped, partial: r.partial, understood: r.understood, at: r.created_at });
+const fromRow = (r: Row): Run => ({ id: r.id, prompt: r.prompt, spec: r.spec, matches: r.matches ?? [], scanned: r.scanned, hidden: r.hidden ?? {}, inPipelineSkipped: r.in_pipeline_skipped, partial: r.partial, understood: r.understood, at: r.created_at, mustSummary: r.must_summary ?? null });
 
 export function SmartSearchProvider({ mandateId, roleTitle, city, children }: { mandateId: string; roleTitle: string; city: string | null; children: ReactNode }) {
   const [runs, setRuns] = useState<Run[]>([]);
@@ -52,7 +53,7 @@ export function SmartSearchProvider({ mandateId, roleTitle, city, children }: { 
   useEffect(() => {
     createClient()
       .from("mandate_smart_searches")
-      .select("id, prompt, spec, matches, scanned, hidden, in_pipeline_skipped, partial, understood, created_at")
+      .select("id, prompt, spec, matches, scanned, hidden, in_pipeline_skipped, partial, understood, must_summary, created_at")
       .eq("mandate_id", mandateId)
       .order("created_at", { ascending: false })
       .limit(8)
@@ -78,7 +79,7 @@ export function SmartSearchProvider({ mandateId, roleTitle, city, children }: { 
           setError(d.error ?? "Search failed");
           return;
         }
-        const run: Run = { id: d.id ?? `local-${Date.now()}`, prompt: d.prompt ?? prompt, spec: d.spec, matches: d.matches, scanned: d.scanned, hidden: d.hidden ?? {}, inPipelineSkipped: d.inPipelineSkipped ?? 0, partial: !!d.partial, understood: !!d.understood, at: new Date().toISOString() };
+        const run: Run = { id: d.id ?? `local-${Date.now()}`, prompt: d.prompt ?? prompt, spec: d.spec, matches: d.matches, scanned: d.scanned, hidden: d.hidden ?? {}, inPipelineSkipped: d.inPipelineSkipped ?? 0, partial: !!d.partial, understood: !!d.understood, at: new Date().toISOString(), mustSummary: d.mustSummary ?? null };
         setRuns((prev) => [run, ...prev].slice(0, 8));
         setCurrentId(run.id);
       } catch {
@@ -191,11 +192,28 @@ const TIERS: { key: Tier; title: string; blurb: string }[] = [
   { key: "look", title: "Worth a look", blurb: "Fits in part. Look at the reason before you spend time." },
 ];
 
+// A "Right match" needs every mandatory requirement the recruiter set confirmed, not just none contradicted.
+const isMandatoryAi = (c: { key: string; label: string }) => c.key.startsWith("ai:") && !c.label.endsWith("(nice to have)");
+
 function tierOf(m: Match): Tier {
   const bad = m.checks.some((c) => c.status === "not_met");
-  if (m.score >= 75 && !bad) return "right";
+  const mandatoryOpen = m.checks.some((c) => isMandatoryAi(c) && c.status !== "met");
+  if (m.score >= 75 && !bad && !mandatoryOpen) return "right";
   if (m.score >= 50) return "close";
   return "look";
+}
+
+/** "6 have both of your requirements; 19 have one." Counted across everyone the AI read, not only the people listed. */
+function mustLine(s: { total: number; byMet: number[] }): string {
+  const n = s.total;
+  const all = s.byMet[n] ?? 0;
+  const what = n === 1 ? "your requirement" : n === 2 ? "both of your requirements" : `all ${n} of your requirements`;
+  const parts = [all === 0 ? `Nobody has ${what}` : `${all} ${all === 1 ? "has" : "have"} ${what}`];
+  for (let k = n - 1; k >= 1; k--) {
+    const c = s.byMet[k] ?? 0;
+    if (c > 0) parts.push(`${c} ${c === 1 ? "has" : "have"} ${k} of ${n}`);
+  }
+  return `${parts.join("; ")}.`;
 }
 
 export function SmartSearchTab() {
@@ -268,6 +286,7 @@ export function SmartSearchTab() {
           {total > 0 && <> · {total} left out for not fitting ({Object.entries(current.hidden).map(([k, n]) => `${n} on ${HIDDEN_LABEL[k] ?? k}`).join(", ")})</>}
           {current.inPipelineSkipped > 0 && <> · {current.inPipelineSkipped} already in this pipeline</>}
         </p>
+        {current.mustSummary && current.mustSummary.total > 0 && <p className="mt-1 text-[13px] font-medium text-slate-700 dark:text-slate-200">{mustLine(current.mustSummary)}</p>}
         {current.partial && <p className="mt-1 text-[13px] text-amber-700">Part of the AI review failed, so some people may be missing. Search again to retry.</p>}
       </Card>
 

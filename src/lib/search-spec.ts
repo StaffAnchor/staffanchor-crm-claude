@@ -110,16 +110,27 @@ export function evaluateConstraints(c: CandidateFacts, spec: SearchSpec): Check[
     else out.push({ key: "experience", label, status: years <= (hi as number) + 2 ? "near" : "not_met", evidence: `${years} years, above ${hi}` });
   }
 
-  const ctcCheck = (key: "expected_ctc" | "current_ctc", cap: number | null, value: unknown, noun: string) => {
+  const ctcCheck = (key: "expected_ctc" | "current_ctc", cap: number | null, value: unknown, noun: string, fallback?: unknown) => {
     if (cap === null) return;
     const label = `${noun} up to ${cap} LPA`;
     const v = num(value);
+    if (v === null && fallback !== undefined) {
+      // Nobody asks for less than they earn. Without an expected figure, current pay far above the budget is a miss,
+      // and anything else stays "unknown" (and says what is on file) so it is still checked on a call.
+      const cur = num(fallback);
+      if (cur !== null && cur > cap * 1.15) {
+        out.push({ key, label, status: "not_met", evidence: `Expected pay not on file; current pay ${cur} LPA is above ${cap}` });
+        return;
+      }
+      out.push({ key, label, status: "unknown", evidence: cur !== null ? `${noun} not on file (current ${cur} LPA)` : `${noun} not on file` });
+      return;
+    }
     if (v === null) out.push({ key, label, status: "unknown", evidence: `${noun} not on file` });
     else if (v <= cap) out.push({ key, label, status: "met", evidence: `${v} LPA` });
     else if (v <= cap * 1.15) out.push({ key, label, status: "near", evidence: `${v} LPA, slightly above` });
     else out.push({ key, label, status: "not_met", evidence: `${v} LPA, above ${cap}` });
   };
-  ctcCheck("expected_ctc", spec.max_expected_ctc, c.expected_fixed_ctc, "Expected CTC");
+  ctcCheck("expected_ctc", spec.max_expected_ctc, c.expected_fixed_ctc, "Expected CTC", c.current_fixed_ctc);
   ctcCheck("current_ctc", spec.max_current_ctc, c.current_fixed_ctc, "Current CTC");
 
   if (spec.min_current_ctc !== null) {

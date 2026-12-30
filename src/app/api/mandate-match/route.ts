@@ -71,5 +71,6 @@ export async function POST(req: NextRequest) {
     calibration: result.calibration,
     requirementsChecked: result.requirementsChecked,
     matchMethod: useAi ? "ai" : "deterministic",
+    leftOut: result.leftOut ?? null,
   });
 }

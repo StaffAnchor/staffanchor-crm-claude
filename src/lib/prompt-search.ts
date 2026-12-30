@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateTextWithFallback } from "@/lib/ai-providers";
 import { missingKeyDetails } from "@/lib/key-details";
 import { emptySpec, evaluateConstraints, sanitizeSpec, type Check, type SearchSpec } from "@/lib/search-spec";
+import { termsFor, textHasAny } from "@/lib/must-terms";
 
 // Prompt search, version 2. The steps, in order:
 //  1. Understand the ask: split it into hard constraints (city, experience, CTC, notice) and
@@ -31,10 +32,16 @@ export type SearchMatch = {
   resume_file_url: string | null;
   checks: Check[];
   missing: string[];
+  /** How many of the requirements the recruiter made mandatory this person shows, and how many there were. */
+  mustMet?: number;
+  mustTotal?: number;
 };
 
+/** byMet[k] is how many people show exactly k of the `total` mandatory requirements (before the list is cut to the best few). */
+export type MustSummary = { total: number; byMet: number[] };
+
 export type SearchResult =
-  | { ok: true; matches: SearchMatch[]; scanned: number; spec: SearchSpec; understood: boolean; hidden: Record<string, number>; inPipelineSkipped: number; partial: boolean }
+  | { ok: true; matches: SearchMatch[]; scanned: number; spec: SearchSpec; understood: boolean; hidden: Record<string, number>; inPipelineSkipped: number; partial: boolean; mustSummary?: MustSummary }
   | { ok: false; status: number; error: string };
 
 type Row = {
@@ -244,8 +251,25 @@ export async function searchCandidates(
   }
   if (passing.length === 0) return { ok: true, matches: [], scanned, spec, understood: understoodNow.understood, hidden, inPipelineSkipped, partial: false };
 
-  // Best first: by meaning, then most recently updated for those without an embedding.
-  const shortlist = passing.sort((a, b) => (similarity.get(b.id) ?? -1) - (similarity.get(a.id) ?? -1)).slice(0, AI_POOL);
+  // Mandatory requirements decide who gets read, not only closeness in meaning: someone whose CV lists the sector and the
+  // sales type outranks someone who merely sounds similar. The words come from plain code (see must-terms.ts), the
+  // evidence from the profile and a light read of each CV's industries and sales motion.
+  const mustTerms = spec.must.map((r) => termsFor(r));
+  const hitsById = new Map<string, number>();
+  if (mustTerms.some((t) => t.length > 0)) {
+    const lightFacts = new Map<string, string>();
+    const passIds = passing.map((c) => c.id);
+    for (let i = 0; i < passIds.length; i += 200) {
+      const { data: rows } = await supabase.from("candidate_cv_facts").select("candidate_id, industries:facts->industries, sales:facts->sales").in("candidate_id", passIds.slice(i, i + 200));
+      for (const r of (rows ?? []) as { candidate_id: string; industries: unknown; sales: unknown }[]) lightFacts.set(r.candidate_id, `${JSON.stringify(r.industries ?? "")} ${JSON.stringify(r.sales ?? "")}`);
+    }
+    for (const c of passing) {
+      const hay = [c.current_job_title, c.current_employer, c.category, c.sub_domain, c.skills, c.current_industry, (c.industries ?? []).join(" "), c.ai_summary, lightFacts.get(c.id)].filter(Boolean).join(" \n ").toLowerCase();
+      hitsById.set(c.id, mustTerms.filter((t) => textHasAny(hay, t)).length);
+    }
+  }
+  const sim = (c: Row) => similarity.get(c.id) ?? -1;
+  const shortlist = passing.sort((a, b) => (hitsById.get(b.id) ?? 0) - (hitsById.get(a.id) ?? 0) || sim(b) - sim(a)).slice(0, AI_POOL);
   const ids = shortlist.map((c) => c.id);
 
   const [{ data: practiceRows }, { data: factRows }] = await Promise.all([
@@ -292,7 +316,7 @@ Recruiter's request (verbatim): ${JSON.stringify(trimmed)}
 Qualitative requirements to judge for EACH candidate (JSON; "required": false means nice to have):
 ${JSON.stringify(qualitative)}
 
-(City, experience, CTC and notice have already been checked in code. Do not re-judge them.)
+(City, experience, CTC and notice have already been checked in code. Do not re-judge them. For a requirement about a sector or industry, "cv_facts.industries" and each role's company are the evidence; for a requirement about the kind of selling, use cv_facts.sales and each role's "sells", "customer_type" and "motion".)
 
 Candidates (JSON array):
 ${JSON.stringify(batch.map(sheet))}
@@ -336,7 +360,10 @@ Return ONLY a JSON array with one object per candidate worth surfacing (leave ou
     let score = typeof row.score === "number" ? Math.max(0, Math.min(100, Math.round(row.score))) : 0;
     for (const h of hard) score -= h.status === "near" ? 4 : h.status === "unknown" ? 2 : 0;
     for (const a of ai) if (a.status === "not_met" && qualitative[Number(a.key.slice(3))]?.required) score -= 12;
+    const mustMet = ai.filter((a, i) => qualitative[i]?.required && a.status === "met").length;
     matches.push({
+      mustMet,
+      mustTotal: spec.must.length,
       candidate_id: c.id,
       full_name: c.full_name,
       score: Math.max(0, score),
@@ -356,6 +383,13 @@ Return ONLY a JSON array with one object per candidate worth surfacing (leave ou
       missing: missingKeyDetails(c).map((m) => m.label),
     });
   }
-  matches.sort((a, b) => b.score - a.score);
-  return { ok: true, matches: matches.slice(0, MAX_RESULTS), scanned, spec, understood: understoodNow.understood, hidden, inPipelineSkipped, partial: failed > 0 };
+  // Everyone who shows all the mandatory requirements comes before anyone who shows only some.
+  matches.sort((a, b) => (b.mustMet ?? 0) - (a.mustMet ?? 0) || b.score - a.score);
+  let mustSummary: MustSummary | undefined;
+  if (spec.must.length > 0) {
+    const byMet = Array.from({ length: spec.must.length + 1 }, () => 0);
+    for (const m of matches) byMet[Math.min(m.mustMet ?? 0, spec.must.length)]++;
+    mustSummary = { total: spec.must.length, byMet };
+  }
+  return { ok: true, matches: matches.slice(0, MAX_RESULTS), scanned, spec, understood: understoodNow.understood, hidden, inPipelineSkipped, partial: failed > 0, mustSummary };
 }

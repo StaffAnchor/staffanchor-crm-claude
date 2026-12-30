@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateTextWithFallback } from "@/lib/ai-providers";
 import { ensureMandateEmbedding } from "@/lib/embeddings";
+import { anyOfItems, termGroups, termsFor, textHasAny } from "@/lib/must-terms";
 import { getLatestOutcomeWeights, outcomeAdjustedScore } from "@/lib/outcome-weights";
 import { STRONG_BOOST_SAME_AREA, WEAK_PENALTY, reasonLabel, type ProfileRating, type ProfileRatingRow } from "@/lib/profile-rating";
 import {
@@ -244,7 +245,7 @@ async function loadConfirmations(supabase: SupabaseClient, mandateId: string): P
 }
 
 export type MatchMandateResult =
-  | { ok: true; matches: CandidateMatch[]; scanned: number; calibration: { positive: number; negative: number }; requirementsChecked: string[] }
+  | { ok: true; matches: CandidateMatch[]; scanned: number; calibration: { positive: number; negative: number }; requirementsChecked: string[]; leftOut?: { overBudget: number } }
   | { ok: false; status: number; error: string };
 
 // Stages that represent the recruiter having actively said "yes" to a
@@ -257,7 +258,7 @@ const POSITIVE_STAGES = new Set(["shortlisted", "submitted", "client_interview",
 // shape from the same shortlist-building logic -- one column list, two
 // scoring strategies.
 const SELECT_COLUMNS =
-  "id, full_name, current_job_title, current_employer, category, sub_domain, secondary_sub_domains, total_experience_years, current_location, open_to_relocation, notice_period, expected_fixed_ctc, skills, skill_inventory, current_industry, industries, segment_data, self_assessment, recruiter_assessment, resume_text, ai_summary, stability_score, talent_micro_index";
+  "id, full_name, current_job_title, current_employer, category, sub_domain, secondary_sub_domains, total_experience_years, current_location, open_to_relocation, notice_period, expected_fixed_ctc, current_fixed_ctc, skills, skill_inventory, current_industry, industries, segment_data, self_assessment, recruiter_assessment, resume_text, ai_summary, stability_score, talent_micro_index";
 
 type CandidateRow = {
   id: string;
@@ -272,6 +273,7 @@ type CandidateRow = {
   open_to_relocation: string | null;
   notice_period: string | null;
   expected_fixed_ctc: number | null;
+  current_fixed_ctc: number | null;
   skills: string | null;
   skill_inventory: Record<string, unknown> | null;
   current_industry: string | null;
@@ -873,17 +875,21 @@ Sort the array by score descending. ${
 
       // Anything a recruiter has already confirmed on a call overrides the AI's read.
       const confirmed = applyConfirmations(aiMatches, await loadConfirmations(supabase, mandateId));
-      const matches = applyProfileRatings(confirmed, await loadProfileRatings(supabase, confirmed.map((c) => c.candidate_id)), (id) => {
+      const rated = applyProfileRatings(confirmed, await loadProfileRatings(supabase, confirmed.map((c) => c.candidate_id)), (id) => {
         const c = rowById.get(id);
         return !!c && sameArea(c, m);
       }).sort(byTierThenScore);
+      // Over the role's budget is a miss, except when re-scoring people already in the pipeline.
+      const keepAll = !!options?.includeAlreadyLinked || !!(options?.candidateIdsOverride && options.candidateIdsOverride.length > 0);
+      const matches = keepAll ? rated : rated.filter((r) => { const row = rowById.get(r.candidate_id); return !row || !overBudget(row, m.budget_max); });
+      const leftOutOverBudget = rated.length - matches.length;
 
       const requirementsChecked = [
         ...((m.must_haves as string[] | null) ?? []),
         ...(matches[0]?.must_haves.map((c) => c.requirement).filter((r) => !((m.must_haves as string[] | null) ?? []).includes(r)) ?? []),
       ];
 
-      return { ok: true, matches, scanned: candidates.length, calibration, requirementsChecked };
+      return { ok: true, matches, scanned: candidates.length, calibration, requirementsChecked, leftOut: { overBudget: leftOutOverBudget } };
     }
   } catch (err) {
     console.error("Candidate matching failed on every configured AI provider", err);
@@ -925,6 +931,17 @@ const STOPWORDS = new Set([
   "years","year","yrs","experience","candidate","candidates","role","this","that","who","can","will",
   "mandatory","should","ideally","strong","good","excellent","working","knowledge","skills","skill",
 ]);
+
+/**
+ * Pay is a real limit, not a nudge: expecting more than 15% above the role's budget is a miss. Someone who has not
+ * given an expected figure is judged on current pay, since nobody asks for less than they earn.
+ */
+function overBudget(c: { expected_fixed_ctc: number | null; current_fixed_ctc: number | null }, budgetMax: unknown): boolean {
+  const cap = Number(budgetMax);
+  if (!Number.isFinite(cap) || cap <= 0) return false;
+  const pay = c.expected_fixed_ctc ?? c.current_fixed_ctc;
+  return pay != null && Number(pay) > cap * 1.15;
+}
 
 function tokenize(text: string): string[] {
   return text
@@ -975,7 +992,8 @@ function parseYearsRange(clause: string): { min: number; max: number } | null {
 function evaluateClauseDeterministically(
   clause: string,
   candidate: CandidateRow,
-  searchableText: string
+  searchableText: string,
+  structuredText?: string
 ): RequirementCheck {
   const trimmed = clause.trim();
   if (!trimmed) return { requirement: clause, status: "unclear", evidence: "Empty requirement." };
@@ -1006,6 +1024,25 @@ function evaluateClauseDeterministically(
     if (wantsB2B && hasB2C && !hasB2B) return { requirement: clause, status: "unclear", evidence: "Profile reads as B2C and shows no B2B -- confirm on call." };
     if (wantsB2C && hasB2B && !hasB2C) return { requirement: clause, status: "unclear", evidence: "Profile reads as B2B and shows no B2C -- confirm on call." };
     // Both, neither, or ambiguous -- don't guess.
+  }
+
+  // Sector and kind-of-selling requirements, read from what the profile and CV facts list (industries, titles,
+  // employers, sales motion) with the words a CV would use for them: "education" also finds "EdTech" and "university".
+  // Only fields the profile lists count here, not a passing mention in the CV text, so this stays precise.
+  if (structuredText) {
+    const items = anyOfItems(trimmed);
+    if (items) {
+      const hit = items.find((it) => {
+        const t = termsFor(it);
+        return t.length > 0 && textHasAny(structuredText, t);
+      });
+      if (hit) return { requirement: clause, status: "met", basis: "inferred", evidence: `Profile lists "${hit}" among the sectors or areas worked in.` };
+    } else {
+      const groups = termGroups(trimmed);
+      if (groups.length > 0 && groups.every((g) => textHasAny(structuredText, g))) {
+        return { requirement: clause, status: "met", basis: "inferred", evidence: "Profile and CV facts list this (industries, titles, employers or sales motion), not stated word for word." };
+      }
+    }
   }
 
   // Generic keyword-overlap fallback -- "met" only on strong overlap,
@@ -1160,10 +1197,21 @@ export async function matchCandidatesDeterministic(
 
   const { weights: outcomeWeights } = await getLatestOutcomeWeights(supabase);
 
+  // A light read of each CV: the industries worked in and the sales motion. Small, and far fuller than the profile columns.
+  const factsText = new Map<string, string>();
+  for (let i = 0; i < candidates.length; i += 200) {
+    const { data: rows } = await supabase.from("candidate_cv_facts").select("candidate_id, industries:facts->industries, sales:facts->sales").in("candidate_id", candidates.slice(i, i + 200).map((c) => c.id));
+    for (const r of (rows ?? []) as { candidate_id: string; industries: unknown; sales: unknown }[]) factsText.set(r.candidate_id, `${JSON.stringify(r.industries ?? "")} ${JSON.stringify(r.sales ?? "")}`);
+  }
+  const overBudgetIds = new Set<string>();
+
   const matches: CandidateMatch[] = candidates.map((c) => {
-    const searchableText = buildSearchableText(c);
-    const mustHaveChecks = mustHaveClauses.map((clause) => evaluateClauseDeterministically(clause, c, searchableText));
-    const goodToHaveChecks = goodToHaveClauses.map((clause) => evaluateClauseDeterministically(clause, c, searchableText));
+    const facts = factsText.get(c.id) ?? "";
+    const searchableText = `${buildSearchableText(c)} \n ${facts.toLowerCase()}`;
+    const structuredText = [c.current_job_title, c.current_employer, c.category, c.sub_domain, (c.secondary_sub_domains ?? []).join(" "), c.skills, c.current_industry, (c.industries ?? []).join(" "), facts].filter(Boolean).join(" \n ").toLowerCase();
+    const mustHaveChecks = mustHaveClauses.map((clause) => evaluateClauseDeterministically(clause, c, searchableText, structuredText));
+    const goodToHaveChecks = goodToHaveClauses.map((clause) => evaluateClauseDeterministically(clause, c, searchableText, structuredText));
+    if (overBudget(c, m.budget_max)) overBudgetIds.add(c.id);
 
     const must_haves_fit = mustHaveFitScore(mustHaveChecks);
     const good_to_haves_fit = goodToHaveFitScore(goodToHaveChecks);
@@ -1238,7 +1286,11 @@ export async function matchCandidatesDeterministic(
   });
 
   const confirmedMatches = applyConfirmations(matches, await loadConfirmations(supabase, mandateId));
-  const filtered = options?.scoreAllProvided ? confirmedMatches : confirmedMatches.filter((r) => r.score >= 35 || practiceSeniorityByCandidate.has(r.candidate_id));
+  const scoreEveryone = !!options?.scoreAllProvided || !!(options?.candidateIdsOverride && options.candidateIdsOverride.length > 0);
+  // Over the budget counts as a miss, except when scoring people who are already in the pipeline.
+  const withinBudget = scoreEveryone ? confirmedMatches : confirmedMatches.filter((r) => !overBudgetIds.has(r.candidate_id));
+  const leftOutOverBudget = confirmedMatches.length - withinBudget.length;
+  const filtered = options?.scoreAllProvided ? withinBudget : withinBudget.filter((r) => r.score >= 35 || practiceSeniorityByCandidate.has(r.candidate_id));
 
   // Ratings are applied after the cut-off so a weak profile is demoted, not silently dropped.
   const candidateById = new Map(candidates.map((c) => [c.id, c]));
@@ -1250,7 +1302,7 @@ export async function matchCandidatesDeterministic(
 
   const capped = options?.scoreAllProvided ? sorted : sorted.slice(0, options?.maxResults ?? 30);
 
-  return { ok: true, matches: capped, scanned: candidates.length, calibration: { positive: 0, negative: 0 }, requirementsChecked: mustHaveClauses };
+  return { ok: true, matches: capped, scanned: candidates.length, calibration: { positive: 0, negative: 0 }, requirementsChecked: mustHaveClauses, leftOut: { overBudget: leftOutOverBudget } };
 }
 
 // ---------------------------------------------------------------------
