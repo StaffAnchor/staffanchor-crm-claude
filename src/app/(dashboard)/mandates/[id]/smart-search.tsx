@@ -193,15 +193,28 @@ const TIERS: { key: Tier; title: string; blurb: string }[] = [
 ];
 
 // A "Right match" needs every mandatory ask confirmed, not just none contradicted. Requirements that are the same ask count once.
+const isMandatoryAi = (c: { key: string; label: string }) => c.key.startsWith("ai:") && !c.label.endsWith("(nice to have)");
+
 function tierOf(m: Match): Tier {
-  const must = m.checks.filter((c) => c.key.startsWith("ai:") && !c.label.endsWith("(nice to have)") && c.dim !== undefined && c.dim >= 0);
-  const dims = Array.from(new Set(must.map((c) => c.dim)));
-  const askStates = dims.map((d) => {
-    const members = must.filter((c) => c.dim === d);
-    return members.some((c) => c.status === "met") ? "met" : members.every((c) => c.status === "not_met") ? "not_met" : "open";
-  });
-  const bad = m.checks.some((c) => !c.key.startsWith("ai:") && c.status === "not_met") || askStates.includes("not_met");
-  const mandatoryOpen = askStates.some((st) => st !== "met");
+  const mandatory = m.checks.filter(isMandatoryAi);
+  const grouped = mandatory.some((c) => c.dim !== undefined);
+  let bad: boolean;
+  let mandatoryOpen: boolean;
+  if (!grouped) {
+    // A run saved before requirements were grouped: judge each requirement on its own, as it was then.
+    bad = m.checks.some((c) => c.status === "not_met");
+    mandatoryOpen = mandatory.some((c) => c.status !== "met");
+  } else {
+    const dims = Array.from(new Set(mandatory.filter((c) => (c.dim ?? -1) >= 0).map((c) => c.dim)));
+    const askStates = dims.map((d) => {
+      const members = mandatory.filter((c) => c.dim === d);
+      return members.some((c) => c.status === "met") ? "met" : members.every((c) => c.status === "not_met") ? "not_met" : "open";
+    });
+    // A requirement that only restates a filter (years, say) is not an ask, but missing it still rules out a Right match.
+    const restatedMiss = mandatory.some((c) => c.dim === -1 && c.status === "not_met");
+    bad = m.checks.some((c) => !c.key.startsWith("ai:") && c.status === "not_met") || askStates.includes("not_met") || restatedMiss;
+    mandatoryOpen = askStates.some((st) => st !== "met");
+  }
   if (m.score >= 75 && !bad && !mandatoryOpen) return "right";
   if (m.score >= 50) return "close";
   return "look";
