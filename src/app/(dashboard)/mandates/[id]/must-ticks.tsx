@@ -17,7 +17,7 @@ const chip = (on: boolean, tone: string) => `h-7 rounded-full border px-3 text-[
 
 // The same answers the call form saves, ticked one at a time while the person is on the phone. Each tap is saved at once.
 // Sharing still needs every must-have answered, with a note for any gap; the database checks that.
-export default function MustTicks({ linkId, checks, review, onSaved }: { linkId: string; checks: MustCheck[]; review: Review | null; onSaved: (next: Review) => void }) {
+export default function MustTicks({ linkId, checks, review, onSaved, title, summary, forceOpen = false, children }: { linkId: string; checks: MustCheck[]; review: Review | null; onSaved: (next: Review) => void; title?: string; summary?: { text: string; ok: boolean }; forceOpen?: boolean; children?: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saved = (req: string) => review?.requirements?.find((r) => r.requirement === req);
@@ -46,10 +46,10 @@ export default function MustTicks({ linkId, checks, review, onSaved }: { linkId:
     write((now) => ({ ...now, requirements: [...(now.requirements ?? []).filter((r) => r.requirement !== requirement), { requirement, kind: "must", status, note }] }));
 
   return (
-    <details open={!done} className="border-t border-slate-100 pt-4 dark:border-slate-800">
+    <details open={!done || forceOpen} className="border-t border-slate-100 pt-4 dark:border-slate-800">
       <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 [&::-webkit-details-marker]:hidden">
-        <span className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">Tick on the call</span>
-        <span className={`text-[13px] ${done ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-slate-500"}`}>{done ? "All answered" : `${answered} of ${checks.length} must-haves answered`}</span>
+        <span className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{title ?? "Tick on the call"}</span>
+        <span className={`text-[13px] ${(summary ? summary.ok : done) ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-slate-500"}`}>{summary ? summary.text : done ? "All answered" : `${answered} of ${checks.length} must-haves answered`}</span>
       </summary>
       <ul className="mt-2.5 space-y-3">
         <li className="flex flex-wrap items-center justify-between gap-2">
@@ -96,6 +96,7 @@ export default function MustTicks({ linkId, checks, review, onSaved }: { linkId:
         })}
       </ul>
       {error && <p className="mt-2 text-[13px] text-rose-600">{error}</p>}
+      {children}
     </details>
   );
 }

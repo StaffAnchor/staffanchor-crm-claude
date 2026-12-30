@@ -38,6 +38,7 @@ import { blockerSummary, blockerWord, payWarning, plainGap, tidyName, tidyNotice
 import { readMemory } from "@/lib/call-memory";
 import { allConcerns, mustChecks, profileConcerns, type MustStatus } from "@/lib/role-checks";
 import MustTicks from "./must-ticks";
+import StillNeeded from "./still-needed";
 import ClientWhatsApp from "./client-whatsapp";
 
 const STAGE_ORDER = STAGES.reduce<Record<string, number>>((acc, s, i) => ({ ...acc, [s]: i }), {});
@@ -705,16 +706,42 @@ export default function MandateCandidatesCards({
               {payNote && !(canAct && a) && <p className="text-[14px] font-medium text-amber-700 dark:text-amber-400">{payNote} Check it on a call.</p>}
 
               {musts.length > 0 && canAct && !l.in_shortlist && (
-                <MustTicks
-                  key={l.id}
-                  linkId={l.id}
-                  checks={checksFor(l)}
-                  review={l.share_review}
-                  onSaved={(next) => {
-                    setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, share_review: next } : r)));
-                    void refreshReadiness([l.id]);
-                  }}
-                />
+                (() => {
+                  // One block for the whole call: the ticks, then only what is still missing to share. "Review of N" and
+                  // "a short note on N" count once per must-have, so the number matches what the person still has to do.
+                  const left = readiness[l.id];
+                  const remaining = (left ?? []).reduce((n, b) => n + Number(/^(?:Review of|A short note on) (\d+)/.exec(b)?.[1] ?? 1), 0);
+                  return (
+                    <MustTicks
+                      key={l.id}
+                      linkId={l.id}
+                      checks={checksFor(l)}
+                      review={l.share_review}
+                      title="On the call"
+                      summary={left === undefined ? undefined : remaining === 0 ? { text: "Ready to share", ok: true } : { text: `${remaining} left to share`, ok: false }}
+                      forceOpen={remaining > 0}
+                      onSaved={(next) => {
+                        setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, share_review: next } : r)));
+                        void refreshReadiness([l.id]);
+                      }}
+                    >
+                      {left && (
+                        <StillNeeded
+                          key={l.id}
+                          candidateId={c.id}
+                          mandateId={mandateId}
+                          blockers={left}
+                          onOpenDetails={() => setTab("details")}
+                          onSaved={async (saved) => {
+                            setRows((prev) => prev.map((r) => (r.candidate.id === c.id ? { ...r, candidate: { ...r.candidate, ...(saved as Partial<MandateCandidateRow["candidate"]>) } } : r)));
+                            await refreshReadiness([l.id]);
+                            router.refresh();
+                          }}
+                        />
+                      )}
+                    </MustTicks>
+                  );
+                })()
               )}
               {musts.length > 0 && !(canAct && !l.in_shortlist) && (() => {
                 const checks = checksFor(l);
