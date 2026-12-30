@@ -46,6 +46,17 @@ const mock: VoiceProvider = {
   },
 };
 
+/**
+ * A value pasted into Vercel often arrives with a trailing line break, spaces, quotation marks or a header name in front.
+ * Strip those so a correct key is not refused for how it was pasted. The key itself is never changed or logged.
+ */
+function cleanSecret(v: string | undefined): string {
+  return (v ?? "")
+    .replace(/^\s*(x-api-key\s*[:=]|bearer\s+)/i, "")
+    .replace(/\s+/g, "")
+    .replace(/^["'`]+|["'`]+$/g, "");
+}
+
 const sarvam: VoiceProvider = {
   name: "sarvam",
   configured: (agent = "screener") => {
@@ -56,9 +67,10 @@ const sarvam: VoiceProvider = {
   async placeCall(i) {
     const e = process.env;
     const profile = i.agent === "profile";
-    const res = await fetch(`https://apps.sarvam.ai/api/outbounds/v1/orgs/${e.SARVAM_ORG_ID}/workspaces/${e.SARVAM_WORKSPACE_ID}/outbounds`, {
+    const key = cleanSecret(e.SARVAM_API_KEY);
+    const res = await fetch(`https://apps.sarvam.ai/api/outbounds/v1/orgs/${cleanSecret(e.SARVAM_ORG_ID)}/workspaces/${cleanSecret(e.SARVAM_WORKSPACE_ID)}/outbounds`, {
       method: "POST",
-      headers: { "content-type": "application/json", "X-API-Key": e.SARVAM_API_KEY! },
+      headers: { "content-type": "application/json", "X-API-Key": key },
       body: JSON.stringify({
         app_config: {
           app_id: profile ? e.SARVAM_PROFILE_AGENT_ID : e.SARVAM_AGENT_ID,
@@ -72,7 +84,11 @@ const sarvam: VoiceProvider = {
       }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!res.ok) throw new Error(`Sarvam did not accept the call (${res.status}): ${(await res.text().catch(() => "")).slice(0, 160)}`);
+    if (!res.ok) {
+      const body = (await res.text().catch(() => "")).slice(0, 160);
+      // Only the length of the key is shown, never the key, so the wrong key can be told apart from a cut-off one.
+      throw new Error(`Sarvam did not accept the call (${res.status}): ${body}${res.status === 401 ? ` [the key set in Vercel is ${key.length} characters long]` : ""}`);
+    }
     const j = (await res.json().catch(() => null)) as { attempt_id?: unknown } | null;
     if (!j || typeof j.attempt_id !== "string") throw new Error("Sarvam accepted the call but returned no attempt id.");
     return { providerCallId: j.attempt_id };
