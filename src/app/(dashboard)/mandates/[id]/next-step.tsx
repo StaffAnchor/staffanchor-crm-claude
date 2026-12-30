@@ -99,7 +99,7 @@ export default function NextStep({
   const router = useRouter();
   const [text, setText] = useState("");
   const [writing, setWriting] = useState<null | "check" | "ask" | "assign" | "later" | "paid">(null);
-  const [allGood, setAllGood] = useState(false);
+  const [why, setWhy] = useState(false);
   const [history, setHistory] = useState(false);
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -211,8 +211,8 @@ export default function NextStep({
     } else if (status === "ok") {
       title = `With ${withName} to call and share`;
     } else {
-      title = `Assign ${first}, share or reject?`;
-      detail = `Assign: ${toName} takes over, calls, then shares, rejects or sends back to you.`;
+      title = `Next for ${first}`;
+      detail = null;
     }
     const assignBtn = <button type="button" disabled={off || !recruiter} onClick={() => setWriting("assign")} className={bad ? plain : main}>Assign to {toName}</button>;
     actions = <>{status === null ? assignBtn : status !== "ok" && goBtn}{status !== null && checkBtn}{rejectBtn(bad && status !== "ok" ? solidRed : danger)}{shareBtn(plain)}{detailsBtn(plain)}</>;
@@ -273,7 +273,7 @@ export default function NextStep({
           <button type="button" disabled={off} onClick={() => { void logCall({ outcome: "not_interested" }, "Saved: not interested."); onDeclined(); }} className={pillNo}><ThumbsDown className="h-4 w-4" /> Not interested</button>
           <button type="button" disabled={off} onClick={onReject} className={pillNo}><X className="h-4 w-4" /> Pass</button>
           {canDecide
-            ? <button type="button" disabled={off || !recruiter} onClick={() => setWriting("assign")} className={pillAsk}><Users className="h-4 w-4" /> Assign to {toName}</button>
+            ? <button type="button" disabled={off || !recruiter} onClick={() => setWriting("assign")} title={`${toName} takes over, calls, then shares, rejects or sends back to you`} className={pillAsk}><Users className="h-4 w-4" /> Assign to {toName}</button>
             : askBtnRound}
           {!needsAskNow && <button type="button" disabled={off} onClick={onShortlist} className={pillGo}><Check className="h-4 w-4" /> Shortlist</button>}
         </div>
@@ -285,20 +285,29 @@ export default function NextStep({
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
       {verdict && (
-        <div className={`space-y-2 rounded-xl p-3 ${verdict.tone === "bad" ? "bg-rose-50 dark:bg-rose-950/30" : verdict.tone === "good" ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-amber-50 dark:bg-amber-950/20"}`}>
-          <p className={`text-[15px] font-bold ${verdictTone}`}>{verdict.title}</p>
-          {(verdict.alert || verdict.checks.length > 0) && (
-            <ul aria-label="To check" className="flex flex-wrap gap-1.5">
-              {verdict.alert && <li className="w-full rounded-lg bg-rose-600 px-2.5 py-1.5 text-[13px] font-semibold leading-snug text-white">{verdict.alert}</li>}
-              {verdict.checks.map((x) => <li key={x} className="rounded-lg bg-white px-2 py-1 text-[13px] leading-snug text-slate-800 ring-1 ring-amber-300 dark:bg-slate-900 dark:text-slate-200 dark:ring-amber-800"><span aria-hidden className="mr-1 font-bold text-amber-600">!</span>{x}</li>)}
-            </ul>
-          )}
-          {verdict.good.length > 0 && (
-            <p className="text-[13px] leading-snug text-slate-700 dark:text-slate-300">
-              <span aria-hidden className="mr-1 font-bold text-emerald-600">✓</span>
-              {(allGood ? verdict.good : verdict.good.slice(0, 2)).join(" · ")}
-              {verdict.good.length > 2 && <button type="button" aria-expanded={allGood} onClick={() => setAllGood((v) => !v)} className="ml-1.5 font-semibold text-teal-700 hover:underline dark:text-teal-300">{allGood ? "Less" : `+${verdict.good.length - 2} more`}</button>}
-            </p>
+        <div className={`rounded-xl px-3.5 py-2.5 ${verdict.tone === "bad" ? "bg-rose-50 dark:bg-rose-950/30" : verdict.tone === "good" ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-amber-50 dark:bg-amber-950/20"}`}>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${verdict.tone === "bad" ? "bg-rose-500" : verdict.tone === "good" ? "bg-emerald-500" : "bg-amber-500"}`} />
+            <p className={`text-[15px] font-bold ${verdictTone}`}>{verdict.title}</p>
+            {(verdict.checks[0] ?? verdict.good[0]) && <span className="min-w-0 flex-1 truncate text-[13px] text-slate-600 dark:text-slate-300">{verdict.checks[0] ?? verdict.good[0]}</span>}
+            {verdict.checks.length + verdict.good.length > 1 && (
+              <button type="button" aria-expanded={why} onClick={() => setWhy((v) => !v)} className="ml-auto text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-300">
+                {why ? "Hide" : `Why · ${verdict.checks.length + verdict.good.length}`}
+              </button>
+            )}
+          </div>
+          {verdict.alert && <p className="mt-2 rounded-lg bg-rose-600 px-2.5 py-1.5 text-[13px] font-semibold leading-snug text-white">{verdict.alert}</p>}
+          {why && (
+            <div className="mt-2 space-y-2">
+              {verdict.checks.length > 0 && (
+                <ul aria-label="To check" className="flex flex-wrap gap-1.5">
+                  {verdict.checks.map((x) => <li key={x} className="rounded-lg bg-white px-2 py-1 text-[13px] leading-snug text-slate-800 ring-1 ring-amber-300 dark:bg-slate-900 dark:text-slate-200 dark:ring-amber-800"><span aria-hidden className="mr-1 font-bold text-amber-600">!</span>{x}</li>)}
+                </ul>
+              )}
+              {verdict.good.length > 0 && (
+                <p className="text-[13px] leading-snug text-slate-700 dark:text-slate-300"><span aria-hidden className="mr-1 font-bold text-emerald-600">✓</span>{verdict.good.join(" · ")}</p>
+              )}
+            </div>
           )}
         </div>
       )}
