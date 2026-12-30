@@ -6,6 +6,7 @@ import { isQuestion } from "./faq";
 import { firstEmail, introducedName, saysNew } from "./identity";
 import * as T from "./texts";
 import { roleInterest } from "./role-interest";
+import { timeFromReply, whenText } from "@/lib/voice/reply-schedule";
 import type { CandidateLite, Contact, Store } from "./store";
 
 // The rules for every WhatsApp message that comes in.
@@ -123,6 +124,25 @@ export async function handleInbound(env: EngineEnv, store: Store, io: Io, m: Inb
   const wantsStop = (m.type === "text" || m.type === "button") && m.text !== null && isStop(m.text);
   if (wantsStop) patch.opted_out = true;
 
+  // A reply that names a time ("call me at 3pm", "tomorrow morning") after a missed-call message books the call. It happens whether or not the
+  // assistant is switched on for this number; only the short confirmation depends on it.
+  if (m.type === "text" && m.text && identity.candidate && store.scheduleCallback && !wantsStop) {
+    const when = timeFromReply(m.text, new Date(env.nowMs));
+    const booked = when ? await store.scheduleCallback(identity.candidate.id, when, m.text).catch(() => null) : null;
+    if (when && booked) {
+      const may = env.enabled && (!env.allowlist || env.allowlist.includes(key)) && !contact.opted_out && !contact.bot_paused;
+      const reply = `Thank you. We will call you on ${whenText(when)}. If that time changes, just reply here.`;
+      if (may) {
+        const res = await io.send(m.phone.replace(/\D/g, ""), reply);
+        await store.logMessage({
+          candidate_id: identity.candidate.id, direction: "outbound", to_phone: m.phone.replace(/\D/g, ""), body_preview: reply,
+          status: res.ok ? "sent" : res.notConfigured ? "not_configured" : "failed", template_name: "bot:callback_booked", meta_message_id: res.ok ? res.id : null, error: res.ok ? null : res.error,
+        });
+      }
+      if (Object.keys(patch).length) await store.updateContact(key, patch);
+      return { action: "callback_booked", kind: contact.kind, replies: may ? [reply] : [] };
+    }
+  }
   // A tapped button on a role-opportunity message. "Yes" goes to a recruiter (the assistant must not
   // start questioning someone who just said they are interested); "Not now" is recorded and left alone.
   const tapped = m.type === "button" && m.text !== null ? m.text.trim().toLowerCase() : "";

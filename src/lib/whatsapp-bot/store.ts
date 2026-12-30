@@ -97,6 +97,12 @@ export interface Store {
   findFaqAnswer?(text: string): Promise<{ id: string; answer: string } | null>;
   /** A question the assistant could not answer, kept so a person can answer it once for everyone. */
   logUnansweredQuestion?(phoneKey: string, candidateId: string | null, text: string, reason: string | null): Promise<void>;
+  /**
+   * Someone who was just sent a missed-call message has named a time to be called. Books it: the voice agent rings again then (when
+   * its call is still open), and a call-back task is left for the recruiter either way. Returns null when there is nothing waiting for
+   * them to answer, so the message is treated as an ordinary reply.
+   */
+  scheduleCallback?(candidateId: string, when: Date, said: string): Promise<{ by: "agent" | "recruiter" } | null>;
   /** An employer has just written in. Tells the admin at once (bell and email), at most once every 12 hours per number. */
   alertEmployer?(phoneKey: string, name: string | null, text: string | null): Promise<void>;
 }
@@ -309,6 +315,45 @@ export function supabaseStore(admin: SupabaseClient): Store {
           bodyHtml: `<p style="margin:0 0 12px;">An employer just wrote to us on WhatsApp.</p><p style="margin:0 0 6px;"><b>${esc(who)}</b><br/>Phone: <a href="tel:${phone.replace(/\s/g, "")}">${phone}</a></p>${preview ? `<p style="margin:8px 0;color:#475569;">&ldquo;${esc(preview)}&rdquo;</p>` : ""}<p style="margin:16px 0 0;"><a href="${url}" style="color:#2563eb;">Open the chat</a></p>`,
         }),
       }).catch(() => {});
+    },
+    async scheduleCallback(candidateId, when, said) {
+      const days = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+      // Only someone who was just told we tried to reach them is answering that. Anyone else's message is an ordinary reply.
+      const [{ data: sent }, { data: voice }, { data: pending }] = await Promise.all([
+        admin.from("whatsapp_messages").select("id").eq("candidate_id", candidateId).eq("direction", "outbound").like("template_name", "missed_call%").gte("created_at", days(3)).limit(1),
+        admin.from("voice_calls").select("id, mandate_id, status, voice_campaigns(status, created_by)").eq("candidate_id", candidateId).gte("created_at", days(7)).order("created_at", { ascending: false }).limit(1),
+        admin.from("call_logs").select("id").eq("candidate_id", candidateId).eq("callback_done", false).not("callback_at", "is", null).gte("started_at", days(7)).limit(1),
+      ]);
+      const vc = ((voice ?? []) as unknown as { id: string; mandate_id: string; status: string; voice_campaigns: { status: string; created_by: string | null } | null }[])[0] ?? null;
+      if (!(sent ?? []).length && !(pending ?? []).length && !(vc && ["no_answer", "queued"].includes(vc.status))) return null;
+
+      // The voice agent rings again at that time when its call is still open; otherwise the recruiter owns the call-back.
+      const campaignLive = !!vc && ["approved", "running"].includes(vc.voice_campaigns?.status ?? "");
+      const byAgent = !!vc && ["no_answer", "queued"].includes(vc.status) && campaignLive;
+      if (vc && byAgent) {
+        await admin.from("voice_calls").update({ status: "queued", next_attempt_at: when.toISOString(), is_callback: true, applied_at: null, attempts: 0, skip_reason: null }).eq("id", vc.id);
+      }
+      let owner = vc?.voice_campaigns?.created_by ?? null;
+      if (!owner) {
+        const { data: last } = await admin.from("call_logs").select("recruiter_id").eq("candidate_id", candidateId).order("started_at", { ascending: false }).limit(1);
+        owner = (last?.[0] as { recruiter_id: string } | undefined)?.recruiter_id ?? null;
+      }
+      if (!owner) {
+        const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").limit(1);
+        owner = (admins?.[0] as { id: string } | undefined)?.id ?? null;
+      }
+      if (owner) {
+        const nice = when.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+        const nowIso = new Date().toISOString();
+        await admin.from("call_logs").insert({
+          candidate_id: candidateId, mandate_id: vc?.mandate_id ?? null, recruiter_id: owner, started_at: nowIso, finished_at: nowIso,
+          outcome: "no_answer", next_step: "callback",
+          // With the agent booked, the task is a safety net half an hour later; otherwise it is the call itself.
+          callback_at: new Date(when.getTime() + (byAgent ? 30 * 60_000 : 0)).toISOString(), callback_done: false,
+          note: `They replied on WhatsApp: "${said.replace(/\s+/g, " ").trim().slice(0, 120)}". ${byAgent ? `The voice agent will call at ${nice}.` : `Please call them at ${nice}.`}`, source: "whatsapp",
+        });
+      }
+      return { by: byAgent ? "agent" : "recruiter" };
     },
     async recordOpenToWork(candidateId, open) {
       await admin
