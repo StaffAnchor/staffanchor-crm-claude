@@ -40,6 +40,32 @@ const GAP_ASK: Record<GapKey, string> = {
   work_mode: "Do you prefer working from office, hybrid or remote?",
 };
 
+/**
+ * Names are often stored in capitals ("ATUL", "ECOMMERCE CONSULTANTS PRIVATE LIMITED"), and a voice engine may spell a
+ * capitalised word out letter by letter. Make them read like normal words before they are sent to the agent.
+ */
+function properCase(w: string): string {
+  return w.toLowerCase().replace(/(^|[-'’])([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
+}
+
+export function spokenFirstName(full: string | null): string {
+  const parts = (full ?? "").trim().split(/\s+/).filter(Boolean);
+  // Skip a leading initial such as "A." or "K" so the agent does not say a single letter.
+  const first = parts.find((x) => x.replace(/\./g, "").length >= 2) ?? "";
+  if (!first) return "there";
+  return first === first.toUpperCase() || first === first.toLowerCase() ? properCase(first) : first;
+}
+
+export function spokenCompany(name: string): string {
+  const n = name.trim();
+  // Only a name written entirely in capitals with several words is changed; a short acronym stays as it is.
+  if (!/[A-Z]/.test(n) || n !== n.toUpperCase() || !/\s/.test(n)) return n;
+  return n
+    .split(/\s+/)
+    .map((w) => (/^(AND|OF|THE|FOR)$/.test(w) ? w.toLowerCase() : w.length <= 3 ? w : properCase(w)))
+    .join(" ");
+}
+
 export function gapsFor(c: PlanCandidate): GapKey[] {
   const g: GapKey[] = [];
   if (c.current_fixed_ctc == null) g.push("current_ctc");
@@ -55,8 +81,8 @@ export function buildPlan(c: PlanCandidate, m: PlanMandate, nameCompany: boolean
   const gaps = gapsFor(c);
   // "Mumbai (MMR)" is said as "Mumbai".
   const cities = (m.cities ?? []).filter(Boolean).map((c) => c.replace(/\s*\(.*?\)\s*/g, " ").trim());
-  const firstName = (c.full_name ?? "").trim().split(/\s+/)[0] || "there";
-  const companyName = nameCompany && m.client_name ? m.client_name : null;
+  const firstName = spokenFirstName(c.full_name);
+  const companyName = nameCompany && m.client_name ? spokenCompany(m.client_name) : null;
   const where = cities.length ? ` in ${cities.join(" or ")}` : "";
   const roleLine = `a ${m.role_title} role${where}${companyName ? ` with ${companyName}` : ""}`;
   const opening = `Hello ${firstName}, this is StaffAnchor's assistant. This call may be recorded. You applied for ${roleLine}. Is this a good time for two minutes?`;
