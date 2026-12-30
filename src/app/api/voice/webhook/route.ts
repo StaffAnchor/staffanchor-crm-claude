@@ -8,6 +8,7 @@ import { applyVoiceOutcome } from "@/lib/voice/apply";
 import { callbackFromText, outcomeFromVars, type SarvamVars } from "@/lib/voice/sarvam";
 import { recordAiCall } from "@/lib/voice/ai-calls";
 import { runVoiceDispatch } from "@/lib/voice/dispatch";
+import { sendAutoMissedCall } from "@/lib/voice/missed-call";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -80,6 +81,24 @@ export async function POST(req: Request) {
   // A call nobody answered still counts as an attempt: leave the record the team and the refund check look for.
   if (aiKind && ev.status === "no_answer") {
     await recordAiCall(admin, { candidateId: call.candidate_id, mandateId: call.mandate_id, owner: call.voice_campaigns?.created_by ?? null, status: "no_answer", outcome: null, startedAt: ev.startedAt, endedAt: ev.endedAt }).catch(() => undefined);
+  }
+  // The unanswered-call ladder. First miss: a WhatsApp saying we tried. Last miss: a call-back task for the recruiter, so the person
+  // is not simply dropped after three tries.
+  if (ev.status === "no_answer") {
+    const first = call.attempts <= 1
+      ? await sendAutoMissedCall(admin, { candidateId: call.candidate_id, mandateId: call.mandate_id }).catch((e) => ({ sent: false, why: e instanceof Error ? e.message : "failed" }))
+      : { sent: false, why: "Only sent after the first missed call" };
+    await log(`No answer: WhatsApp ${first.sent ? "sent" : "not sent"} (${first.why})`, call.id);
+    const owner = call.voice_campaigns?.created_by;
+    if (owner && call.attempts >= MAX_ATTEMPTS) {
+      const when = clampToWindow(new Date(Date.now() + 24 * 3_600_000));
+      await admin.from("call_logs").insert({
+        candidate_id: call.candidate_id, mandate_id: call.mandate_id, recruiter_id: owner,
+        started_at: ev.startedAt ?? new Date().toISOString(), finished_at: ev.endedAt ?? new Date().toISOString(),
+        outcome: "no_answer", next_step: "callback", callback_at: when.toISOString(), callback_done: false,
+        note: `AI recruiter tried ${call.attempts} times and nobody answered${first.sent ? ", and a WhatsApp was sent earlier" : ""}. Please call them yourself.`, source: "voice_agent",
+      }).then(undefined, () => undefined);
+    }
   }
   const running = call.voice_campaigns && ["approved", "running"].includes(call.voice_campaigns.status);
   // Structured result from the agent itself: no transcript reading needed.

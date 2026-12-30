@@ -73,6 +73,9 @@ export async function updateSession(request: NextRequest) {
     // WHATSAPP_VERIFY_TOKEN on the GET handshake; same class of bug as
     // the two routes above, exempted up front this time.
     request.nextUrl.pathname.startsWith("/api/whatsapp/webhook") ||
+    // The voice provider reports each finished call here with no staff cookie; the route checks its own shared secret. It was
+    // missing from this list, so every result was sent to the login page and no call result ever reached the CRM.
+    request.nextUrl.pathname === "/api/voice/webhook" ||
     // Client contacts requesting/verifying a shortlist-link access code have
     // no staff cookie either -- these authorize themselves (client_contacts
     // membership check + the code itself), same class of bug again.
