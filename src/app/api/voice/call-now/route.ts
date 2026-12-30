@@ -31,8 +31,19 @@ export async function POST(req: Request) {
   const contact = await loadContactInfo(who.admin, b.mandateId!, callable);
   const sourced = callable.filter((id) => !contact.get(id)?.applied).length;
 
-  if (b.dryRun) return NextResponse.json({ ok: true, willCall: callable.length, applied: callable.length - sourced, sourced, skipped });
+  // People who are not in this role's pipeline yet (for example from Matches or Smart). Calling them adds them, so the result has a home.
+  const { data: existing } = await who.admin.from("candidate_mandate_links").select("candidate_id").eq("mandate_id", b.mandateId!).in("candidate_id", callable.length ? callable : [ids[0]]);
+  const inRole = new Set(((existing ?? []) as { candidate_id: string }[]).map((l) => l.candidate_id));
+  const toAdd = callable.filter((id) => !inRole.has(id));
+
+  if (b.dryRun) return NextResponse.json({ ok: true, willCall: callable.length, applied: callable.length - sourced, sourced, notInPipeline: toAdd.length, skipped });
   if (callable.length === 0) return NextResponse.json({ error: "Nobody here can be called: no usable phone number or they asked not to be called." }, { status: 400 });
+
+  // Put them in the pipeline first, as the person who pressed Call, so the call result shows up on the role.
+  for (const id of toAdd) {
+    const { error } = await who.admin.from("candidate_mandate_links").insert({ candidate_id: id, mandate_id: b.mandateId!, added_by: who.userId, match_source: "ai_call", matched_at: new Date().toISOString() });
+    if (error && !/duplicate|unique/i.test(error.message)) console.error("Could not add to pipeline before the AI call", error.message);
+  }
 
   let failed = 0;
   let first: string | null = null;
