@@ -36,10 +36,11 @@ export default function ViewAsBar({ people, current }: { people: { id: string; n
     );
   }
   if (!people.length) return null;
+  // Invisible until the pointer or keyboard focus reaches it, so a screen shown to a client has nothing on it.
   return (
     <div className="fixed left-1/2 top-2.5 z-[60] hidden -translate-x-1/2 items-center gap-2 md:flex">
       {people.map((p) => (
-        <button key={p.id} type="button" onClick={() => look(p.id)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+        <button key={p.id} type="button" onClick={() => look(p.id)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-600 opacity-0 transition-opacity hover:bg-slate-50 hover:opacity-100 focus-visible:opacity-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
           <Eye className="h-3.5 w-3.5" aria-hidden /> View as {p.name}
         </button>
       ))}
