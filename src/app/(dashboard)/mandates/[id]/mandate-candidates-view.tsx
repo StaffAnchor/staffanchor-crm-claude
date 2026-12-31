@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { AiCallInfo } from "@/lib/voice/ai-call-info";
 import { isYourTurn, wasAsked, wasAssigned } from "@/lib/needs-ok";
 import { stageLook } from "@/lib/stage-look";
 import Link from "next/link";
@@ -32,6 +33,7 @@ export default function MandateCandidatesView({
   resumeSignedUrlByCandidate = {},
   voiceByCandidate = {},
   waVoiceByCandidate = {},
+  aiCallByCandidate = {},
   claimsByCandidate = {},
   paidByCandidate = {},
   callBackByCandidate = {},
@@ -73,6 +75,7 @@ export default function MandateCandidatesView({
   // Per-candidate voice note added when they applied (signed audio link plus an English transcript).
   voiceByCandidate?: Record<string, { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }>;
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
+  aiCallByCandidate?: Record<string, AiCallInfo>;
   // Per-candidate open "Flag for call" request (if any), so the flag button
   // can render a persistent "Flagged to X" state instead of always
   // reverting to the static "Flag for call" label.
@@ -379,6 +382,7 @@ export default function MandateCandidatesView({
         resumeSignedUrlByCandidate={resumeSignedUrlByCandidate}
         voiceByCandidate={voiceByCandidate}
         waVoiceByCandidate={waVoiceByCandidate}
+        aiCallByCandidate={aiCallByCandidate}
         claimsByCandidate={claimsByCandidate}
         paidByCandidate={paidByCandidate}
         callBackByCandidate={callBackByCandidate}

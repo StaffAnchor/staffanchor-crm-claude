@@ -18,6 +18,8 @@ import type { MandateScreeningContext } from "./mandate-screening-panel";
 import type { ApplicationAnswer } from "./application-answers-quick-view";
 import MandateRejectModal from "./mandate-reject-modal";
 import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
+import { AI_CALL_CHIP, type AiCallInfo } from "@/lib/voice/ai-call-info";
+import AiCallCard from "./ai-call-card";
 import NextStep, { ReviewHistory } from "./next-step";
 import { JOURNEY, stageLook } from "@/lib/stage-look";
 import { wasAssigned, isYourTurn, okCls, turnText, type Reviewer } from "@/lib/needs-ok";
@@ -122,6 +124,7 @@ export default function MandateCandidatesCards({
   resumeSignedUrlByCandidate = {},
   voiceByCandidate = {},
   waVoiceByCandidate = {},
+  aiCallByCandidate = {},
   claimsByCandidate = {},
   paidByCandidate = {},
   callBackByCandidate = {},
@@ -158,6 +161,7 @@ export default function MandateCandidatesCards({
   resumeSignedUrlByCandidate?: Record<string, string>;
   voiceByCandidate?: Record<string, { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }>;
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
+  aiCallByCandidate?: Record<string, AiCallInfo>;
   claimsByCandidate?: Record<string, ClaimInfo>;
   paidByCandidate?: Record<string, PaidCall>;
   // When the last call ended in "call later", the time promised.
@@ -484,6 +488,7 @@ export default function MandateCandidatesCards({
                 <span className="truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{tidyName(c.full_name)}</span>
                 {!l.viewed_at && ["sourced", "screened"].includes(l.stage) && <span className="h-2 w-2 shrink-0 self-center rounded-full bg-teal-600" title="Not opened yet" aria-label="Not opened yet" />}
                 {(voiceByCandidate[c.id] || waVoiceByCandidate[c.id]) && <span className="shrink-0 self-center"><VoiceChip title={voiceByCandidate[c.id] ? "Added a voice note with an application" : "Sent a voice note on WhatsApp"} /></span>}
+                {aiCallByCandidate[c.id] && <span className={`shrink-0 self-center rounded-full px-2 py-0.5 text-[12px] font-semibold ${AI_CALL_CHIP[aiCallByCandidate[c.id].state].cls}`} title="The AI recruiter's latest call to this person for this role">{AI_CALL_CHIP[aiCallByCandidate[c.id].state].text}</span>}
               </span>
               <span className="shrink-0 text-[12px] text-slate-400" title={l.created_at ? `Added ${new Date(l.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}` : undefined}>{l.origin === "applied" ? "Applied" : "Added"} {ago(l.created_at)}</span>
             </span>
@@ -688,6 +693,7 @@ export default function MandateCandidatesCards({
             />
           )}
           {!canAct && claimsByCandidate[c.id]?.claims.length ? <p className="text-[13px] text-slate-500"><ClaimChip info={claimsByCandidate[c.id]} mandateId={mandateId} /></p> : null}
+          {aiCallByCandidate[c.id] && <AiCallCard info={aiCallByCandidate[c.id]} />}
           <KeyFacts l={l} voice={voice} wa={waVoiceByCandidate[c.id]} />
           {!canAct && !!l.ok_thread?.length && (
             <div className="space-y-2">

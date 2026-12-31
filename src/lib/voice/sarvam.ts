@@ -72,6 +72,15 @@ function findKey(node: unknown, keys: string[], depth = 0): string | undefined {
   return undefined;
 }
 
+/** A time as an ISO string. A plain "YYYY-MM-DD HH:mm:ss" with no zone is India time, which is what Sarvam reports. */
+function isoTime(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const t = raw.trim();
+  const plain = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/.exec(t);
+  const ms = Date.parse(plain ? `${plain[1]}T${plain[2]}${plain[2].length === 5 ? ":00" : ""}+05:30` : t);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -96,6 +105,9 @@ export function parseSarvamCallEnd(body: unknown): SarvamEvent | null {
   let status: NormalizedEvent["status"] = "completed";
   if (/no.?answer|not.?connected|unanswered|^busy$/.test(connectivity) || /no.?answer|busy|unreachable/.test(failure)) status = "no_answer";
   else if (/fail|error/.test(connectivity) && !vars) status = "failed";
+  // Sarvam writes the start as local India time without a zone, for example "2026-12-31 12:07:11". An explicit ISO time wins.
+  const startIso = isoTime(findKey(body, ["start_datetime_iso", "started_at", "start_datetime"]));
+  const endIso = isoTime(findKey(body, ["end_datetime_iso", "ended_at", "end_datetime"])) ?? (startIso && Number.isFinite(duration) ? new Date(new Date(startIso).getTime() + duration * 1000).toISOString() : undefined);
   return {
     providerCallId,
     callId: ident && UUID.test(ident) ? ident : undefined,
@@ -104,8 +116,8 @@ export function parseSarvamCallEnd(body: unknown): SarvamEvent | null {
     transcript: transcriptFromTurns || findKey(body, ["transcript_text", "transcript"]),
     failure: failure || undefined,
     recordingUrl: findKey(body, ["audio_url", "recording_url"]),
-    startedAt: findKey(body, ["start_datetime_iso", "started_at"]),
-    endedAt: findKey(body, ["end_datetime_iso", "ended_at"]),
+    startedAt: startIso,
+    endedAt: endIso,
     vars: vars ? (Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, str(v) ?? ""])) as SarvamVars) : undefined,
   };
 }

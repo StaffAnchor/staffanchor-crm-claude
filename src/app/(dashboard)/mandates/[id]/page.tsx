@@ -20,6 +20,7 @@ import BestMatchesPanel from "./best-matches-panel";
 import { passReasonLabel } from "@/lib/pass-reasons";
 import VoiceAgentTab from "./voice-agent-tab";
 import AiCallFeedback from "./ai-call-feedback";
+import { aiCallsByCandidate, type AiCallInfo } from "@/lib/voice/ai-call-info";
 import { recordTiming } from "@/lib/page-timing";
 import { type NextActionItem } from "@/components/next-action";
 import RolePlaybook from "./role-playbook";
@@ -239,6 +240,19 @@ export default async function MandateDetailPage({
   for (const v of voiceRows ?? []) {
     const url = voiceUrlByPath[v.audio_path as string];
     if (url) voiceByCandidate[v.candidate_id as string] = { url, seconds: (v.seconds as number | null) ?? null, transcript: (v.transcript_en as string | null) ?? null, at: v.created_at as string, thisRole: true, role: null };
+  }
+  // The latest AI call to each person on this role, for the chip on their row and the card on their profile.
+  let aiCallByCandidate: Record<string, AiCallInfo> = {};
+  try {
+    const { data: aiRows } = await supabase
+      .from("voice_calls")
+      .select("candidate_id, status, created_at, started_at, last_attempt_at, duration_s, attempts, outcome")
+      .eq("mandate_id", id)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    aiCallByCandidate = aiCallsByCandidate((aiRows ?? []) as Parameters<typeof aiCallsByCandidate>[0]);
+  } catch (e) {
+    console.error("AI call status failed", e);
   }
   const waVoiceByCandidate: Record<string, { id: string; at: string; count: number }> = {};
   for (const w of (waVoiceRows ?? []) as { id: string; candidate_id: string; created_at: string }[]) {
@@ -646,6 +660,7 @@ export default async function MandateDetailPage({
           resumeSignedUrlByCandidate={resumeSignedUrlByCandidate}
           voiceByCandidate={voiceByCandidate}
           waVoiceByCandidate={waVoiceByCandidate}
+          aiCallByCandidate={aiCallByCandidate}
           flaggedCallByCandidate={flaggedCallByCandidate}
           claimsByCandidate={claimsByCandidate}
           paidByCandidate={paidByCandidate}
