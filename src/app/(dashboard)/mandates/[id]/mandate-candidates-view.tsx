@@ -34,6 +34,7 @@ export default function MandateCandidatesView({
   voiceByCandidate = {},
   waVoiceByCandidate = {},
   aiCallByCandidate = {},
+  savedCallByCandidate = {},
   claimsByCandidate = {},
   paidByCandidate = {},
   callBackByCandidate = {},
@@ -76,6 +77,7 @@ export default function MandateCandidatesView({
   voiceByCandidate?: Record<string, { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }>;
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
   aiCallByCandidate?: Record<string, AiCallInfo>;
+  savedCallByCandidate?: Record<string, string>;
   // Per-candidate open "Flag for call" request (if any), so the flag button
   // can render a persistent "Flagged to X" state instead of always
   // reverting to the static "Flag for call" label.
@@ -383,6 +385,7 @@ export default function MandateCandidatesView({
         voiceByCandidate={voiceByCandidate}
         waVoiceByCandidate={waVoiceByCandidate}
         aiCallByCandidate={aiCallByCandidate}
+        savedCallByCandidate={savedCallByCandidate}
         claimsByCandidate={claimsByCandidate}
         paidByCandidate={paidByCandidate}
         callBackByCandidate={callBackByCandidate}

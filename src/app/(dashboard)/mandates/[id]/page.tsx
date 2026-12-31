@@ -21,6 +21,7 @@ import { passReasonLabel } from "@/lib/pass-reasons";
 import VoiceAgentTab from "./voice-agent-tab";
 import AiCallFeedback from "./ai-call-feedback";
 import { aiCallsByCandidate, type AiCallInfo } from "@/lib/voice/ai-call-info";
+import { savedCallNotes } from "@/lib/saved-calls";
 import { recordTiming } from "@/lib/page-timing";
 import { type NextActionItem } from "@/components/next-action";
 import RolePlaybook from "./role-playbook";
@@ -254,6 +255,8 @@ export default async function MandateDetailPage({
   } catch (e) {
     console.error("AI call status failed", e);
   }
+  // Calls this person already saved today, so the note box shows "Call saved today" after a reload too.
+  const savedCallByCandidate = await savedCallNotes(supabase, viewerProfile?.id, Array.from(pipelinePeople));
   const waVoiceByCandidate: Record<string, { id: string; at: string; count: number }> = {};
   for (const w of (waVoiceRows ?? []) as { id: string; candidate_id: string; created_at: string }[]) {
     const cur = waVoiceByCandidate[w.candidate_id];
@@ -661,6 +664,7 @@ export default async function MandateDetailPage({
           voiceByCandidate={voiceByCandidate}
           waVoiceByCandidate={waVoiceByCandidate}
           aiCallByCandidate={aiCallByCandidate}
+          savedCallByCandidate={savedCallByCandidate}
           flaggedCallByCandidate={flaggedCallByCandidate}
           claimsByCandidate={claimsByCandidate}
           paidByCandidate={paidByCandidate}

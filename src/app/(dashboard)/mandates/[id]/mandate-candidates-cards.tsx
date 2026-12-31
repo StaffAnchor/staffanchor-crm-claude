@@ -125,6 +125,7 @@ export default function MandateCandidatesCards({
   voiceByCandidate = {},
   waVoiceByCandidate = {},
   aiCallByCandidate = {},
+  savedCallByCandidate = {},
   claimsByCandidate = {},
   paidByCandidate = {},
   callBackByCandidate = {},
@@ -162,6 +163,8 @@ export default function MandateCandidatesCards({
   voiceByCandidate?: Record<string, { url: string; seconds: number | null; transcript: string | null; at: string; thisRole: boolean; role: string | null }>;
   waVoiceByCandidate?: Record<string, { id: string; at: string; count: number }>;
   aiCallByCandidate?: Record<string, AiCallInfo>;
+  /** Calls this person already saved in the last day (candidate id → note), loaded with the page so a reload remembers them. */
+  savedCallByCandidate?: Record<string, string>;
   claimsByCandidate?: Record<string, ClaimInfo>;
   paidByCandidate?: Record<string, PaidCall>;
   // When the last call ended in "call later", the time promised.
@@ -173,8 +176,8 @@ export default function MandateCandidatesCards({
   const [rows, setRows] = useState(initialRows);
   // One note per person, shared by the Overview "On the call" block and the Call & details tab, so a call is written up once.
   const [callNotes, setCallNotes] = useState<Record<string, string>>({});
-  // Lasts until the page is reloaded; the server also only accepts "add to the call" when that person saved a call in the last day.
-  const [savedCalls, setSavedCalls] = useState<Record<string, string>>({});
+  // Starts from the calls already saved today (loaded with the page) and grows as calls are saved here; the server accepts "add to the call" for the same last-24-hours window.
+  const [savedCalls, setSavedCalls] = useState<Record<string, string>>(savedCallByCandidate);
   const savedNoteOf = (cid: string) => savedCalls[cid] ?? null;
   const sharedNoteFor = (cid: string) => ({
     note: callNotes[cid] ?? "",
