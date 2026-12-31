@@ -36,6 +36,8 @@ type Body = {
   messageOk?: boolean | null;
   openness?: string | null;
   note?: string | null;
+  // Adds to a call this person already saved today (same recruiter): fills in more details without a new note or a second call.
+  sameCall?: boolean;
   callBackAt?: string | null;
   tier?: string | null;
   offer?: { inHand?: boolean; ctc?: number | null } | null;
@@ -66,7 +68,24 @@ export async function POST(req: Request) {
   const outcome = body.outcome as Outcome;
   if (!UUID.test(id) || !OUTCOMES.includes(outcome)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
 
-  if (outcome === "reached" && (typeof body.note !== "string" || body.note.trim().length < MIN_NOTE)) {
+  const same = body.sameCall === true && outcome === "reached";
+  // Continuing a call needs a call already saved today by this person; otherwise it is a new call and needs its note.
+  let recentCall: { id: string; fields_filled: string[] | null } | null = null;
+  if (same) {
+    const { data: recent } = await supabase
+      .from("call_log")
+      .select("id, fields_filled")
+      .eq("candidate_id", id)
+      .eq("caller_id", user.id)
+      .eq("outcome", "reached")
+      .gte("created_at", new Date(Date.now() - DAY).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!recent) return NextResponse.json({ ok: false, error: "There is no call saved today to add this to. Write a few words about what you discussed and save the call." }, { status: 400 });
+    recentCall = recent as { id: string; fields_filled: string[] | null };
+  }
+  if (outcome === "reached" && !same && (typeof body.note !== "string" || body.note.trim().length < MIN_NOTE)) {
     return NextResponse.json({ ok: false, error: "Write a few words about what you discussed before saving the call, rough is fine: what they want, what they will not accept, anything to remember." }, { status: 400 });
   }
 
@@ -215,7 +234,7 @@ export async function POST(req: Request) {
       );
     }
   }
-  const note = typeof body.note === "string" ? body.note.trim().slice(0, 4000) : "";
+  const note = same ? "" : typeof body.note === "string" ? body.note.trim().slice(0, 4000) : "";
   // "After the call": the same reading the profile page does. The note fills any detail still blank (never overwriting
   // what was just typed above), saves ratings it supports, sets the Talent Pool verdict, and logs the call; then the
   // client brief is rewritten and strong people are matched against open roles. Other outcomes keep a plain note.
@@ -242,7 +261,10 @@ export async function POST(req: Request) {
   }
 
   const callBackAt = outcome === "call_later" && body.callBackAt && !Number.isNaN(Date.parse(body.callBackAt)) ? new Date(body.callBackAt).toISOString() : null;
-  const { error: logError } = await supabase.from("call_log").insert({ candidate_id: id, caller_id: user.id, outcome, note: note || null, call_back_at: callBackAt, fields_filled: filled });
+  // A continued call adds its details to the call already logged instead of making a second entry.
+  const { error: logError } = recentCall
+    ? await supabase.from("call_log").update({ fields_filled: Array.from(new Set([...(recentCall.fields_filled ?? []), ...filled])) }).eq("id", recentCall.id)
+    : await supabase.from("call_log").insert({ candidate_id: id, caller_id: user.id, outcome, note: note || null, call_back_at: callBackAt, fields_filled: filled });
   if (logError) return NextResponse.json({ ok: false, error: `Saved the profile, but couldn't log the call: ${logError.message}` }, { status: 500 });
   if (outcome === "reached" || outcome === "call_later" || outcome === "no_answer") await autoClaim(supabase, user.id, id);
   let missedMessage: { sent: boolean; why: string } | null = null;
@@ -250,7 +272,7 @@ export async function POST(req: Request) {
     missedMessage = await missedCallAfterHuman(id, body.mandateId);
     await supabase.from("audit_log").insert({ actor: user.id, action: "missed_call_whatsapp", entity: "candidate", entity_id: id, detail: { by: "human", mandate_id: body.mandateId, ...missedMessage } });
   }
-  await supabase.from("audit_log").insert({ actor: user.id, action: "call_logged", entity: "candidate", entity_id: id, detail: { outcome, filled, communication: communication ?? null, openness: body.openness ?? null } });
+  await supabase.from("audit_log").insert({ actor: user.id, action: recentCall ? "call_updated" : "call_logged", entity: "candidate", entity_id: id, detail: { outcome, filled, communication: communication ?? null, openness: body.openness ?? null } });
 
   // What is still not on the profile after this call, so the recruiter can finish it while the person is fresh in mind.
   let stillMissing: string[] | undefined;

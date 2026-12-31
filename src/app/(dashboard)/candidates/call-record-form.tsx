@@ -136,6 +136,15 @@ const selectMissing = "w-full rounded-lg border border-amber-300 bg-white px-2.5
 const select = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[14px] dark:border-slate-700 dark:bg-slate-900";
 const num = (v: number | string | null | undefined) => (v !== null && v !== undefined && v !== "" && Number(v) > 0 ? String(Number(v)) : "");
 
+/** A note that lives outside the form, so the role page's two call forms share one box and one call. */
+export type SharedNote = {
+  note: string;
+  setNote: (v: string | ((n: string) => string)) => void;
+  /** The note of a call already saved today. While set, the form adds to that call and asks for no new note. */
+  saved: string | null;
+  onSaved: (note: string) => void;
+};
+
 export default function CallRecordForm({
   p,
   onDone,
@@ -144,8 +153,10 @@ export default function CallRecordForm({
   roleCluster = null,
   role = null,
   initial = null,
+  shared = null,
 }: {
   p: CallFormPerson;
+  shared?: SharedNote | null;
   /** What the last call recorded (ratings and quick-tap answers), so a candidate who was already called starts from those answers, not a blank form. */
   initial?: { ratings?: Partial<Record<JudgmentKey, string>>; segment?: Record<string, unknown> } | null;
   /** Set when the call is for one role: the role's questions (interested, each must-have) become part of this same form and are saved with it. */
@@ -225,7 +236,11 @@ export default function CallRecordForm({
   const [certifications, setCertifications] = useState(sStr("certifications"));
   const [canMessage, setCanMessage] = useState("");
   const [openness, setOpenness] = useState("");
-  const [note, setNote] = useState("");
+  const [ownNote, setOwnNote] = useState("");
+  const note = shared ? shared.note : ownNote;
+  const setNote = shared ? shared.setNote : setOwnNote;
+  // A call already saved today: more details are added to it, with no new note and no second call.
+  const continuing = !!shared?.saved;
   // The read-back: what the system will remember from the note, shown before the call is saved.
   type ReadBack = { summary: string; wants: string[]; dealbreakers: string[]; strengths: string[]; concerns: string[] };
   const [readBack, setReadBack] = useState<ReadBack | null>(null);
@@ -347,6 +362,11 @@ export default function CallRecordForm({
 
   // "Spoke to them": the note is required, and the person sees what will be remembered before the call is saved.
   async function saveSpoke() {
+    if (continuing) {
+      const roleIssue = rf.validate();
+      if (roleIssue) return setError(roleIssue);
+      return log("reached", { sameCall: true });
+    }
     if (note.trim().length < MIN_NOTE) {
       setError("Write a few words about what you discussed, rough is fine: what they want, what they will not accept, anything to remember.");
       return;
@@ -422,6 +442,7 @@ export default function CallRecordForm({
           concerns: (d.debrief?.concerns as string[] | undefined) ?? [],
           reading: d.reading === true,
         });
+        if (outcome === "reached" && extra.sameCall !== true) shared?.onSaved(note.trim());
         if (mode === "profile") {
           setOpenness("");
           setNote("");
@@ -703,6 +724,13 @@ export default function CallRecordForm({
       </div>
 
       <div>
+        {continuing ? (
+          <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-3 text-[13px] text-slate-700 dark:border-teal-900 dark:bg-teal-950/20 dark:text-slate-200">
+            <p className="font-semibold text-teal-900 dark:text-teal-200">Call saved today. Your note:</p>
+            <p className="mt-1 whitespace-pre-wrap">{shared?.saved}</p>
+            <p className="mt-1.5 text-[12px] text-slate-500">What you fill in below is added to that call. No new note is needed.</p>
+          </div>
+        ) : (
         <Field label="What did you discuss? Rough is fine: what they want, what they will not accept, anything to remember">
           <textarea
             value={note}
@@ -746,6 +774,7 @@ export default function CallRecordForm({
             ))}
           </div>
         </Field>
+        )}
 
       </div>
 
@@ -754,7 +783,7 @@ export default function CallRecordForm({
         {error && <p className="text-[13px] font-medium text-rose-600">{error}</p>}
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" disabled={!!busy || reading} onClick={() => void saveSpoke()} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
-            <Check className="h-4 w-4" /> {busy === "reached" ? "Saving…" : reading ? "Reading your note…" : readBack ? (desk ? "Looks right: save and next" : "Looks right: save the call") : desk ? "Spoke: read my note" : "Save the call: read my note"}
+            <Check className="h-4 w-4" /> {busy === "reached" ? "Saving…" : continuing ? "Save these details" : reading ? "Reading your note…" : readBack ? (desk ? "Looks right: save and next" : "Looks right: save the call") : desk ? "Spoke: read my note" : "Save the call: read my note"}
           </button>
           <button type="button" disabled={!!busy} onClick={() => log("no_answer")} className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-[14px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
             {busy === "no_answer" ? "Saving…" : "No answer"}

@@ -171,6 +171,17 @@ export default function MandateCandidatesCards({
   const router = useRouter();
   const supabase = createClient();
   const [rows, setRows] = useState(initialRows);
+  // One note per person, shared by the Overview "On the call" block and the Call & details tab, so a call is written up once.
+  const [callNotes, setCallNotes] = useState<Record<string, string>>({});
+  // Lasts until the page is reloaded; the server also only accepts "add to the call" when that person saved a call in the last day.
+  const [savedCalls, setSavedCalls] = useState<Record<string, string>>({});
+  const savedNoteOf = (cid: string) => savedCalls[cid] ?? null;
+  const sharedNoteFor = (cid: string) => ({
+    note: callNotes[cid] ?? "",
+    setNote: (v: string | ((n: string) => string)) => setCallNotes((prev) => ({ ...prev, [cid]: typeof v === "function" ? v(prev[cid] ?? "") : v })),
+    saved: savedNoteOf(cid),
+    onSaved: (n: string) => setSavedCalls((prev) => ({ ...prev, [cid]: n })),
+  });
   const [seen, setSeen] = useState(initialRows);
   if (seen !== initialRows) {
     setSeen(initialRows);
@@ -749,6 +760,10 @@ export default function MandateCandidatesCards({
                           mandateId={mandateId}
                           blockers={left}
                           aiFilled={aiFilledOf(c.segment_data)}
+                          note={callNotes[c.id] ?? ""}
+                          onNote={(v) => sharedNoteFor(c.id).setNote(v)}
+                          savedNote={savedNoteOf(c.id)}
+                          onCallSaved={(n) => sharedNoteFor(c.id).onSaved(n)}
                           onOpenDetails={() => setTab("details")}
                           onSaved={async (saved) => {
                             setRows((prev) => prev.map((r) => (r.candidate.id === c.id ? { ...r, candidate: { ...r.candidate, ...(saved as Partial<MandateCandidateRow["candidate"]>) } } : r)));
@@ -880,6 +895,7 @@ export default function MandateCandidatesCards({
                 candidateId={c.id}
                 blockers={readiness[l.id] ?? []}
                 onRecheck={async () => { await refreshReadiness([l.id]); router.refresh(); }}
+                sharedNote={sharedNoteFor(c.id)}
               />
             </div>
           )}

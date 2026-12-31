@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import CallRecordForm, { type CallFormPerson } from "../../candidates/call-record-form";
+import CallRecordForm, { type CallFormPerson, type SharedNote } from "../../candidates/call-record-form";
 
 // Said they are open to roles in the last 90 days (the same window the top tier uses).
 const openFresh = (iso: unknown) => !!iso && Date.now() - new Date(String(iso)).getTime() < 90 * 86_400_000;
@@ -23,10 +23,12 @@ type PanelProps = {
   candidateId: string;
   blockers: string[];
   onRecheck: () => Promise<void>;
+  /** One note shared with the Overview tab, so the call is written up once. */
+  sharedNote?: SharedNote | null;
 };
 
 /** Everything needed to fill in a call and the details for one person on one role. Used inside the window and inline in the split view. */
-export function ConfirmDetailsPanel({ roleCluster = null, mandateContext, linkId, mandateId, candidateId, blockers, onRecheck }: PanelProps) {
+export function ConfirmDetailsPanel({ roleCluster = null, mandateContext, linkId, mandateId, candidateId, blockers, onRecheck, sharedNote = null }: PanelProps) {
   const supabase = createClient();
   const [candidate, setCandidate] = useState<Record<string, unknown> | null>(null);
   const [questionsOpen, setQuestionsOpen] = useState(false);
@@ -87,6 +89,7 @@ export function ConfirmDetailsPanel({ roleCluster = null, mandateContext, linkId
             offer_ctc: Number((candidate.segment_data as { offer_ctc?: unknown } | null)?.offer_ctc) || null,
           }}
           mode="profile"
+          shared={sharedNote}
           roleCluster={roleCluster}
           role={{ linkId, mandateId }}
           onDone={async () => {

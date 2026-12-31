@@ -33,6 +33,10 @@ export default function StillNeeded({
   mandateId,
   blockers,
   aiFilled = [],
+  note,
+  onNote,
+  savedNote = null,
+  onCallSaved,
   onSaved,
   onOpenDetails,
 }: {
@@ -40,11 +44,16 @@ export default function StillNeeded({
   mandateId: string;
   blockers: string[];
   aiFilled?: string[];
+  /** The one note for this call, shared with the Call & details tab. */
+  note: string;
+  onNote: (v: string) => void;
+  /** The note of a call already saved today: more answers are added to that call with no new note. */
+  savedNote?: string | null;
+  onCallSaved: (note: string) => void;
   onSaved: (saved: Record<string, string | number>) => void | Promise<void>;
   onOpenDetails: () => void;
 }) {
   const [vals, setVals] = useState<Record<string, string>>({});
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +68,7 @@ export default function StillNeeded({
 
   async function save() {
     setError(null);
-    if (note.trim().length < MIN_NOTE) return setError("Add a few words about what you discussed, a short sentence is enough. It is remembered for next time.");
+    if (!savedNote && note.trim().length < MIN_NOTE) return setError("Add a few words about what you discussed, a short sentence is enough. It is remembered for next time.");
     setBusy(true);
     const fields: Record<string, string> = {};
     for (const d of shown) if (vals[d.key]?.trim()) fields[d.key] = vals[d.key].trim();
@@ -67,13 +76,16 @@ export default function StillNeeded({
       const res = await fetch("/api/calls/log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ candidateId, mandateId, outcome: "reached", fields, note: note.trim(), ratings: {}, segment: {} }),
+        body: JSON.stringify(savedNote ? { candidateId, mandateId, outcome: "reached", sameCall: true, fields, ratings: {}, segment: {} } : { candidateId, mandateId, outcome: "reached", fields, note: note.trim(), ratings: {}, segment: {} }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.ok) return setError(d.error ?? "That did not save. Try again.");
       const saved: Record<string, string | number> = {};
       for (const [k, v] of Object.entries(fields)) saved[k] = ["current_fixed_ctc", "expected_fixed_ctc", "total_experience_years"].includes(k) ? Number(v) : v;
-      setNote("");
+      if (!savedNote) {
+        onCallSaved(note.trim());
+        onNote("");
+      }
       setVals({});
       await onSaved(saved);
     } catch {
@@ -142,19 +154,25 @@ export default function StillNeeded({
       )}
       {canSave && (
         <div className="mt-3 space-y-2">
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-            placeholder="What did you discuss? A few words, e.g. wants a team lead role, 30 days notice, fine with Noida"
-            aria-label="What you discussed"
-            className="w-full rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-[13px] dark:border-slate-700"
-          />
+          {savedNote ? (
+            <p className="rounded-lg bg-teal-50/60 px-2.5 py-1.5 text-[13px] text-slate-700 dark:bg-teal-950/20 dark:text-slate-200">
+              <span className="font-semibold text-teal-900 dark:text-teal-200">Call saved today.</span> Your note: {savedNote}
+            </p>
+          ) : (
+            <textarea
+              value={note}
+              onChange={(e) => onNote(e.target.value)}
+              rows={2}
+              placeholder="What did you discuss? A few words, e.g. wants a team lead role, 30 days notice, fine with Noida"
+              aria-label="What you discussed"
+              className="w-full rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-[13px] dark:border-slate-700"
+            />
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => void save()} disabled={busy} className="inline-flex h-8 items-center rounded-full bg-teal-600 px-4 text-[13px] font-semibold text-white hover:bg-teal-700 disabled:opacity-60">
-              {busy ? "Saving…" : "Save call"}
+              {busy ? "Saving…" : savedNote ? "Save these answers" : "Save call"}
             </button>
-            <span className="text-[12px] text-slate-500">Saves these answers and marks the call done.</span>
+            <span className="text-[12px] text-slate-500">{savedNote ? "Adds these answers to the call you saved." : "Saves these answers and marks the call done."}</span>
           </div>
           {error && <p className="text-[13px] text-rose-600" role="alert">{error}</p>}
         </div>
