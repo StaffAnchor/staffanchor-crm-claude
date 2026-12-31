@@ -76,6 +76,8 @@ export type MandateCandidateRow = {
   // Why the client passed, as they chose it in the portal (and any note they added).
   client_pass_reason: string | null;
   client_pass_note: string | null;
+  // Set when the client pressed Make an offer in the portal and we have not yet confirmed it.
+  client_offer_intent_at: string | null;
   // A note from us that the client sees on this candidate's card in the portal.
   client_note: string | null;
   // Ways this not-yet-shared candidate resembles people the client has passed on, worded for the recruiter.

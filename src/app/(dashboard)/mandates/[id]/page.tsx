@@ -99,7 +99,7 @@ export default async function MandateDetailPage({
       supabase
         .from("candidate_mandate_links")
         .select(
-          "id, added_by, match_source, stage, in_shortlist, stage_source, stage_updated_at, client_decision_at, shortlisted_at, rejected_from_stage, rejection_reason, rejection_category, date_of_joining, call_disposition, call_disposition_note, vendor_update_note, vendor_update_note_at, created_at, call_paid_at, call_due_at, match_score, match_score_breakdown, match_assessment, viewed_at, client_feedback, client_pass_reason, client_pass_note, client_note, share_review, ok_status, ok_thread, ok_reviewer, ok_asked_by, shortlisted_by, candidates(id, full_name, email, phone, current_location, expected_fixed_ctc, source_channel, acquisition_source, readiness_missing, category, sub_domain, total_experience_years, current_fixed_ctc, recruiter_assessment, work_mode, open_to_relocation, notice_period, segment_data, current_employer, current_job_title, career_timeline_resume, career_timeline_profile, owner_id, resume_file_url, stability_score, talent_micro_index, ai_summary, created_by, created_by_user, source)"
+          "id, added_by, match_source, stage, in_shortlist, stage_source, stage_updated_at, client_decision_at, shortlisted_at, rejected_from_stage, rejection_reason, rejection_category, date_of_joining, call_disposition, call_disposition_note, vendor_update_note, vendor_update_note_at, created_at, call_paid_at, call_due_at, match_score, match_score_breakdown, match_assessment, viewed_at, client_feedback, client_pass_reason, client_pass_note, client_offer_intent_at, client_note, share_review, ok_status, ok_thread, ok_reviewer, ok_asked_by, shortlisted_by, candidates(id, full_name, email, phone, current_location, expected_fixed_ctc, source_channel, acquisition_source, readiness_missing, category, sub_domain, total_experience_years, current_fixed_ctc, recruiter_assessment, work_mode, open_to_relocation, notice_period, segment_data, current_employer, current_job_title, career_timeline_resume, career_timeline_profile, owner_id, resume_file_url, stability_score, talent_micro_index, ai_summary, created_by, created_by_user, source)"
         )
         .eq("mandate_id", id)
     ),
@@ -638,6 +638,7 @@ export default async function MandateDetailPage({
                 client_feedback: (l.client_feedback as MandateCandidateRow["client_feedback"]) ?? null,
                 client_pass_reason: (l.client_pass_reason as string | null) ?? null,
                 client_pass_note: (l.client_pass_note as string | null) ?? null,
+                client_offer_intent_at: (l.client_offer_intent_at as string | null) ?? null,
                 client_note: (l.client_note as string | null) ?? null,
                 education: educationByCandidate.get(cand.id) ?? [],
                 last_roles: lastTwoRoles(rolesByCandidate.get(cand.id), cand.career_timeline_profile, cand.career_timeline_resume),

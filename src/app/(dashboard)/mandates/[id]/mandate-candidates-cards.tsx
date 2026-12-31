@@ -21,6 +21,7 @@ import { VoiceChip, voiceChipClass } from "@/components/voice-chip";
 import { AI_CALL_CHIP, type AiCallInfo } from "@/lib/voice/ai-call-info";
 import AiCallCard from "./ai-call-card";
 import NextStep, { ReviewHistory } from "./next-step";
+import OfferIntentBanner from "./offer-intent-banner";
 import { JOURNEY, stageLook } from "@/lib/stage-look";
 import { wasAssigned, isYourTurn, okCls, turnText, type Reviewer } from "@/lib/needs-ok";
 import PlacedDateModal from "./placed-date-modal";
@@ -241,7 +242,7 @@ export default function MandateCandidatesCards({
     await supabase.from("candidate_mandate_links").update({ viewed_at: new Date().toISOString(), viewed_by: user?.id ?? null }).eq("id", row.id).is("viewed_at", null);
   }
 
-  async function move(row: MandateCandidateRow, newStage: Stage, source: StageSource = "recruiter", extra: { rejectionCategory?: string; rejectionReason?: string; dateOfJoining?: string } = {}) {
+  async function move(row: MandateCandidateRow, newStage: Stage, source: StageSource = "recruiter", extra: { rejectionCategory?: string; rejectionReason?: string; dateOfJoining?: string } = {}): Promise<boolean> {
     setBusy(true);
     setMessage(null);
     try {
@@ -259,11 +260,13 @@ export default function MandateCandidatesCards({
       });
       setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, stage: newStage, stage_source: source, ...(newStage === "rejected" ? { rejection_category: extra.rejectionCategory ?? null, rejection_reason: extra.rejectionReason ?? null } : {}) } : r)));
       router.refresh();
+      return true;
     } catch (e) {
       setMessage({ type: "error", text: isNotClientReady(e) ? `${row.candidate.full_name} was never put in front of the client in the portal. If you shared their profile yourself, open More actions on their row and choose "I shared them myself", then change the stage.` : errorText(e, "Failed to update stage.") });
     } finally {
       setBusy(false);
     }
+    return false;
   }
 
   // Shortlisting is "put in front of the client": the flag and the stage move together, and missing details open the confirm window.
@@ -438,6 +441,7 @@ export default function MandateCandidatesCards({
     if (l.stage === "pulled_back") return { text: "Pulled back", cls: plain };
     if (l.stage === "placed") return { text: "Placed", cls: good };
     if (l.client_feedback === "not_interested") return { text: "Client passed", cls: bad };
+    if (l.client_offer_intent_at && l.stage !== "offer") return { text: "Client wants to make an offer", cls: good };
     const pay = payWarning(l.candidate.current_fixed_ctc, l.candidate.expected_fixed_ctc);
     const shared = l.client_feedback ? (l.client_feedback === "interview_requested" ? "Client wants an interview" : "Client shortlisted") : l.in_shortlist ? "With client" : null;
     if (shared) return pay ? { text: `${shared} · Check the pay figure`, cls: warn, title: pay } : { text: shared, cls: good };
@@ -659,6 +663,22 @@ export default function MandateCandidatesCards({
 
         </div>
         <div className="min-h-0 flex-1 space-y-4 p-5">
+          {canAct && l.client_offer_intent_at && l.stage !== "offer" && (
+            <OfferIntentBanner
+              name={shownName}
+              busy={busy}
+              onConfirm={async () => {
+                if (!(await move(l, "offer", "client_portal"))) return;
+                await supabase.from("candidate_mandate_links").update({ client_offer_intent_at: null }).eq("id", l.id);
+                setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, client_offer_intent_at: null } : r)));
+              }}
+              onClear={async () => {
+                const { error } = await supabase.from("candidate_mandate_links").update({ client_offer_intent_at: null }).eq("id", l.id);
+                if (error) return setMessage({ type: "error", text: error.message });
+                setRows((prev) => prev.map((r) => (r.id === l.id ? { ...r, client_offer_intent_at: null } : r)));
+              }}
+            />
+          )}
           {canAct && (
             <NextStep
               key={l.id}

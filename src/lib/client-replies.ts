@@ -6,7 +6,7 @@ import { rejectionReasonLabel } from "@/lib/mandate-stage";
 
 export type ClientReply = {
   id: string;
-  kind: "login" | "interested" | "interview_requested" | "not_interested";
+  kind: "login" | "interested" | "interview_requested" | "not_interested" | "offer_intent";
   at: string;
   unseen: boolean;
   who: string;

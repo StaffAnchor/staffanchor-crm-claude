@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, LogIn, ThumbsDown, ThumbsUp } from "lucide-react";
+import { BadgeCheck, CalendarClock, LogIn, ThumbsDown, ThumbsUp } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { loadClientReplies, type ClientReply } from "@/lib/client-replies";
 import MarkSeenButton from "./mark-seen-button";
@@ -10,6 +10,7 @@ const KIND_TABS: { key: string; label: string }[] = [
   { key: "", label: "Everything" },
   { key: "interested", label: "Interested" },
   { key: "interview_requested", label: "Interview requests" },
+  { key: "offer_intent", label: "Offer requests" },
   { key: "not_interested", label: "Passed" },
   { key: "login", label: "Sign-ins" },
 ];
@@ -19,6 +20,7 @@ const KIND: Record<ClientReply["kind"], { icon: typeof LogIn; tone: string; verb
   interested: { icon: ThumbsUp, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300", verb: "is interested in" },
   interview_requested: { icon: CalendarClock, tone: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300", verb: "wants to interview" },
   not_interested: { icon: ThumbsDown, tone: "bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300", verb: "passed on" },
+  offer_intent: { icon: BadgeCheck, tone: "bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300", verb: "wants to make an offer to" },
   login: { icon: LogIn, tone: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300", verb: "signed in" },
 };
 

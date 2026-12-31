@@ -92,7 +92,7 @@ export default async function HomePage() {
   const employers = waiting.filter((w) => w.kind === "employer").length;
   const oldest = waiting.reduce((m, w) => Math.max(m, w.hoursWaiting), 0);
   const passes = replies.items.filter((r) => r.kind === "not_interested" && r.unseen).length;
-  const likes = replies.items.filter((r) => (r.kind === "interested" || r.kind === "interview_requested") && r.unseen).length;
+  const likes = replies.items.filter((r) => (r.kind === "interested" || r.kind === "interview_requested" || r.kind === "offer_intent") && r.unseen).length;
   const behind = desk.roles.filter((r) => r.health === "behind");
   const slow = desk.roles.filter((r) => r.health === "slow");
   const need = waiting.length + replies.unseen + decisions;
