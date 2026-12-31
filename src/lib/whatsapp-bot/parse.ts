@@ -76,7 +76,8 @@ export function parseExperienceYears(raw: string): number | null {
 
 /** A yearly CTC in lakhs (6.5 = ₹6.5 lakh). Understands lakh, LPA, crore, full rupees and monthly figures. */
 export function parseCtcLakhs(raw: string, opts: { allowZero?: boolean } = {}): number | null {
-  const t = raw.toLowerCase().replace(/[,₹]/g, "").replace(/\b(rs|inr|rupees)\.?/g, "").trim();
+  // Speech-to-text sometimes writes "100k" as "100 ke" or "100 kay".
+  const t = raw.toLowerCase().replace(/[,₹]/g, "").replace(/\b(rs|inr|rupees)\.?/g, "").replace(/(\d)\s*(?:ke|kay)\b/g, "$1k").trim();
   if (/^(0|nil|none|fresher|not working|na|n\/a)$/.test(t)) return opts.allowZero ? 0 : null;
   if (/\d\s*(?:-|to)\s*\d/.test(t)) return null; // a range: ask for one number
   const monthly = /\b(per month|a month|\/ ?month|pm|monthly|p\.m)\b/.test(t);

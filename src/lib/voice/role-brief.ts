@@ -104,7 +104,7 @@ export async function buildRolePitch(admin: SupabaseClient, mandateId: string): 
     .maybeSingle();
   const m = data as (Mandate & { client_name: string | null; work_mode: string | null; cities: string[] | null }) | null;
   if (!m) return "";
-  const prompt = `Write what a friendly recruiter would say on the phone, in two or three short spoken sentences (under 55 words in all), to describe this role right after naming the hiring company. Say what the company does in plain general terms, who we are looking for, and one real hook such as remote work or deal size. Use only the facts below; never invent anything. Never write the company's name${m.client_name ? ` ("${clip(m.client_name, 60)}")` : ""}, and never mention pay. No lists, no jargon, no quotation marks.
+  const prompt = `Write what a friendly recruiter would say on the phone, in two or three short spoken sentences (under 55 words in all), to describe this role right after naming the hiring company. Say what the company does in plain general terms, who we are looking for, and one real hook taken only from the facts below, such as the deal size or the selling style. Say remote, hybrid or work from home only if WORK MODE below says so; if WORK MODE is blank, say nothing about where or how they would work. Use only the facts below; never invent anything. Never write the company's name${m.client_name ? ` ("${clip(m.client_name, 60)}")` : ""}, and never mention pay. No lists, no jargon, no quotation marks.
 
 ROLE: ${clip(m.role_title, 120)}
 ABOUT THE ROLE: ${clip(m.jd_overview, 700)}
@@ -114,16 +114,21 @@ MUST-HAVES: ${(m.must_haves ?? []).map((x) => clip(x, 100)).join("; ")}
 SELLING STYLE: ${clip(m.selling_style, 80)}  DEAL SIZE BAND: ${clip(m.deal_size_band, 60)}  AREAS: ${(m.sub_domains ?? []).join(", ")}  WORK MODE: ${clip(m.work_mode, 40)}  CITIES: ${(m.cities ?? []).join(", ")}
 
 Return ONLY JSON: {"pitch":""}`;
-  try {
-    const r = await generateTextWithFallback(prompt, { json: true, thinkingBudget: 0 });
-    const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, "").trim()) as { pitch?: unknown };
-    const pitch = clip(j.pitch, 420);
-    if (pitch.length >= 30 && !(m.client_name && pitch.toLowerCase().includes(m.client_name.toLowerCase()))) return pitch;
-  } catch {
-    // fall through
+  // A pitch that names a way of working the role does not state is thrown away: a candidate is never promised remote work we do not know.
+  const mayMentionWorkMode = /remote|hybrid|home/i.test(String(m.work_mode ?? ""));
+  const inventsWorkMode = (p: string) => !mayMentionWorkMode && /\b(remote|work from home|wfh|hybrid|work from anywhere)\b/i.test(p);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await generateTextWithFallback(prompt, { json: true, thinkingBudget: 0 });
+      const j = JSON.parse(r.text.replace(/^```(?:json)?|```$/g, "").trim()) as { pitch?: unknown };
+      const pitch = clip(j.pitch, 420);
+      if (pitch.length >= 30 && !(m.client_name && pitch.toLowerCase().includes(m.client_name.toLowerCase())) && !inventsWorkMode(pitch)) return pitch;
+    } catch {
+      // try once more, then fall through
+    }
   }
   const fallback = clip(m.jd_overview, 260);
-  return fallback && !(m.client_name && fallback.toLowerCase().includes(m.client_name.toLowerCase())) ? fallback : "";
+  return fallback && !(m.client_name && fallback.toLowerCase().includes(m.client_name.toLowerCase())) && !inventsWorkMode(fallback) ? fallback : "";
 }
 
 /** The role's saved pitch, written now if there is none yet. */

@@ -1,4 +1,4 @@
-import { parseCtcLakhs } from "@/lib/whatsapp-bot/parse";
+import { parseCtcLakhs, parseNoticePeriod } from "@/lib/whatsapp-bot/parse";
 import { emptyExtra, emptyProposal, type VoiceExtra, type VoiceObservations, type VoiceOutcome, type VoiceVerdict } from "@/lib/voice/read";
 import type { NormalizedEvent } from "@/lib/voice/provider";
 import { whereToSay, type CallPlan } from "@/lib/voice/plan";
@@ -110,7 +110,27 @@ export function parseSarvamCallEnd(body: unknown): SarvamEvent | null {
   };
 }
 
-const NOTICE: Record<string, string> = { immediate_to_30_days: "Up to 30 days", "31_to_60_days": "31 to 60 days", "61_to_90_days": "61 to 90 days", more_than_90_days: "More than 90 days" };
+/**
+ * The notice period, from either shape the agent can return: its older fixed choices (immediate_to_30_days, 31_to_60_days,
+ * over_60_days) or the person's own words ("60 days", "two months"). A label for the profile is given only from their own
+ * words, because a fixed choice is a range and would put a wrong exact value on the profile.
+ */
+const NOTICE_CHOICE: Record<string, { days: number; text: string }> = {
+  immediate_to_30_days: { days: 30, text: "up to 30 days" },
+  "31_to_60_days": { days: 60, text: "31 to 60 days" },
+  over_60_days: { days: 90, text: "over 60 days" },
+  "61_to_90_days": { days: 90, text: "61 to 90 days" },
+  more_than_90_days: { days: 120, text: "more than 90 days" },
+};
+const OPTION_DAYS: Record<string, number> = { Immediate: 0, "15 days": 15, "30 days": 30, "60 days": 60, "90 days": 90, "90+ days": 120 };
+export function noticeOf(raw?: string): { days: number | null; text: string; label: string | null } {
+  const t = (raw ?? "").trim();
+  if (!t || /^(unclear|unknown|none|n\/?a)$/i.test(t)) return { days: null, text: "", label: null };
+  const choice = NOTICE_CHOICE[t.toLowerCase()];
+  if (choice) return { days: choice.days, text: choice.text, label: null };
+  const label = parseNoticePeriod(t);
+  return label ? { days: OPTION_DAYS[label], text: label.toLowerCase(), label } : { days: null, text: t.replace(/_/g, " "), label: null };
+}
 const unclear = (s?: string) => !s || /^(unclear|unknown|none|n\/?a)$/i.test(s.trim());
 const words = (s: string) => s.replace(/_/g, " ");
 
@@ -131,20 +151,28 @@ export function decideNext(v: SarvamVars, extra: VoiceExtra, ctx: { recommendati
 
   const flags: string[] = [];
   const good: string[] = [];
-  if (!unclear(v.team_management_experience)) (/^(2|3|4|5|6|7|8|9|10)|plus|more/.test(v.team_management_experience!) && !/under|less|0_|1_/.test(v.team_management_experience!) ? good : flags).push(`Team management: ${words(v.team_management_experience!)}`);
-  if (!unclear(v.notice_period)) (v.notice_period === "immediate_to_30_days" ? good : flags).push(`Notice: ${NOTICE[v.notice_period!] ?? words(v.notice_period!)}`);
+  // Team management is not judged here: the call no longer asks about it, and most roles do not need it. Notice period is a
+  // point to check only when it is long (over 60 days); up to 30 days is a plus and 31 to 60 is neither.
+  const notice = noticeOf(v.notice_period);
+  if (notice.days !== null) {
+    if (notice.days <= 30) good.push(`Notice: ${notice.text}`);
+    else if (notice.days > 60) flags.push(`Notice: ${notice.text}`);
+  }
   const lf = (v.location_fit ?? "").toLowerCase();
   if (lf && !unclear(lf)) (/not|unwilling|cannot/.test(lf) ? flags : good).push(`Location: ${words(lf)}`);
   const sh = (v.shift_flexibility ?? "").toLowerCase();
   if (sh === "partial" || sh === "not_comfortable") flags.push(`Shifts and weekends: ${words(sh)}`);
   else if (sh === "comfortable") good.push("Fine with shifts and weekends");
   const weakFit = ctx.recommendation === "Not a Fit";
-  if (weakFit) flags.push("The CRM's own match read says Not a Fit");
+  if (weakFit) flags.push("The earlier CRM match read said Not a Fit");
 
   if (d === "qualified" && flags.length === 0) return { decision: "call_now", headline: "Strong on the call: a person should call now", why: good.slice(0, 4) };
   if (d === "qualified") return { decision: "review", headline: "Qualified, with points to check on a call", why: [...flags, ...good].slice(0, 5) };
   if (d === "not_qualified") {
-    return { decision: flags.length && !weakFit && flags.length < 2 ? "review" : "drop", headline: flags.length && !weakFit && flags.length < 2 ? "Close, one point to check" : "Did not meet the must-haves", why: (flags.length ? flags : ["The agent judged the basics not met."]).slice(0, 4) };
+    // "Do not call" is kept for a clear knockout the person stated themselves (they cannot do the location). Anything else the
+    // agent did not like is a judgement call for a recruiter, with the reasons, never a silent drop.
+    if (/not|unwilling|cannot/.test(lf) && !/unclear/.test(lf)) return { decision: "drop", headline: "Cannot do the location", why: [`Location: ${words(lf)}`, ...flags].slice(0, 4) };
+    return { decision: "review", headline: "The agent saw a possible mismatch: you decide", why: (flags.length ? flags : ["Read the summary and the role answers before deciding."]).slice(0, 4) };
   }
   return { decision: "review", headline: "Spoke, but the result is unclear", why: ["Read the summary before deciding."] };
 }
@@ -163,7 +191,8 @@ export function outcomeFromVars(v: SarvamVars, ctx: { recommendation?: string | 
   const exp = !unclear(v.expected_fixed_ctc) ? parseCtcLakhs(v.expected_fixed_ctc!) : null;
   if (cur != null) proposal.fields.current_fixed_ctc = cur;
   if (exp != null) proposal.fields.expected_fixed_ctc = exp;
-  if (!unclear(v.notice_period)) proposal.fields.notice_period = NOTICE[v.notice_period!] ?? words(v.notice_period!);
+  const noticeLabel = noticeOf(v.notice_period).label;
+  if (noticeLabel) proposal.fields.notice_period = noticeLabel;
   if (!unclear(v.current_company_name)) proposal.fields.current_employer = v.current_company_name!.slice(0, 120);
   if (!unclear(v.current_city)) proposal.fields.current_location = v.current_city!.replace(/\s+/g, " ").trim().slice(0, 80);
   const totalYears = !unclear(v.total_experience_years) ? Number.parseFloat(v.total_experience_years!.replace(/[^0-9.]/g, "")) : NaN;
@@ -184,15 +213,13 @@ export function outcomeFromVars(v: SarvamVars, ctx: { recommendation?: string | 
 
   // The recruiter-facing summary: the agent's own summary plus the answers that have no profile field.
   const bits: string[] = [];
-  if (!unclear(v.team_management_experience)) bits.push(`Team management: ${words(v.team_management_experience!)}`);
-  if (!unclear(v.current_team_size)) bits.push(`Team size: ${v.current_team_size}`);
   if (!unclear(v.shift_flexibility)) bits.push(`Shifts and weekends: ${words(v.shift_flexibility!)}`);
   if (!unclear(v.reason_for_change)) bits.push(`Reason for change: ${v.reason_for_change}`);
   if (!unclear(v.similar_role_years)) bits.push(`Years in this kind of role: ${v.similar_role_years}`);
   const role = !unclear(v.role_answers) ? `Role questions: ${v.role_answers!.trim()}` : "";
   proposal.summary = [v.call_summary?.trim(), bits.join(". "), role].filter(Boolean).join("\n").slice(0, 1600);
   if (unclear(v.expected_fixed_ctc)) proposal.unclear.push("expected pay not stated");
-  if (unclear(v.notice_period)) proposal.unclear.push("notice period not stated");
+  if (noticeOf(v.notice_period).days === null) proposal.unclear.push("notice period not stated");
   // Only when the person actually spoke: a hint from the words of the call, never part of the verdict.
   const pick = <T extends string>(x: string | undefined, allowed: readonly T[]): T | null => (allowed as readonly string[]).includes((x ?? "").trim().toLowerCase()) ? ((x ?? "").trim().toLowerCase() as T) : null;
   const clarity = pick(v.communication_clarity, ["clear", "okay", "hard_to_follow"] as const);
